@@ -122,6 +122,7 @@ bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 db:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
 up:'<path d="M3 20l6-6 4 4 8-9M15 9h6v6"/>',
 ok:'<path d="M5 12l5 5 9-10"/>',
+chart:'<path d="M4 19V5m0 14h16"/><path d="M8 14v-3m4 3V8m4 6v-4"/><path d="m7 9 5-4 4 3 4-5"/>',
 chev:'<path d="M9 5l7 7-7 7"/>'};
 const ic=(n,cls='',sw=1.8)=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 
@@ -237,11 +238,11 @@ function avisosRich(){
 }
 
 /* ---------- navegación ---------- */
-const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 21','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
+const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['genychart','GenyChart','chart'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 21','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
 const PILLARS=[
   ['inicio','Inicio','home',['inicio','progreso'],'#84EE2E'],
   ['reto21','Reto 21','cal',['reto21'],'#F7B731'],
-  ['trading','Trading','candles',['trading','radar','opciones','replay'],'#2B9AFF'],
+  ['trading','Trading','candles',['genychart','trading','radar','opciones','replay'],'#2B9AFF'],
   ['dinero','Finanzas','wallet',['dinero','metas'],'#10E88A'],
   ['mentalidad','Mentalidad','lotus',['mentalidad'],'#19D3F3']
 ];
@@ -251,6 +252,7 @@ const SUBNAVS={
     ['progreso','Progreso y PEDEM','Métricas y ciclo semanal','bars']
   ],
   trading:[
+    ['genychart','GenyChart','Gráficos Futuros + POCs + Replay','chart'],
     ['trading','Bitácora','Operaciones y métricas','candles'],
     ['radar','Radar','Escáner de oportunidades','radar'],
     ['opciones','Estrategias','Simulador de opciones','payoff'],
@@ -284,6 +286,7 @@ function setUiMode(m){
 function route(){const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'inicio'}
 let skipNextHashRender=false;
 function go(v){
+  if(v==='genychart'){window.location.href='/genychart';return}
   const target=TABS.some(t=>t[0]===v)?v:'inicio';
   if(location.hash.slice(1)!==target){
     skipNextHashRender=true;
@@ -543,6 +546,7 @@ function inicioGuided(){
       <div class="panel">
         <div class="ph"><h2>Herramientas de Trading y Capital</h2></div>
         <div class="g-tools">
+          <button type="button" class="g-mod-btn is-featured" style="--mc:#84EE2E" data-go="genychart"><span class="g-mod-ic">${ic('chart')}</span><span class="g-mod-txt"><b>GenyChart Pro</b><small>Futuros · Sniper · POCs · Replay</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#2B9AFF" data-go="radar"><span class="g-mod-ic">${ic('radar')}</span><span class="g-mod-txt"><b>Radar de Mercado</b><small>Tendencia y volatilidad al día</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#8B6BFF" data-go="opciones"><span class="g-mod-ic">${ic('payoff')}</span><span class="g-mod-txt"><b>Estrategias Opciones</b><small>Black-Scholes y griegas</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#10E88A" data-go="replay"><span class="g-mod-ic">${ic('play')}</span><span class="g-mod-txt"><b>Market Replay</b><small>Practica vela por vela</small></span>${ic('chev','g-mod-go',2.2)}</button>

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { AppSettingsRow, WebhookLogRow } from '@/lib/database.types';
+import type { AppSettingsRow, GenyChartSyncStateRow, WebhookLogRow } from '@/lib/database.types';
+import { DEFAULT_GENYCHART_DRIVE_API_URL } from '@/lib/genychart-shared';
 import { NativeDialog } from '@/components/NativeDialog';
 import {
   Save,
@@ -47,6 +48,7 @@ export function IntegrationsClient({
   secretFlags,
   initialLogs,
   envStatus,
+  genychartStatus,
 }: {
   isAdmin: boolean;
   appOrigin: string;
@@ -57,6 +59,7 @@ export function IntegrationsClient({
     hasGeminiApiKey: boolean;
     hasAnthropicApiKey: boolean;
     hasFmpApiKey: boolean;
+    hasGenychartIngestSecret?: boolean;
   };
   initialLogs: WebhookLogRow[];
   envStatus: {
@@ -64,6 +67,14 @@ export function IntegrationsClient({
     geminiApiKey: boolean;
     anthropicApiKey: boolean;
     fmpApiKey: boolean;
+    genychartIngestSecret?: boolean;
+  };
+  genychartStatus?: {
+    sync: GenyChartSyncStateRow | null;
+    instruments: string[];
+    datesCount: number;
+    latestDate: string | null;
+    totalBars: number;
   };
 }) {
   const router = useRouter();
@@ -111,9 +122,19 @@ export function IntegrationsClient({
   const [anthropicApiKey, setAnthropicApiKey] = useState('');
   const [fmpApiKey, setFmpApiKey] = useState('');
 
+  const [gcDriveUrl, setGcDriveUrl] = useState(
+    initialSettings ? initialSettings.genychart_drive_api_url : DEFAULT_GENYCHART_DRIVE_API_URL
+  );
+  const [gcIngestSecret, setGcIngestSecret] = useState('');
+  const [gcSyncBusy, setGcSyncBusy] = useState(false);
+
   const geminiConnected = secretFlags.hasGeminiApiKey || envStatus.geminiApiKey;
   const anthropicConnected = secretFlags.hasAnthropicApiKey || envStatus.anthropicApiKey;
   const anyAiConnected = geminiConnected || anthropicConnected;
+  const gcIngestEndpoint = `${appOrigin}/api/genychart/ingest`;
+  const gcSecretConfigured = Boolean(
+    secretFlags.hasGenychartIngestSecret || envStatus.genychartIngestSecret
+  );
 
   // Simulator state
   const [simProvider, setSimProvider] = useState<'hotmart' | 'whop'>('hotmart');
@@ -174,6 +195,8 @@ export function IntegrationsClient({
           gemini_api_key: geminiApiKey,
           anthropic_api_key: anthropicApiKey,
           fmp_api_key: fmpApiKey,
+          genychart_drive_api_url: gcDriveUrl,
+          genychart_ingest_secret: gcIngestSecret,
         }),
       });
       const data = await res.json();
@@ -184,6 +207,7 @@ export function IntegrationsClient({
         setGeminiApiKey('');
         setAnthropicApiKey('');
         setFmpApiKey('');
+        setGcIngestSecret('');
         setFeedback('Configuración guardada y aplicada en toda la plataforma.');
         router.refresh();
       }
@@ -200,7 +224,8 @@ export function IntegrationsClient({
       | 'clear_whop_secret'
       | 'clear_gemini_api_key'
       | 'clear_anthropic_api_key'
-      | 'clear_fmp_api_key',
+      | 'clear_fmp_api_key'
+      | 'clear_genychart_ingest_secret',
     label: string
   ) {
     setBusy(true);
@@ -222,6 +247,40 @@ export function IntegrationsClient({
       setErrorMsg('Error de red al limpiar la llave.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  function handleGenerateGcSecret() {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    setGcIngestSecret(token);
+    copyText(token, 'Llave de Ingesta VPS (recuerda hacer clic en Guardar)');
+  }
+
+  async function handleSyncGenyChartNow() {
+    setGcSyncBusy(true);
+    setFeedback('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/genychart/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ force: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Error al sincronizar GenyChart desde Drive');
+      } else {
+        setFeedback(
+          `GenyChart sincronizado en Supabase: ${data.daysUpserted || 0} archivo(s) día-activo, ${data.barsProcessed || 0} velas procesadas.`
+        );
+        router.refresh();
+      }
+    } catch {
+      setErrorMsg('Error de red al sincronizar GenyChart.');
+    } finally {
+      setGcSyncBusy(false);
     }
   }
 
@@ -939,6 +998,180 @@ export function IntegrationsClient({
                 >
                   <Play size={16} /> Probar conexión con Mi Geny
                 </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        {/* GenyChart · Datos de Mercado (Supabase + Drive / VPS) */}
+        <div className="panel" id="genychart" style={{ marginTop: 18, marginBottom: 18 }}>
+          <div className="ph">
+            <h2>GenyChart · Datos de Mercado (Supabase + Drive / VPS)</h2>
+            <span
+              className={`badge ${
+                genychartStatus?.sync?.last_sync_status === 'error'
+                  ? 'canceled'
+                  : (genychartStatus?.totalBars || 0) > 0
+                    ? 'active'
+                    : 'paused'
+              }`}
+            >
+              {(genychartStatus?.totalBars || 0) > 0
+                ? `${genychartStatus?.instruments.length || 0} activos · ${genychartStatus?.datesCount || 0} días · ${genychartStatus?.totalBars.toLocaleString()} velas`
+                : 'Sin datos aún'}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div className="muted" style={{ fontSize: 13 }}>
+              Todos los alumnos leen GenyChart directamente desde Supabase. Puedes alimentar Supabase
+              automáticamente desde tu Google Apps Script actual o enviando directo desde tu VPS de
+              NinjaTrader 8 sin pasar por Drive.
+            </div>
+
+            {genychartStatus?.sync ? (
+              <div
+                style={{
+                  background: '#070A0E',
+                  border: '1px solid var(--line)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 12.5,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 14,
+                }}
+              >
+                <span>
+                  <b>Última sincronización:</b>{' '}
+                  {genychartStatus.sync.last_sync_at
+                    ? new Date(genychartStatus.sync.last_sync_at).toLocaleString('es')
+                    : 'Nunca'}
+                </span>
+                <span>
+                  <b>Origen:</b> {genychartStatus.sync.last_sync_source || 'none'}
+                </span>
+                <span>
+                  <b>Última fecha:</b> {genychartStatus.latestDate || '—'}
+                </span>
+                <span>
+                  <b>Activos:</b>{' '}
+                  {genychartStatus.instruments.length
+                    ? genychartStatus.instruments.join(', ')
+                    : '—'}
+                </span>
+                {genychartStatus.sync.last_sync_error ? (
+                  <span className="down">
+                    <b>Error:</b> {genychartStatus.sync.last_sync_error}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            <label>
+              URL de Google Apps Script (Drive API · puente opcional desde Drive hacia Supabase)
+              <input
+                type="url"
+                value={gcDriveUrl}
+                onChange={(e) => setGcDriveUrl(e.target.value)}
+                placeholder={DEFAULT_GENYCHART_DRIVE_API_URL}
+                disabled={!isAdmin}
+              />
+            </label>
+
+            <div>
+              <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>
+                Endpoint directo para VPS NinjaTrader 8 (<code>POST</code> autenticado sin Drive)
+              </div>
+              <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                <input type="text" readOnly value={gcIngestEndpoint} className="num" />
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => copyText(gcIngestEndpoint, 'Ingesta VPS GenyChart')}
+                >
+                  <Copy size={14} /> Copiar URL
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: 6 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <label htmlFor="gc-ingest-secret">
+                  Llave Secreta de Ingesta VPS (<code>Authorization: Bearer ...</code>)
+                </label>
+                {isAdmin && secretFlags.hasGenychartIngestSecret ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleClearSecret('clear_genychart_ingest_secret', 'Ingesta VPS GenyChart')
+                    }
+                    disabled={busy}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      padding: 0,
+                      color: 'var(--muted)',
+                      fontSize: 12,
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Limpiar llave guardada
+                  </button>
+                ) : null}
+              </div>
+              <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                <input
+                  id="gc-ingest-secret"
+                  type="text"
+                  autoComplete="off"
+                  value={gcIngestSecret}
+                  onChange={(e) => setGcIngestSecret(e.target.value)}
+                  placeholder={
+                    gcSecretConfigured
+                      ? '•••••••• (Llave configurada — pega o genera una nueva para reemplazar)'
+                      : 'Haz clic en Generar llave o pega un token secreto'
+                  }
+                  disabled={!isAdmin}
+                />
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={handleGenerateGcSecret}
+                    disabled={busy}
+                  >
+                    Generar llave
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {isAdmin ? (
+              <div className="inline" style={{ gap: 10 }}>
+                <button type="submit" className="btn" disabled={busy}>
+                  <Save size={16} /> Guardar configuración
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={handleSyncGenyChartNow}
+                  disabled={gcSyncBusy || busy}
+                >
+                  <RefreshCw size={16} />{' '}
+                  {gcSyncBusy ? 'Sincronizando…' : 'Sincronizar Drive → Supabase ahora'}
+                </button>
+                <a href="/genychart" className="btn ghost">
+                  Abrir GenyChart →
+                </a>
               </div>
             ) : null}
           </div>

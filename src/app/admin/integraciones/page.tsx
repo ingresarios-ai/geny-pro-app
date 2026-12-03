@@ -27,13 +27,19 @@ export default async function AdminIntegracionesPage() {
   const proto = hdrs.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
   const detectedOrigin = resolvePublicAppUrl(`${proto}://${host}`);
 
-  const [{ data: settings }, { data: logs }] = await Promise.all([
+  const [{ data: settings }, { data: logs }, { data: gcSync }, { data: gcDays }] = await Promise.all([
     supabase.from('app_settings').select('*').eq('id', 1).maybeSingle(),
     supabase
       .from('webhook_logs')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(80),
+    supabase.from('genychart_sync_state').select('*').eq('id', 1).maybeSingle(),
+    supabase
+      .from('genychart_days')
+      .select('instrument, trade_date, bar_count')
+      .order('trade_date', { ascending: false })
+      .limit(2000),
   ]);
 
   const secretFlags = {
@@ -42,6 +48,7 @@ export default async function AdminIntegracionesPage() {
     hasGeminiApiKey: Boolean(settings?.gemini_api_key?.trim()),
     hasAnthropicApiKey: Boolean(settings?.anthropic_api_key?.trim()),
     hasFmpApiKey: Boolean(settings?.fmp_api_key?.trim()),
+    hasGenychartIngestSecret: Boolean(settings?.genychart_ingest_secret?.trim()),
   };
 
   const maskedSettings = settings
@@ -52,6 +59,7 @@ export default async function AdminIntegracionesPage() {
         gemini_api_key: '',
         anthropic_api_key: '',
         fmp_api_key: '',
+        genychart_ingest_secret: '',
       }
     : null;
 
@@ -60,7 +68,12 @@ export default async function AdminIntegracionesPage() {
     geminiApiKey: Boolean((process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()),
     anthropicApiKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
     fmpApiKey: Boolean(process.env.FMP_API_KEY?.trim()),
+    genychartIngestSecret: Boolean(process.env.GENYCHART_INGEST_SECRET?.trim()),
   };
+
+  const gcInstruments = Array.from(new Set((gcDays || []).map((d) => d.instrument))).sort();
+  const gcDates = Array.from(new Set((gcDays || []).map((d) => d.trade_date))).sort();
+  const gcTotalBars = (gcDays || []).reduce((acc, d) => acc + (d.bar_count || 0), 0);
 
   return (
     <IntegrationsClient
@@ -70,6 +83,13 @@ export default async function AdminIntegracionesPage() {
       secretFlags={secretFlags}
       initialLogs={logs || []}
       envStatus={envStatus}
+      genychartStatus={{
+        sync: gcSync || null,
+        instruments: gcInstruments,
+        datesCount: gcDates.length,
+        latestDate: gcDates[gcDates.length - 1] || null,
+        totalBars: gcTotalBars,
+      }}
     />
   );
 }

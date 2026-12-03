@@ -9,6 +9,7 @@ const URL_FIELD_LABELS = [
   ['renewal_url_whop', 'URL Checkout / Renovación Whop'],
   ['support_whatsapp_url', 'URL WhatsApp de Soporte'],
   ['privacy_url', 'URL Política de Privacidad'],
+  ['genychart_drive_api_url', 'URL Drive API de GenyChart'],
 ] as const;
 
 export async function PUT(request: Request) {
@@ -86,6 +87,9 @@ export async function PUT(request: Request) {
   if ('ai_model' in body) {
     patch.ai_model = String(body.ai_model || 'claude-haiku-4-5').trim() || 'claude-haiku-4-5';
   }
+  if ('genychart_drive_api_url' in body) {
+    patch.genychart_drive_api_url = String(body.genychart_drive_api_url ?? '').trim();
+  }
 
   const nextHottok = String(body.hotmart_hottok ?? '').trim();
   if (body.clear_hotmart_hottok === true) {
@@ -120,6 +124,13 @@ export async function PUT(request: Request) {
     patch.fmp_api_key = '';
   } else if (nextFmp !== '') {
     patch.fmp_api_key = nextFmp;
+  }
+
+  const nextGcSecret = String(body.genychart_ingest_secret ?? '').trim();
+  if (body.clear_genychart_ingest_secret === true) {
+    patch.genychart_ingest_secret = '';
+  } else if (nextGcSecret !== '') {
+    patch.genychart_ingest_secret = nextGcSecret;
   }
 
   if (Object.keys(patch).length === 0) {

@@ -1430,6 +1430,9 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.g-tools .g-mod-btn.is-featured {
+  grid-column: 1 / -1;
+}
 .g-mod-btn {
   --mc: var(--lime);
   display: flex;

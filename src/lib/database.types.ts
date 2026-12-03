@@ -59,6 +59,8 @@ export type Database = {
           default_ai_daily_limit: number
           fmp_api_key: string
           gemini_api_key: string
+          genychart_drive_api_url: string
+          genychart_ingest_secret: string
           ghl_enabled: boolean
           ghl_send_membership_events: boolean
           ghl_send_milestones: boolean
@@ -81,6 +83,8 @@ export type Database = {
           default_ai_daily_limit?: number
           fmp_api_key?: string
           gemini_api_key?: string
+          genychart_drive_api_url?: string
+          genychart_ingest_secret?: string
           ghl_enabled?: boolean
           ghl_send_membership_events?: boolean
           ghl_send_milestones?: boolean
@@ -103,6 +107,8 @@ export type Database = {
           default_ai_daily_limit?: number
           fmp_api_key?: string
           gemini_api_key?: string
+          genychart_drive_api_url?: string
+          genychart_ingest_secret?: string
           ghl_enabled?: boolean
           ghl_send_membership_events?: boolean
           ghl_send_milestones?: boolean
@@ -118,6 +124,69 @@ export type Database = {
           updated_at?: string
           whop_enabled?: boolean
           whop_webhook_secret?: string
+        }
+        Relationships: []
+      }
+      genychart_days: {
+        Row: {
+          bar_count: number
+          bars: Json
+          instrument: string
+          last_ts: number
+          tick_size: number
+          trade_date: string
+          updated_at: string
+        }
+        Insert: {
+          bar_count?: number
+          bars?: Json
+          instrument: string
+          last_ts?: number
+          tick_size?: number
+          trade_date: string
+          updated_at?: string
+        }
+        Update: {
+          bar_count?: number
+          bars?: Json
+          instrument?: string
+          last_ts?: number
+          tick_size?: number
+          trade_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      genychart_sync_state: {
+        Row: {
+          id: number
+          last_bars_count: number
+          last_days_count: number
+          last_sync_at: string | null
+          last_sync_error: string
+          last_sync_source: string
+          last_sync_status: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          last_bars_count?: number
+          last_days_count?: number
+          last_sync_at?: string | null
+          last_sync_error?: string
+          last_sync_source?: string
+          last_sync_status?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          last_bars_count?: number
+          last_days_count?: number
+          last_sync_at?: string | null
+          last_sync_error?: string
+          last_sync_source?: string
+          last_sync_status?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -804,3 +873,5 @@ export type UserEventRow = Database["public"]["Tables"]["user_events"]["Row"];
 export type WebhookLogRow = Database["public"]["Tables"]["webhook_logs"]["Row"];
 export type MentorNoteRow = Database["public"]["Tables"]["mentor_notes"]["Row"];
 export type PortalLinksRow = Database["public"]["Tables"]["portal_links"]["Row"];
+export type GenyChartDayRow = Database["public"]["Tables"]["genychart_days"]["Row"];
+export type GenyChartSyncStateRow = Database["public"]["Tables"]["genychart_sync_state"]["Row"];
