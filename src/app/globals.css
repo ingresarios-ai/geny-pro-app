@@ -844,8 +844,8 @@ html[data-ui="guided"] nav.tabs {
   background: linear-gradient(180deg var(--in-oklab), #101A27 0%, #0A111A 100%);
   border: 1px solid #2B3E57;
   border-radius: 12px;
-  padding: 5px;
-  gap: 6px;
+  padding: 4px;
+  gap: 4px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }
 html[data-ui="guided"] nav.tabs .tab {
@@ -853,15 +853,33 @@ html[data-ui="guided"] nav.tabs .tab {
   position: relative;
   flex-direction: row;
   justify-content: center;
-  gap: 9px;
-  padding: 7px 12px;
+  gap: 7px;
+  padding: 7px 10px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, .06);
   background: rgba(255, 255, 255, .025);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #C7D6E5;
   transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+html[data-ui="guided"] nav.tabs .tab.tab-gc {
+  border-color: rgba(132, 238, 46, .28);
+  background: linear-gradient(180deg var(--in-oklab), rgba(132, 238, 46, .1), rgba(25, 211, 243, .04));
+  color: #F2FFE6;
+}
+.tab-gc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lime);
+  box-shadow: 0 0 8px var(--lime);
+  flex-shrink: 0;
+}
+@media (max-width: 1240px) {
+  html[data-ui="guided"] .top { gap: 12px; }
+  html[data-ui="guided"] nav.tabs .tab { padding: 6px 8px; gap: 6px; font-size: 12.5px; }
+  html[data-ui="guided"] nav.tabs .tab .g-tab-ic { width: 23px; height: 23px; }
 }
 html[data-ui="guided"] nav.tabs .tab .g-tab-ic {
   width: 26px;
@@ -1639,9 +1657,9 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
     inset: auto 0 0 0;
     z-index: 35;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 2px;
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
     background: rgba(10, 15, 21, .94);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--line);
@@ -1655,12 +1673,12 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
     justify-content: center;
     gap: 3px;
     min-height: 46px;
-    padding: 5px 2px;
+    padding: 5px 1px;
     border: 0;
     border-radius: 10px;
     background: none;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
   }
   .mob-tab svg {

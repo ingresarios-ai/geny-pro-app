@@ -243,7 +243,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261203b"
+        src="/geny-engine.js?v=20261203c"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {

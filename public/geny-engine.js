@@ -242,7 +242,8 @@ const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi D
 const PILLARS=[
   ['inicio','Inicio','home',['inicio','progreso'],'#84EE2E'],
   ['reto21','Reto 21','cal',['reto21'],'#F7B731'],
-  ['trading','Trading','candles',['genychart','trading','radar','opciones','replay'],'#2B9AFF'],
+  ['trading','Trading','candles',['trading','radar','opciones','replay'],'#2B9AFF'],
+  ['genychart','GenyChart','chart',['genychart'],'#84EE2E'],
   ['dinero','Finanzas','wallet',['dinero','metas'],'#10E88A'],
   ['mentalidad','Mentalidad','lotus',['mentalidad'],'#19D3F3']
 ];
@@ -307,10 +308,10 @@ function render(){
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
   if(guided){
     const pk=pillarOf(r);
-    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="tab" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${S.reto.hechos.length}/21</span>`:''}</button>`).join('');
+    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${S.reto.hechos.length}/21</span>`:''}${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
     if(mob){
       mob.hidden=false;
-      mob.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="mob-tab" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join('');
+      mob.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="mob-tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join('');
     }
     if(fab)fab.hidden=(r==='geny');
     if(demoEl)demoEl.hidden=!S.ejemplo||(r==='inicio'&&!S.onboarded);
