@@ -1339,7 +1339,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
       const msg =
         json.added > 0
-          ? `Se agregaron ${json.added} operación(es) a tu Bitácora en Geny Pro.${json.skipped ? ` (${json.skipped} ya existían).` : ''}`
+          ? `Se agregaron ${json.added} operación(es) a tu Bitácora en Geny Lab.${json.skipped ? ` (${json.skipped} ya existían).` : ''}`
           : 'Estas operaciones ya estaban registradas en tu Bitácora.';
       setJournalFeedback({ ok: true, text: msg });
       showToast(`📓 ${msg}`, 4500);
@@ -1836,8 +1836,8 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       {/* TOP BAR */}
       <header className="gc-header">
         <div className="gc-header-left">
-          <a href="/" className="gc-back" title="Regresar al panel principal de Geny Pro">
-            ← Geny Pro
+          <a href="/" className="gc-back" title="Regresar al panel principal de Geny Lab">
+            ← Geny Lab
           </a>
 
           <div className="gc-brand">
@@ -2580,7 +2580,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
               📊 Consolidado de <span style={{ color: '#84EE2E' }}>Market Replay</span>
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#8395a8' }}>
-              Resumen de tu práctica en GenyChart · envía tus operaciones a tu Bitácora real de Geny Pro
+              Resumen de tu práctica en GenyChart · envía tus operaciones a tu Bitácora real de Geny Lab
             </p>
           </div>
           <button

@@ -89,6 +89,6 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     allowed: false,
-    reason: 'Este correo no tiene una membresía registrada en Geny Pro. Usa el correo con el que realizaste tu compra en Hotmart o Whop.',
+    reason: 'Este correo no tiene una membresía registrada en Geny Lab. Usa el correo con el que realizaste tu compra en Hotmart o Whop.',
   });
 }

@@ -41,7 +41,7 @@ export default function ActualizarClavePage() {
             <h1 style={{ fontSize: 22 }}>Configura tu contraseña</h1>
           </div>
           <p className="hint" style={{ marginBottom: 16 }}>
-            Guarda una contraseña segura para entrar rápido a Geny Pro desde tu computadora o celular.
+            Guarda una contraseña segura para entrar rápido a Geny Lab desde tu computadora o celular.
           </p>
 
           {error ? (
@@ -78,7 +78,7 @@ export default function ActualizarClavePage() {
             </div>
 
             <button type="submit" className="btn" disabled={busy} style={{ width: '100%' }}>
-              {busy ? 'Guardando…' : 'Guardar contraseña e ir a Geny Pro'}
+              {busy ? 'Guardando…' : 'Guardar contraseña e ir a Geny Lab'}
             </button>
           </form>
         </div>

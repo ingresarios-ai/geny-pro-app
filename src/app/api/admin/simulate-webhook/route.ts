@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     fullName: body.fullName || 'Alumno Prueba',
     status,
     source: provider,
-    planName: `Geny Pro · ${provider === 'whop' ? 'Whop' : 'Hotmart'}`,
+    planName: `Geny Lab · ${provider === 'whop' ? 'Whop' : 'Hotmart'}`,
     graceUntil,
     sendInviteEmail: false,
     eventName: internalEventMap[scenario],

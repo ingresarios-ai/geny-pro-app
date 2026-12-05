@@ -173,7 +173,7 @@ export async function POST(request: Request) {
   const fullName = String(userObj.name || userObj.username || data.name || '').trim();
   const whopUserId = String(userObj.id || data.user_id || '').trim() || null;
   const membershipId = String(data.membership_id || data.id || '').trim() || null;
-  const planName = String(productObj.title || productObj.name || 'Geny Pro · Whop').slice(0, 80);
+  const planName = String(productObj.title || productObj.name || 'Geny Lab · Whop').slice(0, 80);
 
   let expiresIso: string | null = null;
   const rawExp = data.renewal_period_end ?? data.expires_at ?? data.valid_until;

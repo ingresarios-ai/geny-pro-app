@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Sincroniza los archivos CSV generados por GenyLab en NinjaTrader 8 directo hacia Geny Pro / Ingresarios Database,
+  Sincroniza los archivos CSV generados por GenyLab en NinjaTrader 8 directo hacia Geny Lab / Ingresarios Database,
   sin pasar por Google Drive ni Apps Script.
 
 .DESCRIPTION

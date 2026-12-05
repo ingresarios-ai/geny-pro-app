@@ -38,7 +38,7 @@ export async function provisionOrUpdateMember(
 }> {
   const email = input.email.trim().toLowerCase();
   const role = input.role || 'student';
-  const planName = input.planName?.trim() || 'Geny Pro';
+  const planName = input.planName?.trim() || 'Geny Lab';
   const fullName = input.fullName?.trim() || email.split('@')[0] || 'Trader';
   const phone = input.phone?.trim() || '';
   const country = input.country?.trim() || '';

@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       role: item.role || 'student',
       status: item.status || 'active',
       source: item.source || 'manual',
-      planName: item.planName || 'Geny Pro',
+      planName: item.planName || 'Geny Lab',
       expiresAt: item.expiresAt || null,
       notes: item.notes || '',
       password: item.password,
@@ -270,7 +270,7 @@ export async function PATCH(request: Request) {
         user_id: body.userId,
         status: nextStatus,
         source: body.source ?? curMem?.source ?? 'manual',
-        plan_name: body.planName ?? curMem?.plan_name ?? 'Geny Pro',
+        plan_name: body.planName ?? curMem?.plan_name ?? 'Geny Lab',
         buyer_email: wantsEmailChange ? normalizedNewEmail : curMem?.buyer_email ?? curProf?.email ?? null,
         expires_at: body.expiresAt !== undefined ? body.expiresAt || null : curMem?.expires_at ?? null,
         grace_until:

@@ -70,7 +70,7 @@ export function GenyProApp({
             </svg>
             <span>
               <span className="t">
-                GENY <span className="pro">PRO</span>
+                GENY <span className="pro">LAB</span>
               </span>
               <span className="by">by INGRESARIOS</span>
             </span>
@@ -157,7 +157,7 @@ export function GenyProApp({
         ) : null}
 
         <div className="banner" id="demo" hidden>
-          <span>Estás viendo datos de ejemplo para que explores cómo funciona Geny Pro.</span>
+          <span>Estás viendo datos de ejemplo para que explores cómo funciona Geny Lab.</span>
           <button type="button" className="btn sm" data-act="clearDemo">
             Empezar con mis datos
           </button>
@@ -243,7 +243,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261203c"
+        src="/geny-engine.js?v=20261205a"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {

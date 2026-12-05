@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       membership: {
         status: 'active',
         source: 'manual',
-        plan_name: 'Geny Pro · Prueba Admin',
+        plan_name: 'Geny Lab · Prueba Admin',
         expires_at: null,
       },
       stateSummary: {

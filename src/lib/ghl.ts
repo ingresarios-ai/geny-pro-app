@@ -87,7 +87,7 @@ export async function dispatchToGhl(params: GhlDispatchParams): Promise<{
 
   const stage = profile.stage || 'Registrado';
   const tags = [
-    'geny-pro',
+    'geny-lab',
     `etapa-${stage.toLowerCase().replace(/\s+/g, '-')}`,
     `hito-${eventName}`,
     membership?.source ? `origen-${membership.source}` : null,
@@ -97,7 +97,7 @@ export async function dispatchToGhl(params: GhlDispatchParams): Promise<{
     .join(',');
 
   const payload: Record<string, unknown> = {
-    origen: 'geny-pro',
+    origen: 'geny-lab',
     recibido: new Date().toISOString(),
     uid: profile.id,
     email: profile.email,
@@ -111,7 +111,7 @@ export async function dispatchToGhl(params: GhlDispatchParams): Promise<{
     etiquetas: tags,
     estado_membresia: membership?.status || 'active',
     fuente_membresia: membership?.source || 'manual',
-    plan_membresia: membership?.plan_name || 'Geny Pro',
+    plan_membresia: membership?.plan_name || 'Geny Lab',
     vence_membresia: membership?.expires_at || '',
     dias_activos: profile.active_days_count || 0,
     ultima_actividad: profile.last_active_date || new Date().toISOString().slice(0, 10),

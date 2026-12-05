@@ -24,8 +24,8 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Geny Pro · INGRESARIOS',
-  description: 'Geny Pro: tu mentora de inteligencia financiera, trading y alto rendimiento.',
+  title: 'Geny Lab · INGRESARIOS',
+  description: 'Geny Lab: tu mentora de inteligencia financiera, trading y alto rendimiento.',
 };
 
 export const viewport: Viewport = {

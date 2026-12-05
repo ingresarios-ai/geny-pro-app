@@ -442,7 +442,7 @@ export function IntegrationsClient({
         <div>
           <h1>Pasarelas, GoHighLevel e IA</h1>
           <p>
-            Controla desde aquí el webhook de seguimiento hacia GHL, las llaves de Hotmart y Whop, y los parámetros globales de Geny Pro.
+            Controla desde aquí el webhook de seguimiento hacia GHL, las llaves de Hotmart y Whop, y los parámetros globales de Geny Lab.
           </p>
         </div>
       </div>

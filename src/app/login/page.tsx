@@ -206,7 +206,7 @@ function LoginFormInner() {
             </svg>
             <span>
               <span className="t">
-                GENY <span className="pro">PRO</span>
+                GENY <span className="pro">LAB</span>
               </span>
               <span className="by">by INGRESARIOS</span>
             </span>
@@ -218,7 +218,7 @@ function LoginFormInner() {
             <h1 style={{ fontSize: 23 }}>Ingresa a tu cuenta</h1>
           </div>
           <p className="hint" style={{ marginBottom: 16 }}>
-            Acceso exclusivo para miembros activos de Geny Pro. Tu avance se sincroniza en todos tus dispositivos.
+            Acceso exclusivo para miembros activos de Geny Lab. Tu avance se sincroniza en todos tus dispositivos.
           </p>
 
           <div

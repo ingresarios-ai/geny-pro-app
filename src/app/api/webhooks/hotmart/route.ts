@@ -137,7 +137,7 @@ export async function POST(request: Request) {
   const fullName = String(buyer.name || data.name || '').trim();
   const phone = String(buyer.checkout_phone || buyer.phone || '').trim();
   const country = String(addressObj.country || buyer.country || '').trim();
-  const planName = String(planObj.name || productObj.name || 'Geny Pro · Hotmart').slice(0, 80);
+  const planName = String(planObj.name || productObj.name || 'Geny Lab · Hotmart').slice(0, 80);
   const subCode = subscriber.code ? String(subscriber.code) : null;
   const txId = purchase.transaction ? String(purchase.transaction) : null;
   const buyerUcode = buyer.ucode ? String(buyer.ucode) : null;

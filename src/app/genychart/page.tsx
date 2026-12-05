@@ -6,7 +6,7 @@ import { GenyChartClient } from '@/components/GenyChartClient';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'GenyChart · Geny Pro by INGRESARIOS',
+  title: 'GenyChart · Geny Lab by INGRESARIOS',
   description: 'Terminal cuantitativa de Futuros con ReditumSniper, GenyTrend, POCs y Market Replay.',
 };
 

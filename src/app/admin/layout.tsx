@@ -34,14 +34,14 @@ export default async function AdminLayout({
     <div className="adm-shell">
       <header className="adm-header">
         <div className="inline" style={{ gap: 14 }}>
-          <a href="/" className="logo" title="Volver a Geny Pro">
+          <a href="/" className="logo" title="Volver a Geny Lab">
             <svg viewBox="0 0 46 40" aria-hidden="true">
               <path d="M23 2 44 38H33L23 20 13 38H2Z" fill="#8CFF2E" />
               <path d="M23 20 33 38H13Z" fill="#3E8F00" />
             </svg>
             <span>
               <span className="t">
-                GENY <span className="pro">ADMIN</span>
+                GENY LAB <span className="pro">ADMIN</span>
               </span>
               <span className="by">Panel de Control · INGRESARIOS</span>
             </span>
