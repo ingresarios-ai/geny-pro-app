@@ -268,7 +268,7 @@ const pillarOf=r=>PILLARS.find(([,,,rs])=>rs.includes(r))?.[0]||null;
 function subnavHtml(r){
   const pk=pillarOf(r),list=pk?SUBNAVS[pk]:null;
   if(!list)return '';
-  return `<nav class="subnav" aria-label="Secciones del módulo">${list.map(([k,l,d,ico])=>`<button type="button" data-go="${k}" ${k===r?'aria-current="page"':''}><span class="subnav-ic">${ic(ico||'bars')}</span><span class="subnav-txt"><span>${l}</span><small>${d}</small></span></button>`).join('')}</nav>`;
+  return `<nav class="subnav" aria-label="Secciones del módulo">${list.map(([k,l,d,ico])=>{const soon=k==='genychart';return `<button type="button" class="${soon?'is-soon':''}" data-go="${k}" ${soon?'aria-disabled="true"':''} ${k===r?'aria-current="page"':''}><span class="subnav-ic">${ic(ico||'bars')}</span><span class="subnav-txt"><span>${l}${soon?' <span class="soon-tag">Pronto</span>':''}</span><small>${d}</small></span></button>`;}).join('')}</nav>`;
 }
 function syncUiModeAttr(){
   document.documentElement.dataset.ui=uiMode;
@@ -286,8 +286,17 @@ function setUiMode(m){
 }
 function route(){const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'inicio'}
 let skipNextHashRender=false;
+function genyChartSoonModal(){
+  modal(`<div class="ph"><div class="inline" style="gap:10px;align-items:center"><span class="g-step-ic" style="color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line)">${ic('chart')}</span><div><span class="g-eyebrow" style="color:var(--muted)">MÓDULO EN PREPARACIÓN</span><h2 style="margin-top:2px">GenyChart · Próximamente</h2></div></div><button type="button" class="x" data-act="close" aria-label="Cerrar">✕</button></div>
+  <div style="display:grid;gap:14px;padding-top:4px">
+    <p style="margin:0;color:#C7D6E5;line-height:1.55">Estamos preparando la integración de <b>GenyChart</b> (gráficos de futuros, POCs y Market Replay) para habilitarla muy pronto dentro de tu cuenta de <b>Geny Lab</b>.</p>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="button" class="btn sm" data-act="close" autofocus>Entendido</button>
+    </div>
+  </div>`);
+}
 function go(v){
-  if(v==='genychart'){window.location.href='/genychart';return}
+  if(v==='genychart'){genyChartSoonModal();return}
   const target=TABS.some(t=>t[0]===v)?v:'inicio';
   if(location.hash.slice(1)!==target){
     skipNextHashRender=true;
@@ -308,17 +317,17 @@ function render(){
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
   if(guided){
     const pk=pillarOf(r);
-    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${S.reto.hechos.length}/21</span>`:''}${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
+    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>{const soon=k==='genychart';return `<button type="button" class="tab${soon?' tab-gc is-soon':''}" style="--tc:${c}" data-go="${k}" ${soon?'aria-disabled="true"':''} ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${S.reto.hechos.length}/21</span>`:''}${soon?'<span class="soon-tag">Pronto</span>':''}</button>`;}).join('');
     if(mob){
       mob.hidden=false;
-      mob.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="mob-tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join('');
+      mob.innerHTML=PILLARS.map(([k,l,i,,c])=>{const soon=k==='genychart';return `<button type="button" class="mob-tab${soon?' tab-gc is-soon':''}" style="--tc:${c}" data-go="${k}" ${soon?'aria-disabled="true"':''} ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`;}).join('');
     }
     if(fab)fab.hidden=(r==='geny');
     if(demoEl)demoEl.hidden=!S.ejemplo||(r==='inicio'&&!S.onboarded);
     const backBtn=r==='geny'?'<div style="margin:14px 0 0"><button type="button" class="btn sm ghost" data-go="inicio">← Volver al inicio</button></div>':'';
     viewEl.innerHTML=r==='inicio'?subnavHtml(r)+inicioGuided():backBtn+subnavHtml(r)+VIEWS[r]();
   }else{
-    tabsEl.innerHTML=TABS.map(([k,l,i])=>`<button type="button" class="tab" data-go="${k}" ${k===r?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('');
+    tabsEl.innerHTML=TABS.map(([k,l,i])=>{const soon=k==='genychart';return `<button type="button" class="tab${soon?' is-soon':''}" data-go="${k}" ${soon?'aria-disabled="true"':''} ${k===r?'aria-current="page"':''}>${ic(i)}${l}${soon?'<span class="soon-tag">Pronto</span>':''}</button>`;}).join('');
     if(mob)mob.hidden=true;
     if(fab)fab.hidden=true;
     if(demoEl)demoEl.hidden=!S.ejemplo;
@@ -547,7 +556,7 @@ function inicioGuided(){
       <div class="panel">
         <div class="ph"><h2>Herramientas de Trading y Capital</h2></div>
         <div class="g-tools">
-          <button type="button" class="g-mod-btn is-featured" style="--mc:#84EE2E" data-go="genychart"><span class="g-mod-ic">${ic('chart')}</span><span class="g-mod-txt"><b>GenyChart</b><small>Futuros · Sniper · POCs · Replay</small></span>${ic('chev','g-mod-go',2.2)}</button>
+          <button type="button" class="g-mod-btn is-featured is-soon" style="--mc:#8395A8" data-go="genychart" aria-disabled="true"><span class="g-mod-ic">${ic('chart')}</span><span class="g-mod-txt"><b>GenyChart <span class="soon-tag">Próximamente</span></b><small>Futuros · Sniper · POCs · Replay</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#2B9AFF" data-go="radar"><span class="g-mod-ic">${ic('radar')}</span><span class="g-mod-txt"><b>Radar de Mercado</b><small>Tendencia y volatilidad al día</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#8B6BFF" data-go="opciones"><span class="g-mod-ic">${ic('payoff')}</span><span class="g-mod-txt"><b>Estrategias Opciones</b><small>Black-Scholes y griegas</small></span>${ic('chev','g-mod-go',2.2)}</button>
           <button type="button" class="g-mod-btn" style="--mc:#10E88A" data-go="replay"><span class="g-mod-ic">${ic('play')}</span><span class="g-mod-txt"><b>Market Replay</b><small>Practica vela por vela</small></span>${ic('chev','g-mod-go',2.2)}</button>

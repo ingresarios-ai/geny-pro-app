@@ -868,6 +868,44 @@ html[data-ui="guided"] nav.tabs .tab.tab-gc {
   background: linear-gradient(180deg var(--in-oklab), rgba(132, 238, 46, .1), rgba(25, 211, 243, .04));
   color: #F2FFE6;
 }
+html[data-ui="guided"] nav.tabs .tab.is-soon,
+nav.tabs .tab.is-soon,
+.subnav button.is-soon,
+.g-mod-btn.is-soon,
+.mob-tab.is-soon {
+  opacity: .56;
+  filter: grayscale(.35);
+  border-color: rgba(148, 163, 184, .18);
+  background: rgba(255, 255, 255, .018);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+html[data-ui="guided"] nav.tabs .tab.is-soon .g-tab-ic,
+.g-mod-btn.is-soon .g-mod-ic {
+  color: var(--muted);
+  background: rgba(255, 255, 255, .04);
+  border-color: rgba(148, 163, 184, .22);
+}
+html[data-ui="guided"] nav.tabs .tab.is-soon:hover,
+.subnav button.is-soon:hover,
+.g-mod-btn.is-soon:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, .28);
+  color: #B4C4D6;
+}
+.soon-tag {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, .14);
+  border: 1px solid rgba(148, 163, 184, .28);
+  color: #9FB1C4;
+  white-space: nowrap;
+}
 .tab-gc-dot {
   width: 6px;
   height: 6px;
