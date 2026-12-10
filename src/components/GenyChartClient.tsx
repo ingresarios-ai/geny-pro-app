@@ -4099,9 +4099,10 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             <code>Manage → My Profile → API → OAuth Applications</code>.
           </li>
           <li>
-            Haz clic en <b>+ New OAuth client</b> (Redirect URI puede ser{' '}
-            <code>https://localhost:8000</code>, scope <code>read</code>) y guarda tu{' '}
-            <b>Client Secret</b> y <b>Client ID</b>.
+            Haz clic en <b>+ New OAuth client</b> (en Redirect URI pon{' '}
+            <code>https://genyproapp.ingresarios.ai/genychart</code>, scope <code>read</code> —
+            solo es un campo requerido por tastytrade) y guarda tu <b>Client Secret</b> y{' '}
+            <b>Client ID</b>.
           </li>
           <li>
             En esa misma app, haz clic en <b>Create Grant</b> para generar tu{' '}
