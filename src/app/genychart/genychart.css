@@ -1027,3 +1027,17 @@ dialog.gc-tt-modal {
   background: rgba(247, 183, 49, 0.1);
   color: #fde68a;
 }
+
+.gc-tz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(25, 211, 243, 0.08);
+  border: 1px solid rgba(25, 211, 243, 0.3);
+  color: var(--gc-cyan);
+  white-space: nowrap;
+}

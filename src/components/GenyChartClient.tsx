@@ -233,10 +233,110 @@ function pickDefaultAsset(instruments: string[]): string {
   return instruments.find((i) => i.toUpperCase().startsWith('MES')) || instruments[0];
 }
 
+const NY_TIMEZONE = 'America/New_York';
+
+const NY_PARTS_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: NY_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+const NY_MONTH_SHORT_FMT = new Intl.DateTimeFormat('es-ES', {
+  timeZone: NY_TIMEZONE,
+  month: 'short',
+  year: '2-digit',
+});
+
+const NY_DAY_FMT = new Intl.DateTimeFormat('es-ES', {
+  timeZone: NY_TIMEZONE,
+  day: '2-digit',
+  month: 'short',
+});
+
+const NY_ABBR_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: NY_TIMEZONE,
+  timeZoneName: 'short',
+});
+
+const UTC_MONTH_SHORT_FMT = new Intl.DateTimeFormat('es-ES', {
+  timeZone: 'UTC',
+  month: 'short',
+  year: '2-digit',
+});
+
+const UTC_DAY_FMT = new Intl.DateTimeFormat('es-ES', {
+  timeZone: 'UTC',
+  day: '2-digit',
+  month: 'short',
+});
+
+function getNyParts(tsSec: number) {
+  const parts = NY_PARTS_FMT.formatToParts(new Date(tsSec * 1000));
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = map.hour === '24' ? '00' : map.hour || '00';
+  return {
+    year: map.year || '0000',
+    month: map.month || '01',
+    day: map.day || '01',
+    hour,
+    minute: map.minute || '00',
+    second: map.second || '00',
+  };
+}
+
+function getNyZoneAbbr(): string {
+  const part = NY_ABBR_FMT.formatToParts(new Date()).find((p) => p.type === 'timeZoneName');
+  return part?.value || 'ET';
+}
+
+function formatUnixNyFull(ts: number): string {
+  const p = getNyParts(ts);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
+function formatUnixNyTime(ts: number, withSeconds = false): string {
+  const p = getNyParts(ts);
+  return withSeconds ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
+}
+
+function formatUnixNyTick(ts: number, tickMarkType: number): string {
+  const p = getNyParts(ts);
+  if (tickMarkType === 0) return p.year;
+  if (tickMarkType === 1) return NY_MONTH_SHORT_FMT.format(new Date(ts * 1000));
+  if (tickMarkType === 2) return NY_DAY_FMT.format(new Date(ts * 1000));
+  if (tickMarkType === 4) return `${p.hour}:${p.minute}:${p.second}`;
+  return `${p.hour}:${p.minute}`;
+}
+
 function formatUnixUtc(ts: number): string {
   const d = new Date(ts * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function formatUnixUtcTick(ts: number, tickMarkType: number): string {
+  const d = new Date(ts * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (tickMarkType === 0) return String(d.getUTCFullYear());
+  if (tickMarkType === 1) return UTC_MONTH_SHORT_FMT.format(d);
+  if (tickMarkType === 2) return UTC_DAY_FMT.format(d);
+  if (tickMarkType === 4) {
+    return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function formatChartTimestamp(ts: number, mode: FeedMode): string {
+  const base = mode === 'replay' ? formatUnixUtc(ts) : formatUnixNyFull(ts);
+  return `${base} NY`;
 }
 
 function escHtml(s: unknown): string {
@@ -842,7 +942,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     const dec = getPrecisionForTick(tick);
 
     if (hudSymRef.current) hudSymRef.current.textContent = `${eng.current.asset} · ${tfCur}m`;
-    if (hudTimeRef.current) hudTimeRef.current.textContent = formatUnixUtc(b[0]);
+    if (hudTimeRef.current) hudTimeRef.current.textContent = formatChartTimestamp(b[0], eng.current.feedMode);
     if (hudOhlcRef.current) {
       hudOhlcRef.current.textContent = `O:${b[1].toFixed(dec)} H:${b[2].toFixed(dec)} L:${b[3].toFixed(dec)} C:${b[4].toFixed(dec)}`;
     }
@@ -1610,14 +1710,26 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     [evaluateLiveOrderOnPrice, syncAllOverlays, updateHUD]
   );
 
+  const applyChartTimeFormatting = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.applyOptions({
+      localization: {
+        timeFormatter: (time: number) => formatChartTimestamp(Number(time), eng.current.feedMode),
+      },
+      timeScale: {
+        tickMarkFormatter: (time: number, tickMarkType: number) =>
+          eng.current.feedMode === 'replay'
+            ? formatUnixUtcTick(Number(time), tickMarkType)
+            : formatUnixNyTick(Number(time), tickMarkType),
+      },
+    });
+  }, []);
+
   const markLiveTickDom = useCallback(() => {
     if (footerLastTickRef.current) {
-      const nowLabel = new Date().toLocaleTimeString('es', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-      footerLastTickRef.current.textContent = `Último update: ${nowLabel}`;
+      const nowSec = Math.floor(Date.now() / 1000);
+      footerLastTickRef.current.textContent = `Último update: ${formatUnixNyTime(nowSec, true)} NY`;
     }
     if (eng.current.hasLiveWarning) {
       eng.current.hasLiveWarning = false;
@@ -1737,6 +1849,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       eng.current.hasLiveWarning = false;
 
       candleSeriesRef.current?.setMarkers([]);
+      applyChartTimeFormatting();
       setInReplay(false);
       setFeedMode('delayed');
       setAsset(chosen);
@@ -1842,6 +1955,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     },
     [
+      applyChartTimeFormatting,
       handleIncomingLiveCandle,
       loadPocsForInstrument,
       markLiveTickDom,
@@ -1879,6 +1993,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       eng.current.hasLiveWarning = false;
 
       candleSeriesRef.current?.setMarkers([]);
+      applyChartTimeFormatting();
       setInReplay(false);
       setFeedMode('live');
       setAsset(chosen);
@@ -2078,6 +2193,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     },
     [
+      applyChartTimeFormatting,
       fetchTastytradeConfig,
       handleIncomingLiveCandle,
       handleIncomingLiveTrade,
@@ -2271,6 +2387,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       eng.current.activeOrder = null;
       eng.current.tradeMarkers = [];
       candleSeriesRef.current?.setMarkers([]);
+      applyChartTimeFormatting();
       setFeedMode('replay');
       setInReplay(false);
       setLiveStatus({
@@ -2299,6 +2416,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     },
     [
+      applyChartTimeFormatting,
       fetchFromSupabase,
       loadActiveSeries,
       startDelayedMode,
@@ -2395,6 +2513,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         horzLines: { color: '#0E1622' },
       },
       crosshair: { mode: LWC.CrosshairMode?.Normal ?? 0 },
+      localization: {
+        timeFormatter: (time: number) => formatChartTimestamp(Number(time), eng.current.feedMode),
+      },
       rightPriceScale: {
         borderColor: '#1E2B38',
         autoScale: true,
@@ -2406,6 +2527,10 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         secondsVisible: false,
         barSpacing: 12,
         rightOffset: 6,
+        tickMarkFormatter: (time: number, tickMarkType: number) =>
+          eng.current.feedMode === 'replay'
+            ? formatUnixUtcTick(Number(time), tickMarkType)
+            : formatUnixNyTick(Number(time), tickMarkType),
       },
     });
 
@@ -2950,8 +3075,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const profitFactor =
     grossLoss > 0 ? (grossWin / grossLoss).toFixed(2) : grossWin > 0 ? '∞' : '0.00';
 
+  const nyZoneAbbr = getNyZoneAbbr();
+
   const syncLabel = syncMeta?.last_sync_at
     ? new Date(syncMeta.last_sync_at).toLocaleTimeString('es', {
+        timeZone: NY_TIMEZONE,
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -3080,6 +3208,13 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
               </button>
             ))}
           </div>
+
+          <span
+            className="gc-tz-badge gc-mono"
+            title="Horario fijo de la gráfica: Nueva York (America/New_York)"
+          >
+            🕒 Hora NY ({nyZoneAbbr})
+          </span>
         </div>
 
         <div className="gc-header-right">
@@ -3854,6 +3989,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             ) : null}
             <span ref={footerCountdownRef} className="gc-countdown">
               ⏱ --:--
+            </span>
+            <span style={{ color: '#19D3F3', fontWeight: 700 }}>
+              🕒 Hora fija: NY ({nyZoneAbbr})
             </span>
             <span style={{ color: '#8395A8' }}>{liveStatus.pocStatus}</span>
             <span ref={footerLastTickRef} style={{ color: '#64748B' }} />
