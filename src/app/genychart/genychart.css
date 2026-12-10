@@ -804,3 +804,226 @@ dialog.gc-modal::backdrop {
     right: 10px;
   }
 }
+
+/* Hybrid Live Feed Switch & Indicators */
+.gc-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #080d14;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--gc-border);
+}
+
+.gc-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--gc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.gc-mode-btn:hover {
+  color: var(--gc-fg);
+}
+
+.gc-mode-btn.active-live {
+  background: rgba(16, 232, 138, 0.18);
+  color: #10e88a;
+  box-shadow: inset 0 0 0 1px rgba(16, 232, 138, 0.45);
+}
+
+.gc-mode-btn.active-delayed {
+  background: rgba(247, 183, 49, 0.18);
+  color: #f7b731;
+  box-shadow: inset 0 0 0 1px rgba(247, 183, 49, 0.45);
+}
+
+.gc-mode-btn.active-replay {
+  background: rgba(25, 211, 243, 0.16);
+  color: var(--gc-cyan);
+  box-shadow: inset 0 0 0 1px rgba(25, 211, 243, 0.42);
+}
+
+@keyframes gcPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.gc-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.gc-live-dot.pulsing {
+  animation: gcPulse 1.3s ease-in-out infinite;
+}
+
+.gc-tt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #0a1019;
+  border: 1px solid var(--gc-border);
+  color: var(--gc-fg);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.gc-tt-btn:hover {
+  border-color: var(--gc-lime);
+}
+
+.gc-tt-btn.connected {
+  border-color: rgba(16, 232, 138, 0.45);
+  background: rgba(16, 232, 138, 0.08);
+}
+
+.gc-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(25, 211, 243, 0.1);
+  border: 1px solid rgba(25, 211, 243, 0.28);
+  color: var(--gc-cyan);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.gc-price-pill {
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(132, 238, 46, 0.1);
+  color: var(--gc-lime);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.gc-bid-ask {
+  font-size: 10.5px;
+  color: var(--gc-muted);
+}
+
+.gc-live-footer {
+  justify-content: space-between;
+}
+
+.gc-live-footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+dialog.gc-tt-modal {
+  width: min(620px, calc(100vw - 28px));
+  user-select: text;
+}
+
+.gc-tt-steps {
+  margin: 12px 0;
+  padding: 10px 12px 10px 28px;
+  border-radius: 10px;
+  background: #070b11;
+  border: 1px solid var(--gc-border);
+  font-size: 12.5px;
+  color: #cbd5e1;
+  display: grid;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.gc-tt-steps code {
+  color: var(--gc-cyan);
+  background: rgba(25, 211, 243, 0.1);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.gc-tt-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.gc-tt-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.gc-tt-field label {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.gc-tt-field input,
+.gc-tt-field select {
+  width: 100%;
+  background: #060a10;
+  border: 1px solid var(--gc-border-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--gc-fg);
+  user-select: text;
+}
+
+.gc-tt-field input:focus,
+.gc-tt-field select:focus {
+  outline: 2px solid var(--gc-lime);
+  outline-offset: 1px;
+}
+
+.gc-tt-status {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid var(--gc-border);
+  background: #070b11;
+}
+
+.gc-tt-status.ok {
+  border-color: rgba(16, 232, 138, 0.42);
+  background: rgba(16, 232, 138, 0.09);
+  color: #a7f3d0;
+}
+
+.gc-tt-status.err {
+  border-color: rgba(255, 77, 109, 0.45);
+  background: rgba(255, 77, 109, 0.12);
+  color: #fecdd3;
+}
+
+.gc-tt-status.warn {
+  border-color: rgba(247, 183, 49, 0.45);
+  background: rgba(247, 183, 49, 0.1);
+  color: #fde68a;
+}

@@ -39,6 +39,96 @@ export function getFuturesSpec(instrument: string): FuturesSpec {
   return { root: token || 'FUT', tickSize: 0.25, tickValueUsd: 1.0, pointMultUsd: 4 };
 }
 
+export const GENYCHART_DEFAULT_LIVE_INSTRUMENTS = [
+  'MES',
+  'MNQ',
+  'ES',
+  'NQ',
+  'MYM',
+  'YM',
+  'M2K',
+  'RTY',
+  'MGC',
+  'GC',
+  'MCL',
+  'CL',
+  'MBT',
+] as const;
+
+export function getFutureRoot(instrument: string): string {
+  const clean = String(instrument || '')
+    .trim()
+    .toUpperCase()
+    .replace(/^\//, '')
+    .replace(/=F$/, '');
+  const token = clean.split(/[\s\-_:]/)[0] || clean;
+  const spec = getFuturesSpec(token);
+  return spec.root;
+}
+
+const YAHOO_FUTURES_MAP: Record<string, string> = {
+  MNQ: 'NQ=F',
+  NQ: 'NQ=F',
+  MES: 'ES=F',
+  ES: 'ES=F',
+  MYM: 'YM=F',
+  YM: 'YM=F',
+  M2K: 'RTY=F',
+  RTY: 'RTY=F',
+  MGC: 'GC=F',
+  GC: 'GC=F',
+  MCL: 'CL=F',
+  CL: 'CL=F',
+  MBT: 'BTC=F',
+};
+
+export function getYahooFuturesSymbol(instrument: string): string {
+  const root = getFutureRoot(instrument);
+  return YAHOO_FUTURES_MAP[root] || `${root}=F`;
+}
+
+const TASTYTRADE_CODE_CANDIDATES: Record<string, string[]> = {
+  MNQ: ['MNQ', 'NQ'],
+  NQ: ['NQ', 'MNQ'],
+  MES: ['MES', 'ES'],
+  ES: ['ES', 'MES'],
+  MYM: ['MYM', 'YM'],
+  YM: ['YM', 'MYM'],
+  M2K: ['M2K', 'RTY'],
+  RTY: ['RTY', 'M2K'],
+  MGC: ['MGC', 'GC'],
+  GC: ['GC', 'MGC'],
+  MCL: ['MCL', 'CL'],
+  CL: ['CL', 'MCL'],
+  MBT: ['MBT', 'BTC'],
+};
+
+export function getTastytradeProductCodes(instrument: string): string[] {
+  const root = getFutureRoot(instrument);
+  return TASTYTRADE_CODE_CANDIDATES[root] || [root];
+}
+
+const CANONICAL_POC_PAIR: Record<string, string[]> = {
+  MNQ: ['MNQ', 'NQ'],
+  NQ: ['NQ', 'MNQ'],
+  MES: ['MES', 'ES'],
+  ES: ['ES', 'MES'],
+  MYM: ['MYM', 'YM'],
+  YM: ['YM', 'MYM'],
+  M2K: ['M2K', 'RTY'],
+  RTY: ['RTY', 'M2K'],
+  MGC: ['MGC', 'GC'],
+  GC: ['GC', 'MGC'],
+  MCL: ['MCL', 'CL'],
+  CL: ['CL', 'MCL'],
+  MBT: ['MBT', 'BTC'],
+};
+
+export function getCanonicalPocRoots(instrument: string): string[] {
+  const root = getFutureRoot(instrument);
+  return CANONICAL_POC_PAIR[root] || [root];
+}
+
 /**
  * Compact 32-element 1m bar matching GenyChart v1.1.0:
  * [0:ts, 1:open, 2:high, 3:low, 4:close, 5:vol,

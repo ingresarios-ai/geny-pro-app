@@ -2,11 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
-import type { GenyChartBar } from '@/lib/genychart-shared';
+import {
+  GENYCHART_DEFAULT_LIVE_INSTRUMENTS,
+  getCanonicalPocRoots,
+  getFutureRoot,
+  getFuturesSpec,
+  type GenyChartBar,
+} from '@/lib/genychart-shared';
+import {
+  DXLinkStreamClient,
+  type DXLinkStatus,
+  type LiveCandle1m,
+} from '@/lib/dxlink-client';
 import '@/app/genychart/genychart.css';
 
 interface LcSeries {
   setData: (data: unknown[]) => void;
+  update: (data: unknown) => void;
   setMarkers: (markers: unknown[]) => void;
   applyOptions: (opts: Record<string, unknown>) => void;
   priceToCoordinate: (price: number) => number | null;
@@ -104,22 +116,6 @@ const SNIPER_COLORS: Record<string, { color: string; label: string; badgeStyle: 
   G: { color: '#64748B', label: 'Gris', badgeStyle: 'background:rgba(100,116,139,.25);color:#CBD5E1;border-color:rgba(148,163,184,.4)' },
 };
 
-const TICK_VALUES_USD: Record<string, number> = {
-  MNQ: 0.5,
-  MES: 1.25,
-  MYM: 0.5,
-  M2K: 0.5,
-  MGC: 1.0,
-  MCL: 1.0,
-  MBT: 0.5,
-  ES: 12.5,
-  NQ: 5.0,
-  YM: 5.0,
-  RTY: 5.0,
-  GC: 10.0,
-  CL: 10.0,
-};
-
 const POC_META = [
   { k: 'p30', idx: 25, label: '30', color: '#FF00FF', lw: 2, ls: 0 },
   { k: 'p60', idx: 26, label: '60', color: '#3B82F6', lw: 2, ls: 0 },
@@ -131,10 +127,105 @@ const POC_META = [
 
 type PocKey = (typeof POC_META)[number]['k'];
 type LayerKey = 'sniper' | 'geny' | 'genyHTF' | PocKey;
+type FeedMode = 'live' | 'delayed' | 'replay';
+type PocTuple = [number, number, number, number, number, number];
+
+interface TastytradeConfigView {
+  connected: boolean;
+  environment: 'prod' | 'cert';
+  clientIdMasked: string;
+  accountLabel: string;
+  lastVerifiedAt: string | null;
+  lastError: string;
+}
+
+interface LiveStatusView {
+  state: DXLinkStatus | 'delayed' | 'idle';
+  label: string;
+  symbolLabel: string;
+  pocStatus: string;
+  warning: string;
+}
+
+const ZERO_POCS: PocTuple = [0, 0, 0, 0, 0, 0];
 
 function getTickValueUsd(inst: string): number {
-  const root = String(inst || '').split(' ')[0].toUpperCase();
-  return TICK_VALUES_USD[root] || 1.0;
+  return getFuturesSpec(inst).tickValueUsd;
+}
+
+function getPrecisionForTick(tick: number): number {
+  const s = String(tick);
+  const dot = s.indexOf('.');
+  return dot >= 0 ? Math.min(4, s.length - dot - 1) : 0;
+}
+
+function formatPriceByTick(price: number, tick: number): string {
+  return price.toFixed(getPrecisionForTick(tick));
+}
+
+function buildLiveGenyBar(c: LiveCandle1m, tickSize: number, pocs: PocTuple): GenyChartBar {
+  return [
+    c[0],
+    c[1],
+    c[2],
+    c[3],
+    c[4],
+    c[5],
+    0,
+    0,
+    0,
+    '',
+    '',
+    '',
+    '',
+    0,
+    '',
+    '',
+    0,
+    '',
+    '',
+    0,
+    '',
+    '',
+    0,
+    '',
+    '',
+    pocs[0],
+    pocs[1],
+    pocs[2],
+    pocs[3],
+    pocs[4],
+    pocs[5],
+    tickSize,
+  ];
+}
+
+function mergeLiveBarsWithPocs(
+  liveMap: Map<number, LiveCandle1m>,
+  pocEntries: Array<[number, PocTuple]>,
+  latestPocs: PocTuple,
+  tickSize: number,
+  tfMin: number
+): GenyChartBar[] {
+  const sorted1m = Array.from(liveMap.values()).sort((a, b) => a[0] - b[0]);
+  if (!sorted1m.length) return [];
+
+  let pIdx = 0;
+  let activePoc: PocTuple = pocEntries.length ? [...ZERO_POCS] : [...latestPocs];
+  const merged1m: GenyChartBar[] = new Array(sorted1m.length);
+
+  for (let i = 0; i < sorted1m.length; i++) {
+    const c = sorted1m[i];
+    while (pIdx < pocEntries.length && pocEntries[pIdx][0] <= c[0]) {
+      activePoc = pocEntries[pIdx][1];
+      pIdx++;
+    }
+    const pocForBar = pocEntries.length > 0 ? activePoc : latestPocs;
+    merged1m[i] = buildLiveGenyBar(c, tickSize, pocForBar);
+  }
+
+  // If latestPocs came from today/active session and all live candles are newer, activePoc already matches latestPocs.
+  return resampleBars(merged1m, tfMin);
 }
 
 function pickDefaultAsset(instruments: string[]): string {
@@ -326,6 +417,28 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'supabase' | 'local'>('supabase');
+  const [feedMode, setFeedMode] = useState<FeedMode>('replay');
+  const [liveStatus, setLiveStatus] = useState<LiveStatusView>({
+    state: 'idle',
+    label: 'Replay histórico',
+    symbolLabel: '',
+    pocStatus: 'Ingresarios DB',
+    warning: '',
+  });
+  const [ttConfig, setTtConfig] = useState<TastytradeConfigView>({
+    connected: false,
+    environment: 'prod',
+    clientIdMasked: '',
+    accountLabel: '',
+    lastVerifiedAt: null,
+    lastError: '',
+  });
+  const [ttEnv, setTtEnv] = useState<'prod' | 'cert'>('prod');
+  const [ttClientId, setTtClientId] = useState('');
+  const [ttClientSecret, setTtClientSecret] = useState('');
+  const [ttRefreshToken, setTtRefreshToken] = useState('');
+  const [ttSaving, setTtSaving] = useState(false);
+  const [ttFormError, setTtFormError] = useState('');
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
     sniper: true,
     geny: true,
@@ -373,6 +486,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const hudSymRef = useRef<HTMLSpanElement | null>(null);
   const hudTimeRef = useRef<HTMLSpanElement | null>(null);
   const hudOhlcRef = useRef<HTMLSpanElement | null>(null);
+  const hudPriceRef = useRef<HTMLSpanElement | null>(null);
+  const hudCountdownRef = useRef<HTMLSpanElement | null>(null);
+  const footerCountdownRef = useRef<HTMLSpanElement | null>(null);
+  const footerLastTickRef = useRef<HTMLSpanElement | null>(null);
+  const hudBidAskRef = useRef<HTMLSpanElement | null>(null);
   const hudBadgeRef = useRef<HTMLSpanElement | null>(null);
   const livePosHudRef = useRef<HTMLDivElement | null>(null);
   const livePosStateRef = useRef<HTMLSpanElement | null>(null);
@@ -401,9 +519,12 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const simRewardRef = useRef<HTMLDivElement | null>(null);
   const simRrRef = useRef<HTMLDivElement | null>(null);
   const summaryDialogRef = useRef<HTMLDialogElement | null>(null);
+  const ttDialogRef = useRef<HTMLDialogElement | null>(null);
 
   // Mutable engine store
   const eng = useRef({
+    feedMode: 'replay' as FeedMode,
+    supabaseInstruments: [] as string[],
     datasetByInst: {} as Record<string, Record<string, GenyChartBar[]>>,
     asset: '',
     date: 'ALL',
@@ -414,6 +535,19 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     playing: false,
     playTimer: null as ReturnType<typeof setInterval> | null,
     autoSyncTimer: null as ReturnType<typeof setInterval> | null,
+    dxClient: null as DXLinkStreamClient | null,
+    fallbackPollTimer: null as ReturnType<typeof setInterval> | null,
+    pocPollTimer: null as ReturnType<typeof setInterval> | null,
+    countdownTimer: null as ReturnType<typeof setInterval> | null,
+    liveBars1m: new Map<number, LiveCandle1m>(),
+    pocEntries: [] as Array<[number, PocTuple]>,
+    latestPocs: [...ZERO_POCS] as PocTuple,
+    liveTickSize: 0.25,
+    lastLivePrice: null as number | null,
+    prevLivePrice: null as number | null,
+    liveLoadToken: 0,
+    authRetries: 0,
+    hasLiveWarning: false,
     inReplay: false,
     pickingMode: null as 'LONG' | 'SHORT' | 'REPLAY_CUT' | null,
     activeOrder: null as ActiveOrder | null,
@@ -703,18 +837,33 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     const code = tfCur === 1 ? b[9] : tfCur === 3 ? b[10] : tfCur === 5 ? b[11] : b[12];
     const sc = SNIPER_COLORS[code] || { label: code || '--', badgeStyle: 'background:#1e293b;color:#cbd5e1' };
 
+    const tick = b[31] > 0 ? b[31] : 0.25;
+    const price = b[4];
+    const dec = getPrecisionForTick(tick);
+
     if (hudSymRef.current) hudSymRef.current.textContent = `${eng.current.asset} · ${tfCur}m`;
     if (hudTimeRef.current) hudTimeRef.current.textContent = formatUnixUtc(b[0]);
     if (hudOhlcRef.current) {
-      hudOhlcRef.current.textContent = `O:${b[1]} H:${b[2]} L:${b[3]} C:${b[4]}`;
+      hudOhlcRef.current.textContent = `O:${b[1].toFixed(dec)} H:${b[2].toFixed(dec)} L:${b[3].toFixed(dec)} C:${b[4].toFixed(dec)}`;
+    }
+    if (hudPriceRef.current) {
+      if (eng.current.feedMode !== 'replay') {
+        const prevP = eng.current.prevLivePrice;
+        const up = prevP === null ? b[4] >= b[1] : price >= prevP;
+        hudPriceRef.current.hidden = false;
+        hudPriceRef.current.textContent = price.toFixed(dec);
+        hudPriceRef.current.style.color = up ? '#10E88A' : '#FF859B';
+        hudPriceRef.current.style.background = up
+          ? 'rgba(16, 232, 138, 0.14)'
+          : 'rgba(255, 77, 109, 0.14)';
+      } else {
+        hudPriceRef.current.hidden = true;
+      }
     }
     if (hudBadgeRef.current) {
       hudBadgeRef.current.textContent = sc.label;
       hudBadgeRef.current.setAttribute('style', sc.badgeStyle);
     }
-
-    const tick = b[31] > 0 ? b[31] : 0.25;
-    const price = b[4];
 
     if (pocPanelRef.current) {
       pocPanelRef.current.innerHTML = POC_META.map((p) => {
@@ -830,10 +979,81 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       setDemoBalance(eng.current.demoStats.balance);
       setDemoWins(eng.current.demoStats.wins);
       setJournalFeedback(null);
-      setInReplay(true);
-      eng.current.inReplay = true;
+      if (eng.current.feedMode === 'replay') {
+        setInReplay(true);
+        eng.current.inReplay = true;
+      }
     },
     []
+  );
+
+  const settleDemoOrder = useCallback(
+    (ord: ActiveOrder, bar: GenyChartBar, hitType: 'SL' | 'TP') => {
+      if (hitType === 'SL') {
+        const tick = bar[31] || 0.25;
+        const pnlTicks =
+          (ord.dir === 'LONG' ? ord.sl - ord.entry : ord.entry - ord.sl) / tick;
+        const pnlUsd = pnlTicks * getTickValueUsd(eng.current.asset) * ord.qty;
+        ord.status = pnlUsd >= 0 ? 'WIN' : 'LOSS';
+        recordDemoTrade(ord, bar, ord.sl, pnlUsd >= 0 ? 'Stop Profit/BE' : 'Stop Loss', pnlUsd);
+        addTradeMarker(
+          bar[0],
+          ord.dir !== 'LONG',
+          `SL ${pnlUsd >= 0 ? '+' : '-'}$${Math.abs(pnlUsd).toFixed(0)}`,
+          pnlUsd >= 0 ? '#00FF88' : '#FF3B5C'
+        );
+        showToast(
+          `${pnlUsd >= 0 ? '🛡️ Stop en Profit/BE' : '🛑 STOP LOSS'}: ${pnlUsd >= 0 ? '+' : '-'}$${Math.abs(pnlUsd).toFixed(2)}`
+        );
+        updateOrderBadgeUi();
+      } else {
+        ord.status = 'WIN';
+        recordDemoTrade(ord, bar, ord.tp, 'Take Profit', ord.rewardUsd);
+        addTradeMarker(bar[0], ord.dir !== 'LONG', `TP +$${ord.rewardUsd.toFixed(0)}`, '#00FF88');
+        showToast(`✅ TAKE PROFIT: +$${ord.rewardUsd.toFixed(2)}`);
+        updateOrderBadgeUi();
+      }
+    },
+    [addTradeMarker, recordDemoTrade, showToast, updateOrderBadgeUi]
+  );
+
+  const evaluateLiveOrderOnPrice = useCallback(
+    (price: number, prevPrice: number | null, b: GenyChartBar) => {
+      const ord = eng.current.activeOrder;
+      if (!ord) {
+        updateLivePosHud();
+        return;
+      }
+      if (ord.status === 'WIN' || ord.status === 'LOSS' || ord.status === 'CLOSED') {
+        updateLivePosHud();
+        return;
+      }
+      const tick = b[31] || 0.25;
+      if (ord.status === 'PENDING') {
+        const crossed =
+          prevPrice !== null &&
+          ((prevPrice <= ord.entry && price >= ord.entry) ||
+            (prevPrice >= ord.entry && price <= ord.entry));
+        const near = Math.abs(price - ord.entry) <= tick * 0.5;
+        if (crossed || near) {
+          ord.status = 'OPEN';
+          addTradeMarker(b[0], ord.dir === 'LONG', `LLENA ${ord.dir} (${ord.qty})`, '#00E5FF');
+          showToast(`⚡ Orden ${ord.dir} (${ord.qty} ctas) LLENA en ${ord.entry}`);
+          updateOrderBadgeUi();
+        }
+      }
+      if (ord.status === 'OPEN') {
+        const hitSL = ord.dir === 'LONG' ? price <= ord.sl : price >= ord.sl;
+        const hitTP = ord.dir === 'LONG' ? price >= ord.tp : price <= ord.tp;
+        if (hitSL) {
+          settleDemoOrder(ord, b, 'SL');
+        } else if (hitTP) {
+          settleDemoOrder(ord, b, 'TP');
+        }
+      }
+      updateLivePosHud();
+    },
+    [addTradeMarker, settleDemoOrder, showToast, updateLivePosHud, updateOrderBadgeUi]
   );
 
   const evaluateActiveOrderOnBar = useCallback(
@@ -848,7 +1068,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         return;
       }
       const barIdx = eng.current.cursor - 1;
-      if (barIdx <= ord.placedIdx) {
+      if (eng.current.feedMode !== 'replay' || barIdx <= ord.placedIdx) {
         updateLivePosHud();
         return;
       }
@@ -867,33 +1087,14 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         const hitSL = ord.dir === 'LONG' ? l <= ord.sl : h >= ord.sl;
         const hitTP = ord.dir === 'LONG' ? h >= ord.tp : l <= ord.tp;
         if (hitSL) {
-          const tick = b[31] || 0.25;
-          const pnlTicks =
-            (ord.dir === 'LONG' ? ord.sl - ord.entry : ord.entry - ord.sl) / tick;
-          const pnlUsd = pnlTicks * getTickValueUsd(eng.current.asset) * ord.qty;
-          ord.status = pnlUsd >= 0 ? 'WIN' : 'LOSS';
-          recordDemoTrade(ord, b, ord.sl, pnlUsd >= 0 ? 'Stop Profit/BE' : 'Stop Loss', pnlUsd);
-          addTradeMarker(
-            b[0],
-            ord.dir !== 'LONG',
-            `SL ${pnlUsd >= 0 ? '+' : '-'}$${Math.abs(pnlUsd).toFixed(0)}`,
-            pnlUsd >= 0 ? '#00FF88' : '#FF3B5C'
-          );
-          showToast(
-            `${pnlUsd >= 0 ? '🛡️ Stop en Profit/BE' : '🛑 STOP LOSS'}: ${pnlUsd >= 0 ? '+' : '-'}$${Math.abs(pnlUsd).toFixed(2)}`
-          );
-          updateOrderBadgeUi();
+          settleDemoOrder(ord, b, 'SL');
         } else if (hitTP) {
-          ord.status = 'WIN';
-          recordDemoTrade(ord, b, ord.tp, 'Take Profit', ord.rewardUsd);
-          addTradeMarker(b[0], ord.dir !== 'LONG', `TP +$${ord.rewardUsd.toFixed(0)}`, '#00FF88');
-          showToast(`✅ TAKE PROFIT: +$${ord.rewardUsd.toFixed(2)}`);
-          updateOrderBadgeUi();
+          settleDemoOrder(ord, b, 'TP');
         }
       }
       updateLivePosHud();
     },
-    [addTradeMarker, recordDemoTrade, showToast, updateLivePosHud, updateOrderBadgeUi]
+    [addTradeMarker, settleDemoOrder, showToast, updateLivePosHud, updateOrderBadgeUi]
   );
 
   const applyComfortableZoom = useCallback(() => {
@@ -1142,13 +1343,754 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
       const tick = (eng.current.bars[0] || [])[31] || 0.25;
       candleSeriesRef.current?.applyOptions({
-        priceFormat: { type: 'price', precision: 2, minMove: tick },
+        priceFormat: {
+          type: 'price',
+          precision: getPrecisionForTick(tick),
+          minMove: tick,
+        },
       });
 
       renderUpToCursor(true);
       recalcAutoQtyAndPreview();
     },
     [recalcAutoQtyAndPreview, renderUpToCursor, stopPlay, updateLivePosHud, updateOrderBadgeUi]
+  );
+
+  const stopLiveEngine = useCallback(() => {
+    eng.current.liveLoadToken++;
+    if (eng.current.dxClient) {
+      eng.current.dxClient.close();
+      eng.current.dxClient = null;
+    }
+    if (eng.current.fallbackPollTimer) {
+      clearInterval(eng.current.fallbackPollTimer);
+      eng.current.fallbackPollTimer = null;
+    }
+    if (eng.current.pocPollTimer) {
+      clearInterval(eng.current.pocPollTimer);
+      eng.current.pocPollTimer = null;
+    }
+    if (eng.current.countdownTimer) {
+      clearInterval(eng.current.countdownTimer);
+      eng.current.countdownTimer = null;
+    }
+    if (hudPriceRef.current) hudPriceRef.current.hidden = true;
+    if (hudCountdownRef.current) hudCountdownRef.current.hidden = true;
+    if (hudBidAskRef.current) hudBidAskRef.current.hidden = true;
+  }, []);
+
+  const syncCountdownDisplay = useCallback(() => {
+    const step = Math.max(1, eng.current.tf) * 60;
+    const rem = step - (Math.floor(Date.now() / 1000) % step);
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    const label = `⏱ ${mm}:${ss}`;
+    if (hudCountdownRef.current) {
+      hudCountdownRef.current.hidden = false;
+      hudCountdownRef.current.textContent = label;
+    }
+    if (footerCountdownRef.current) {
+      footerCountdownRef.current.textContent = label;
+    }
+  }, []);
+
+  const rebuildLiveChartFromMap = useCallback(
+    (targetTf: number, resetZoom: boolean) => {
+      const merged = mergeLiveBarsWithPocs(
+        eng.current.liveBars1m,
+        eng.current.pocEntries,
+        eng.current.latestPocs,
+        eng.current.liveTickSize,
+        targetTf
+      );
+      eng.current.bars = merged;
+      eng.current.pocStepsByBar = computePocSteps(merged);
+      eng.current.cursor = merged.length;
+
+      candleSeriesRef.current?.applyOptions({
+        priceFormat: {
+          type: 'price',
+          precision: getPrecisionForTick(eng.current.liveTickSize),
+          minMove: eng.current.liveTickSize,
+        },
+      });
+      renderUpToCursor(resetZoom);
+      recalcAutoQtyAndPreview();
+    },
+    [recalcAutoQtyAndPreview, renderUpToCursor]
+  );
+
+  const loadPocsForInstrument = useCallback(async (instrument: string, tokenGuard: number) => {
+    try {
+      const roots = getCanonicalPocRoots(instrument);
+      const known = eng.current.supabaseInstruments;
+      let match = known.find((i) => i.toUpperCase() === instrument.toUpperCase());
+      if (!match) {
+        for (const r of roots) {
+          match = known.find((i) => getFutureRoot(i) === r);
+          if (match) break;
+        }
+      }
+
+      const queryInst = match || roots[0] || instrument;
+      const params = new URLSearchParams({
+        instrument: queryInst,
+        date: 'ALL',
+        maxDays: '3',
+        noSync: '1',
+      });
+      const res = await fetch(`/api/genychart/data?${params.toString()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (tokenGuard !== eng.current.liveLoadToken) return;
+
+      if (Array.isArray(json.instruments)) {
+        eng.current.supabaseInstruments = json.instruments;
+      }
+
+      const resolvedInst = String(json.instrument || '');
+      const resolvedRoot = getFutureRoot(resolvedInst);
+      if (!resolvedInst || !roots.includes(resolvedRoot)) {
+        eng.current.pocEntries = [];
+        eng.current.latestPocs = [...ZERO_POCS];
+        setLiveStatus((prev) => ({
+          ...prev,
+          pocStatus: `Sin POCs para ${getFutureRoot(instrument)} aún`,
+        }));
+        return;
+      }
+
+      const daysObj = (json.days || {}) as Record<string, GenyChartBar[]>;
+      const dayKeys = Object.keys(daysObj).sort();
+      const entries: Array<[number, PocTuple]> = [];
+      let latest: PocTuple = [...ZERO_POCS];
+
+      for (const dk of dayKeys) {
+        const arr = Array.isArray(daysObj[dk]) ? daysObj[dk] : [];
+        for (const bar of arr) {
+          const pocTuple: PocTuple = [
+            Number(bar[25]) || 0,
+            Number(bar[26]) || 0,
+            Number(bar[27]) || 0,
+            Number(bar[28]) || 0,
+            Number(bar[29]) || 0,
+            Number(bar[30]) || 0,
+          ];
+          if (pocTuple.some((v) => v > 0)) {
+            entries.push([bar[0], pocTuple]);
+            latest = pocTuple;
+          }
+        }
+      }
+
+      entries.sort((a, b) => a[0] - b[0]);
+      eng.current.pocEntries = entries;
+      eng.current.latestPocs = latest;
+
+      const activePocCount = latest.filter((v) => v > 0).length;
+      setLiveStatus((prev) => ({
+        ...prev,
+        pocStatus:
+          activePocCount > 0
+            ? `POCs: ${resolvedInst} (${activePocCount} niveles)`
+            : `POCs: ${resolvedInst} (sin niveles)`,
+      }));
+
+      // Overlay updated POCs onto existing live bars without disturbing zoom
+      if (eng.current.liveBars1m.size > 0 && candleSeriesRef.current) {
+        const merged = mergeLiveBarsWithPocs(
+          eng.current.liveBars1m,
+          eng.current.pocEntries,
+          eng.current.latestPocs,
+          eng.current.liveTickSize,
+          eng.current.tf
+        );
+        eng.current.bars = merged;
+        eng.current.pocStepsByBar = computePocSteps(merged);
+        eng.current.cursor = merged.length;
+
+        const curLayers = eng.current.layers;
+        for (const m of POC_META) {
+          const pts = curLayers[m.k]
+            ? merged
+                .filter((b) => Number(b[m.idx]) > 0)
+                .map((b) => ({ time: b[0], value: Number(b[m.idx]) }))
+            : [];
+          pocSeriesRef.current[m.k]?.setData(pts);
+        }
+        if (merged.length > 0) {
+          const curBar = merged[merged.length - 1];
+          updateHUD(curBar, eng.current.pocStepsByBar[merged.length - 1] || {});
+          syncAllOverlays();
+        }
+      }
+    } catch {
+      // Non-fatal: live candles continue without POC update
+    }
+  }, [syncAllOverlays, updateHUD]);
+
+  const applyFormingBucketUpdate = useCallback(
+    (bucketTs: number, triggerPrice: number, prevPrice: number | null) => {
+      const curTf = eng.current.tf;
+      const step = curTf * 60;
+      const endTs = bucketTs + step;
+      const tick = eng.current.liveTickSize || 0.25;
+
+      let o = 0;
+      let h = -Infinity;
+      let l = Infinity;
+      let c = 0;
+      let v = 0;
+      const bucket1m: LiveCandle1m[] = [];
+      for (let t = bucketTs; t < endTs; t += 60) {
+        const bar1m = eng.current.liveBars1m.get(t);
+        if (bar1m) bucket1m.push(bar1m);
+      }
+      if (!bucket1m.length) return;
+      bucket1m.sort((a, b) => a[0] - b[0]);
+      o = bucket1m[0][1];
+      c = bucket1m[bucket1m.length - 1][4];
+      for (const b1 of bucket1m) {
+        if (b1[2] > h) h = b1[2];
+        if (b1[3] < l) l = b1[3];
+        v += b1[5];
+      }
+
+      const bars = eng.current.bars;
+      const lastIdx = bars.length - 1;
+      const lastBar = lastIdx >= 0 ? bars[lastIdx] : null;
+      const pocs = eng.current.latestPocs;
+
+      let targetBar: GenyChartBar;
+      if (!lastBar || bucketTs > lastBar[0]) {
+        targetBar = buildLiveGenyBar([bucketTs, o, h, l, c, v], tick, pocs);
+        bars.push(targetBar);
+        eng.current.cursor = bars.length;
+        eng.current.pocStepsByBar = computePocSteps(bars);
+
+        for (const m of POC_META) {
+          const val = Number(targetBar[m.idx]);
+          if (eng.current.layers[m.k] && val > 0) {
+            pocSeriesRef.current[m.k]?.update({ time: bucketTs, value: val });
+          }
+        }
+      } else if (bucketTs === lastBar[0]) {
+        lastBar[1] = o;
+        lastBar[2] = h;
+        lastBar[3] = l;
+        lastBar[4] = c;
+        lastBar[5] = v;
+        for (let i = 0; i < 6; i++) {
+          if (pocs[i] > 0) (lastBar as unknown[])[25 + i] = pocs[i];
+        }
+        targetBar = lastBar;
+      } else {
+        return;
+      }
+
+      const col = targetBar[4] >= targetBar[1] ? '#00FF88' : '#FF3B5C';
+      candleSeriesRef.current?.update({
+        time: targetBar[0],
+        open: targetBar[1],
+        high: targetBar[2],
+        low: targetBar[3],
+        close: targetBar[4],
+        color: col,
+        wickColor: col,
+        borderColor: col,
+      });
+
+      if (barCounterRef.current) {
+        barCounterRef.current.textContent = `${bars.length} velas`;
+      }
+      evaluateLiveOrderOnPrice(triggerPrice, prevPrice, targetBar);
+      updateHUD(targetBar, eng.current.pocStepsByBar[bars.length - 1] || {});
+      syncAllOverlays();
+    },
+    [evaluateLiveOrderOnPrice, syncAllOverlays, updateHUD]
+  );
+
+  const markLiveTickDom = useCallback(() => {
+    if (footerLastTickRef.current) {
+      const nowLabel = new Date().toLocaleTimeString('es', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      footerLastTickRef.current.textContent = `Último update: ${nowLabel}`;
+    }
+    if (eng.current.hasLiveWarning) {
+      eng.current.hasLiveWarning = false;
+      setLiveStatus((prev) => (prev.warning ? { ...prev, warning: '' } : prev));
+    }
+  }, []);
+
+  const handleIncomingLiveCandle = useCallback(
+    (bar1m: LiveCandle1m) => {
+      const prevPrice = eng.current.lastLivePrice;
+      eng.current.liveBars1m.set(bar1m[0], bar1m);
+      const lastExisting = eng.current.bars[eng.current.bars.length - 1];
+      const bucketTs = Math.floor(bar1m[0] / (eng.current.tf * 60)) * (eng.current.tf * 60);
+
+      if (!lastExisting) {
+        rebuildLiveChartFromMap(eng.current.tf, true);
+        markLiveTickDom();
+        return;
+      }
+
+      if (bucketTs < lastExisting[0]) {
+        return;
+      }
+
+      eng.current.prevLivePrice = prevPrice;
+      eng.current.lastLivePrice = bar1m[4];
+      applyFormingBucketUpdate(bucketTs, bar1m[4], prevPrice);
+      markLiveTickDom();
+    },
+    [applyFormingBucketUpdate, markLiveTickDom, rebuildLiveChartFromMap]
+  );
+
+  const handleIncomingLiveTrade = useCallback(
+    (trade: { tsSec: number; price: number; size: number }) => {
+      const step = eng.current.tf * 60;
+      const bucketTs = Math.floor(trade.tsSec / step) * step;
+      const latestBucketKey = eng.current.bars[eng.current.bars.length - 1]?.[0] || 0;
+      if (latestBucketKey > 0 && bucketTs < latestBucketKey) return;
+
+      const prevPrice = eng.current.lastLivePrice;
+      const ts1m = Math.floor(trade.tsSec / 60) * 60;
+      const existing = eng.current.liveBars1m.get(ts1m);
+
+      if (!existing) {
+        const openPrice =
+          eng.current.lastLivePrice ??
+          eng.current.bars[eng.current.bars.length - 1]?.[4] ??
+          trade.price;
+        eng.current.liveBars1m.set(ts1m, [
+          ts1m,
+          openPrice,
+          Math.max(openPrice, trade.price),
+          Math.min(openPrice, trade.price),
+          trade.price,
+          trade.size,
+        ]);
+      } else {
+        existing[2] = Math.max(existing[2], trade.price);
+        existing[3] = Math.min(existing[3], trade.price);
+        existing[4] = trade.price;
+        existing[5] += trade.size;
+      }
+
+      eng.current.prevLivePrice = prevPrice;
+      eng.current.lastLivePrice = trade.price;
+
+      if (!eng.current.bars.length) {
+        rebuildLiveChartFromMap(eng.current.tf, true);
+      } else {
+        applyFormingBucketUpdate(bucketTs, trade.price, prevPrice);
+      }
+      markLiveTickDom();
+    },
+    [applyFormingBucketUpdate, markLiveTickDom, rebuildLiveChartFromMap]
+  );
+
+  const fetchTastytradeConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/genychart/tastytrade/config', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const json = (await res.json()) as TastytradeConfigView & { ok?: boolean };
+      const cfg: TastytradeConfigView = {
+        connected: Boolean(json.connected),
+        environment: json.environment === 'cert' ? 'cert' : 'prod',
+        clientIdMasked: json.clientIdMasked || '',
+        accountLabel: json.accountLabel || '',
+        lastVerifiedAt: json.lastVerifiedAt || null,
+        lastError: json.lastError || '',
+      };
+      setTtConfig(cfg);
+      setTtEnv(cfg.environment);
+      return cfg;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const startDelayedMode = useCallback(
+    async (targetAsset?: string) => {
+      stopPlay();
+      stopLiveEngine();
+
+      const chosen = getFutureRoot(targetAsset || eng.current.asset || 'MES') || 'MES';
+      const tokenGuard = eng.current.liveLoadToken;
+
+      eng.current.feedMode = 'delayed';
+      eng.current.inReplay = false;
+      eng.current.asset = chosen;
+      eng.current.activeOrder = null;
+      eng.current.tradeMarkers = [];
+      eng.current.liveBars1m.clear();
+      eng.current.pocEntries = [];
+      eng.current.latestPocs = [...ZERO_POCS];
+      eng.current.liveTickSize = getFuturesSpec(chosen).tickSize;
+      eng.current.lastLivePrice = null;
+      eng.current.prevLivePrice = null;
+      eng.current.hasLiveWarning = false;
+
+      candleSeriesRef.current?.setMarkers([]);
+      setInReplay(false);
+      setFeedMode('delayed');
+      setAsset(chosen);
+      setLoading(true);
+      updateOrderBadgeUi();
+      updateLivePosHud();
+      syncCountdownDisplay();
+      if (footerLastTickRef.current) footerLastTickRef.current.textContent = '';
+
+      setLiveStatus({
+        state: 'delayed',
+        label: 'Diferido (~15m · Yahoo)',
+        symbolLabel: `${chosen} (~15m)`,
+        pocStatus: 'Cargando POCs...',
+        warning: '',
+      });
+
+      eng.current.countdownTimer = setInterval(syncCountdownDisplay, 1000);
+      void loadPocsForInstrument(chosen, tokenGuard);
+      eng.current.pocPollTimer = setInterval(() => {
+        void loadPocsForInstrument(chosen, tokenGuard);
+      }, 45_000);
+
+      let initialDone = false;
+
+      const pollOnce = async () => {
+        if (tokenGuard !== eng.current.liveLoadToken) return;
+        try {
+          const res = await fetch(
+            `/api/genychart/live-fallback?instrument=${encodeURIComponent(chosen)}`,
+            { cache: 'no-store' }
+          );
+          if (res.status === 401) {
+            window.location.href = '/login?next=/genychart';
+            return;
+          }
+          if (res.status === 403) {
+            window.location.href = '/renovar';
+            return;
+          }
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || 'Error obteniendo datos diferidos');
+          if (tokenGuard !== eng.current.liveLoadToken) return;
+
+          const incoming: LiveCandle1m[] = Array.isArray(json.bars) ? json.bars : [];
+          if (typeof json.tickSize === 'number' && json.tickSize > 0) {
+            eng.current.liveTickSize = json.tickSize;
+          }
+
+          if (!initialDone) {
+            initialDone = true;
+            eng.current.liveBars1m.clear();
+            for (const b of incoming) {
+              eng.current.liveBars1m.set(b[0], b);
+            }
+            const last = incoming[incoming.length - 1];
+            eng.current.lastLivePrice = last ? last[4] : null;
+            eng.current.prevLivePrice = eng.current.lastLivePrice;
+            rebuildLiveChartFromMap(eng.current.tf, true);
+            setLoading(false);
+            markLiveTickDom();
+            setLiveStatus((prev) => ({
+              ...prev,
+              state: 'delayed',
+              label: 'Diferido (~15m)',
+              symbolLabel: `${json.symbol || chosen} (~15m)`,
+              warning: '',
+            }));
+          } else if (incoming.length > 0) {
+            const recent = incoming.slice(-5);
+            const prevLastTs = eng.current.bars[eng.current.bars.length - 1]?.[0] || 0;
+            const tail = recent[recent.length - 1];
+            const tailBucket = Math.floor(tail[0] / (eng.current.tf * 60)) * (eng.current.tf * 60);
+
+            for (const b of recent) {
+              eng.current.liveBars1m.set(b[0], b);
+            }
+
+            if (tailBucket > prevLastTs) {
+              rebuildLiveChartFromMap(eng.current.tf, false);
+            } else {
+              handleIncomingLiveCandle(tail);
+            }
+            markLiveTickDom();
+          }
+        } catch (err) {
+          if (!initialDone) {
+            setLoading(false);
+          }
+          eng.current.hasLiveWarning = true;
+          setLiveStatus((prev) => ({
+            ...prev,
+            warning: err instanceof Error ? err.message : 'Error consultando feed diferido',
+          }));
+        }
+      };
+
+      await pollOnce();
+      if (tokenGuard === eng.current.liveLoadToken) {
+        eng.current.fallbackPollTimer = setInterval(() => {
+          void pollOnce();
+        }, 5000);
+      }
+    },
+    [
+      handleIncomingLiveCandle,
+      loadPocsForInstrument,
+      markLiveTickDom,
+      rebuildLiveChartFromMap,
+      stopLiveEngine,
+      stopPlay,
+      syncCountdownDisplay,
+      updateLivePosHud,
+      updateOrderBadgeUi,
+    ]
+  );
+
+  const startLiveMode = useCallback(
+    async (targetAsset?: string, isAuthRetry = false) => {
+      stopPlay();
+      stopLiveEngine();
+      if (!isAuthRetry) {
+        eng.current.authRetries = 0;
+      }
+
+      const chosen = getFutureRoot(targetAsset || eng.current.asset || 'MES') || 'MES';
+      const tokenGuard = eng.current.liveLoadToken;
+
+      eng.current.feedMode = 'live';
+      eng.current.inReplay = false;
+      eng.current.asset = chosen;
+      eng.current.activeOrder = null;
+      eng.current.tradeMarkers = [];
+      eng.current.liveBars1m.clear();
+      eng.current.pocEntries = [];
+      eng.current.latestPocs = [...ZERO_POCS];
+      eng.current.liveTickSize = getFuturesSpec(chosen).tickSize;
+      eng.current.lastLivePrice = null;
+      eng.current.prevLivePrice = null;
+      eng.current.hasLiveWarning = false;
+
+      candleSeriesRef.current?.setMarkers([]);
+      setInReplay(false);
+      setFeedMode('live');
+      setAsset(chosen);
+      setLoading(true);
+      updateOrderBadgeUi();
+      updateLivePosHud();
+      syncCountdownDisplay();
+      if (footerLastTickRef.current) footerLastTickRef.current.textContent = '';
+
+      setLiveStatus({
+        state: 'connecting',
+        label: 'Conectando tastytrade…',
+        symbolLabel: chosen,
+        pocStatus: 'Cargando POCs...',
+        warning: '',
+      });
+
+      eng.current.countdownTimer = setInterval(syncCountdownDisplay, 1000);
+      void loadPocsForInstrument(chosen, tokenGuard);
+      eng.current.pocPollTimer = setInterval(() => {
+        void loadPocsForInstrument(chosen, tokenGuard);
+      }, 45_000);
+
+      try {
+        const res = await fetch(
+          `/api/genychart/tastytrade/session?instrument=${encodeURIComponent(chosen)}`,
+          { cache: 'no-store' }
+        );
+        if (res.status === 401) {
+          const json = await res.json().catch(() => ({}));
+          if (!json.code) {
+            window.location.href = '/login?next=/genychart';
+            return;
+          }
+          throw Object.assign(new Error(json.error || 'Credenciales inválidas'), {
+            code: json.code,
+          });
+        }
+        if (res.status === 403) {
+          const json = await res.json().catch(() => ({}));
+          if (json.code === 'membership_inactive') {
+            window.location.href = '/renovar';
+            return;
+          }
+          throw Object.assign(new Error(json.error || 'Sin permisos de streaming'), {
+            code: json.code || 'account_not_entitled',
+          });
+        }
+
+        const json = await res.json();
+        if (tokenGuard !== eng.current.liveLoadToken) return;
+
+        if (!res.ok) {
+          throw Object.assign(new Error(json.error || 'No se pudo iniciar sesión tastytrade'), {
+            code: json.code || 'upstream_error',
+          });
+        }
+
+        const contract = json.contract as {
+          symbol: string;
+          streamerSymbol: string;
+          tickSize?: number;
+          description?: string;
+        };
+        if (contract.tickSize && contract.tickSize > 0) {
+          eng.current.liveTickSize = contract.tickSize;
+        }
+
+        const candleSymbol = `${contract.streamerSymbol}{=1m}`;
+        const fromTimeMs = Date.now() - 36 * 3600 * 1000;
+
+        setLiveStatus((prev) => ({
+          ...prev,
+          state: 'subscribing',
+          label: 'Suscribiendo velas DXLink…',
+          symbolLabel: `${contract.symbol} (${contract.streamerSymbol})`,
+          warning: '',
+        }));
+
+        const client = new DXLinkStreamClient({
+          url: json.dxlinkUrl,
+          token: json.token,
+          candleSymbol,
+          tickSymbol: contract.streamerSymbol,
+          fromTimeMs,
+          onStatus: (status, detail) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            const statusText: Record<DXLinkStatus, string> = {
+              connecting: 'Conectando WebSocket…',
+              authenticating: 'Autenticando DXLink…',
+              subscribing: `Suscribiendo ${contract.symbol}…`,
+              live: json.environment === 'cert' ? 'Sandbox Cert (15m)' : 'En Vivo · DXLink',
+              reconnecting: detail || 'Reconectando DXLink…',
+              closed: 'Desconectado',
+              error: detail || 'Error de conexión',
+            };
+            setLiveStatus((prev) => ({
+              ...prev,
+              state: status,
+              label: statusText[status],
+            }));
+          },
+          onCandleSnapshot: (bars1m) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            eng.current.authRetries = 0;
+            eng.current.hasLiveWarning = false;
+            eng.current.liveBars1m.clear();
+            for (const b of bars1m) {
+              eng.current.liveBars1m.set(b[0], b);
+            }
+            const last = bars1m[bars1m.length - 1];
+            eng.current.lastLivePrice = last ? last[4] : null;
+            eng.current.prevLivePrice = eng.current.lastLivePrice;
+            rebuildLiveChartFromMap(eng.current.tf, true);
+            setLoading(false);
+            markLiveTickDom();
+            setLiveStatus((prev) => ({
+              ...prev,
+              state: 'live',
+              warning: '',
+            }));
+          },
+          onCandleUpdate: (bar1m) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            eng.current.authRetries = 0;
+            setLoading(false);
+            handleIncomingLiveCandle(bar1m);
+          },
+          onTrade: (trade) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            eng.current.authRetries = 0;
+            setLoading(false);
+            handleIncomingLiveTrade(trade);
+          },
+          onQuote: (quote) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            if (hudBidAskRef.current && (quote.bid !== null || quote.ask !== null)) {
+              const dec = getPrecisionForTick(eng.current.liveTickSize);
+              const bStr = quote.bid !== null ? quote.bid.toFixed(dec) : '--';
+              const aStr = quote.ask !== null ? quote.ask.toFixed(dec) : '--';
+              hudBidAskRef.current.hidden = false;
+              hudBidAskRef.current.textContent = `B:${bStr} · A:${aStr}`;
+            }
+          },
+          onError: (code, msg) => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            setLoading(false);
+            eng.current.hasLiveWarning = true;
+            setLiveStatus((prev) => ({ ...prev, warning: msg }));
+            showToast(`⚠️ ${msg}`, 5500);
+            if (code === 'no_futures_data') {
+              void fetchTastytradeConfig();
+            }
+          },
+          onAuthExpired: () => {
+            if (tokenGuard !== eng.current.liveLoadToken) return;
+            if (eng.current.authRetries >= 1) {
+              setLoading(false);
+              eng.current.hasLiveWarning = true;
+              const msg =
+                'DXLink rechazó el token tras reintentar. Verifica tus permisos en tastytrade o usa modo Diferido (~15m).';
+              setLiveStatus((prev) => ({
+                ...prev,
+                state: 'error',
+                label: 'Token DXLink rechazado',
+                warning: msg,
+              }));
+              showToast(`⚠️ ${msg}`, 5500);
+              return;
+            }
+            eng.current.authRetries++;
+            showToast('🔄 Renovando sesión DXLink de tastytrade…', 2600);
+            void startLiveMode(chosen, true);
+          },
+        });
+
+        eng.current.dxClient = client;
+      } catch (err) {
+        if (tokenGuard !== eng.current.liveLoadToken) return;
+        setLoading(false);
+        const code = (err as { code?: string })?.code || '';
+        const msg =
+          err instanceof Error ? err.message : 'No se pudo conectar tastytrade.';
+        eng.current.hasLiveWarning = true;
+        setLiveStatus((prev) => ({
+          ...prev,
+          state: 'error',
+          label: 'Sin conexión en vivo',
+          warning: msg,
+        }));
+        if (code === 'not_connected') {
+          setTtFormError('');
+          ttDialogRef.current?.showModal();
+        } else {
+          showToast(`⚠️ ${msg}`, 5500);
+        }
+      }
+    },
+    [
+      fetchTastytradeConfig,
+      handleIncomingLiveCandle,
+      handleIncomingLiveTrade,
+      loadPocsForInstrument,
+      markLiveTickDom,
+      rebuildLiveChartFromMap,
+      showToast,
+      stopLiveEngine,
+      stopPlay,
+      syncCountdownDisplay,
+      updateLivePosHud,
+      updateOrderBadgeUi,
+    ]
   );
 
   const createOrderAt = useCallback(
@@ -1192,7 +2134,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       syncPositionOverlay();
       updateLivePosHud();
 
-      if (eng.current.cursor >= eng.current.bars.length) {
+      if (eng.current.feedMode !== 'replay') {
+        showToast(`🎯 Orden ${dir === 'LONG' ? 'LARGA' : 'CORTA'} (${qty} ctas) activa en vivo`);
+      } else if (eng.current.cursor >= eng.current.bars.length) {
         showToast(
           '💡 Estás en la última vela. Retrocede con el slider o usa ⏪ Market Replay para simular.',
           4400
@@ -1238,11 +2182,19 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         const resolvedInst = json.instrument || pickDefaultAsset(instList);
         const resolvedDate = json.date || 'ALL';
 
+        eng.current.supabaseInstruments = instList;
         if (resolvedInst && json.days && typeof json.days === 'object') {
           eng.current.datasetByInst[resolvedInst] = {
             ...(eng.current.datasetByInst[resolvedInst] || {}),
             ...json.days,
           };
+        }
+
+        if (eng.current.feedMode !== 'replay') {
+          setInstruments(instList);
+          setDates(dateList);
+          if (json.sync) setSyncMeta(json.sync);
+          return;
         }
 
         const wasAtEnd = eng.current.cursor >= eng.current.bars.length - 1;
@@ -1292,6 +2244,70 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     },
     [loadActiveSeries, renderUpToCursor, showToast]
+  );
+
+  const handleModeSwitch = useCallback(
+    async (nextMode: FeedMode) => {
+      if (nextMode === eng.current.feedMode) return;
+      if (nextMode === 'live') {
+        if (!ttConfig.connected) {
+          setTtFormError('');
+          ttDialogRef.current?.showModal();
+          return;
+        }
+        await startLiveMode();
+        return;
+      }
+      if (nextMode === 'delayed') {
+        await startDelayedMode();
+        return;
+      }
+
+      // Switch back to historical Replay
+      stopLiveEngine();
+      eng.current.feedMode = 'replay';
+      eng.current.bars = [];
+      eng.current.cursor = 0;
+      eng.current.activeOrder = null;
+      eng.current.tradeMarkers = [];
+      candleSeriesRef.current?.setMarkers([]);
+      setFeedMode('replay');
+      setInReplay(false);
+      setLiveStatus({
+        state: 'idle',
+        label: 'Replay histórico',
+        symbolLabel: '',
+        pocStatus: 'Ingresarios DB',
+        warning: '',
+      });
+      updateOrderBadgeUi();
+      updateLivePosHud();
+
+      const known = eng.current.supabaseInstruments;
+      const roots = getCanonicalPocRoots(eng.current.asset || 'MES');
+      const matched =
+        known.find((i) => getFutureRoot(i) === getFutureRoot(eng.current.asset)) ||
+        known.find((i) => roots.includes(getFutureRoot(i))) ||
+        pickDefaultAsset(known);
+
+      if (matched && eng.current.datasetByInst[matched]) {
+        eng.current.asset = matched;
+        setAsset(matched);
+        loadActiveSeries(false, matched, eng.current.date || 'ALL', eng.current.tf);
+      } else {
+        await fetchFromSupabase({ instrument: matched || undefined, date: 'ALL', noSync: true });
+      }
+    },
+    [
+      fetchFromSupabase,
+      loadActiveSeries,
+      startDelayedMode,
+      startLiveMode,
+      stopLiveEngine,
+      ttConfig.connected,
+      updateLivePosHud,
+      updateOrderBadgeUi,
+    ]
   );
 
   const handleManualSync = useCallback(async () => {
@@ -1498,6 +2514,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
     return () => {
       stopPlay();
+      stopLiveEngine();
       ro.disconnect();
       container.removeEventListener('wheel', onWheel);
       container.removeEventListener('mouseup', onMouseUpContainer);
@@ -1514,13 +2531,14 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     loadActiveSeries,
     renderUpToCursor,
     showToast,
+    stopLiveEngine,
     stopPlay,
     syncAllOverlays,
     updateLivePosHud,
     updateOrderBadgeUi,
   ]);
 
-  // Initial load + saved autosync interval
+  // Initial load + saved autosync interval + tastytrade config status
   useEffect(() => {
     try {
       const saved = localStorage.getItem('genychart_autosync_ms');
@@ -1528,8 +2546,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     } catch {
       // Ignore storage failures
     }
-    fetchFromSupabase();
-  }, [fetchFromSupabase]);
+    void fetchFromSupabase();
+    void fetchTastytradeConfig();
+  }, [fetchFromSupabase, fetchTastytradeConfig]);
 
   useEffect(() => {
     if (eng.current.autoSyncTimer) {
@@ -1541,9 +2560,14 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     } catch {
       // Ignore storage failures
     }
-    if (autoSyncMs > 0 && dataSourceMode === 'supabase') {
+    if (autoSyncMs > 0 && dataSourceMode === 'supabase' && feedMode === 'replay') {
       eng.current.autoSyncTimer = setInterval(() => {
-        if (!eng.current.inReplay && !eng.current.playing && !eng.current.activeOrder) {
+        if (
+          eng.current.feedMode === 'replay' &&
+          !eng.current.inReplay &&
+          !eng.current.playing &&
+          !eng.current.activeOrder
+        ) {
           fetchFromSupabase({ silent: true });
         }
       }, autoSyncMs);
@@ -1554,7 +2578,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         eng.current.autoSyncTimer = null;
       }
     };
-  }, [autoSyncMs, dataSourceMode, fetchFromSupabase]);
+  }, [autoSyncMs, dataSourceMode, feedMode, fetchFromSupabase]);
 
   // Dragging handles (mouse listeners) + keyboard shortcuts + Safari dialog light-dismiss fallback
   useEffect(() => {
@@ -1607,7 +2631,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         guide.hidden = false;
         guide.style.top = `${gy}px`;
         guide.style.borderColor = gCol;
-        guidePrice.textContent = p.toFixed(2);
+        guidePrice.textContent = formatPriceByTick(p, tick);
         guidePrice.style.background = gCol;
         guidePrice.style.color = eng.current.dragging === 'SL' ? '#FFFFFF' : '#000000';
       }
@@ -1626,10 +2650,12 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         setPickBannerText('');
         return;
       }
-      if (summaryDialogRef.current?.open) return;
+      if (summaryDialogRef.current?.open || ttDialogRef.current?.open) return;
 
       const tag = (e.target as HTMLElement)?.tagName || '';
       const isFormField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+
+      if (eng.current.feedMode !== 'replay') return;
 
       if (e.code === 'ArrowRight' && !isFormField) {
         stopPlay();
@@ -1655,9 +2681,8 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     window.addEventListener('keydown', onKeyDown);
 
     // Light-dismiss fallback for browsers lacking <dialog closedby="any">
-    const dialog = summaryDialogRef.current;
-    let cleanupDialogFallback: (() => void) | undefined;
-    if (dialog && !('closedBy' in HTMLDialogElement.prototype)) {
+    const attachLightDismiss = (dialog: HTMLDialogElement | null) => {
+      if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return undefined;
       let pressedOutside = false;
       const outside = (ev: PointerEvent) => {
         const r = dialog.getBoundingClientRect();
@@ -1671,17 +2696,21 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       };
       dialog.addEventListener('pointerdown', onPtrDown);
       dialog.addEventListener('pointerup', onPtrUp);
-      cleanupDialogFallback = () => {
+      return () => {
         dialog.removeEventListener('pointerdown', onPtrDown);
         dialog.removeEventListener('pointerup', onPtrUp);
       };
-    }
+    };
+
+    const cleanupSummary = attachLightDismiss(summaryDialogRef.current);
+    const cleanupTt = attachLightDismiss(ttDialogRef.current);
 
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('keydown', onKeyDown);
-      cleanupDialogFallback?.();
+      cleanupSummary?.();
+      cleanupTt?.();
     };
   }, [recalcOrderMetrics, renderUpToCursor, showToast, startPlay, stopPlay, syncPositionOverlay]);
 
@@ -1695,6 +2724,14 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const handleAssetChange = async (nextAsset: string) => {
     setAsset(nextAsset);
     eng.current.asset = nextAsset;
+    if (eng.current.feedMode === 'live') {
+      await startLiveMode(nextAsset);
+      return;
+    }
+    if (eng.current.feedMode === 'delayed') {
+      await startDelayedMode(nextAsset);
+      return;
+    }
     if (dataSourceMode === 'supabase') {
       await fetchFromSupabase({ instrument: nextAsset, date: eng.current.date, noSync: true });
     } else {
@@ -1719,6 +2756,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const handleTfChange = (nextTf: number) => {
     setTf(nextTf);
     eng.current.tf = nextTf;
+    if (eng.current.feedMode !== 'replay') {
+      rebuildLiveChartFromMap(nextTf, false);
+      syncCountdownDisplay();
+      return;
+    }
     loadActiveSeries(true, eng.current.asset, eng.current.date, nextTf);
   };
 
@@ -1791,6 +2833,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       showToast('Selecciona al menos un archivo GenyLab_Radar_*.csv');
       return;
     }
+    stopLiveEngine();
+    eng.current.feedMode = 'replay';
+    setFeedMode('replay');
     const parsed = parseLocalCsvFiles(radarTexts, pocTexts);
     eng.current.datasetByInst = parsed.data;
     const nextAsset = pickDefaultAsset(parsed.instruments);
@@ -1805,6 +2850,93 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     e.target.value = '';
     showToast('✅ CSVs cargados localmente en GenyChart');
   };
+
+  const openTastytradeModal = useCallback(() => {
+    setTtFormError('');
+    setTtEnv(ttConfig.environment);
+    ttDialogRef.current?.showModal();
+  }, [ttConfig.environment]);
+
+  const handleSaveTastytrade = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setTtSaving(true);
+    setTtFormError('');
+    try {
+      const res = await fetch('/api/genychart/tastytrade/config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          environment: ttEnv,
+          clientId: ttClientId.trim(),
+          clientSecret: ttClientSecret.trim(),
+          refreshToken: ttRefreshToken.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setTtFormError(json.error || 'No se pudo verificar la conexión con tastytrade.');
+        return;
+      }
+
+      setTtConfig({
+        connected: true,
+        environment: json.environment === 'cert' ? 'cert' : 'prod',
+        clientIdMasked: json.clientIdMasked || '',
+        accountLabel: json.accountLabel || '',
+        lastVerifiedAt: json.lastVerifiedAt || null,
+        lastError: '',
+      });
+      setTtClientSecret('');
+      setTtRefreshToken('');
+      ttDialogRef.current?.close();
+      showToast('✅ Cuenta de tastytrade conectada y cifrada en Geny Lab');
+      await startLiveMode();
+    } catch {
+      setTtFormError('Error de red al guardar credenciales de tastytrade.');
+    } finally {
+      setTtSaving(false);
+    }
+  };
+
+  const handleDisconnectTastytrade = async () => {
+    setTtSaving(true);
+    setTtFormError('');
+    try {
+      const res = await fetch('/api/genychart/tastytrade/config', { method: 'DELETE' });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setTtFormError(json.error || 'No se pudo desconectar.');
+        return;
+      }
+      setTtConfig({
+        connected: false,
+        environment: 'prod',
+        clientIdMasked: '',
+        accountLabel: '',
+        lastVerifiedAt: null,
+        lastError: '',
+      });
+      ttDialogRef.current?.close();
+      if (eng.current.feedMode === 'live') {
+        await startDelayedMode();
+        showToast('Cuenta tastytrade desconectada · cambiado a modo Diferido');
+      } else {
+        showToast('Cuenta tastytrade desconectada');
+      }
+    } finally {
+      setTtSaving(false);
+    }
+  };
+
+  const assetOptions =
+    feedMode === 'replay'
+      ? instruments
+      : Array.from(
+          new Set([
+            ...GENYCHART_DEFAULT_LIVE_INSTRUMENTS,
+            ...instruments.map((i) => getFutureRoot(i)).filter(Boolean),
+          ])
+        );
 
   // Derived summary metrics
   const grossWin = demoTrades.filter((t) => t.pnlUsd > 0).reduce((s, t) => s + t.pnlUsd, 0);
@@ -1855,15 +2987,45 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             </div>
           </div>
 
+          <div className="gc-mode-switch" role="group" aria-label="Fuente de datos">
+            <button
+              type="button"
+              className={`gc-mode-btn gc-mono ${feedMode === 'live' ? 'active-live' : ''}`}
+              onClick={() => void handleModeSwitch('live')}
+              title="Velas en tiempo real tick-a-tick desde tu cuenta tastytrade"
+            >
+              <span
+                className={`gc-live-dot ${feedMode === 'live' && liveStatus.state === 'live' ? 'pulsing' : ''}`}
+              />
+              En Vivo
+            </button>
+            <button
+              type="button"
+              className={`gc-mode-btn gc-mono ${feedMode === 'delayed' ? 'active-delayed' : ''}`}
+              onClick={() => void handleModeSwitch('delayed')}
+              title="Velas con ~15 min de retraso (sin requerir cuenta de broker)"
+            >
+              ◐ Diferido
+            </button>
+            <button
+              type="button"
+              className={`gc-mode-btn gc-mono ${feedMode === 'replay' ? 'active-replay' : ''}`}
+              onClick={() => void handleModeSwitch('replay')}
+              title="Histórico y Market Replay desde Ingresarios Database"
+            >
+              ▶ Replay
+            </button>
+          </div>
+
           <select
             aria-label="Seleccionar futuro"
             className="gc-select gc-mono"
             value={asset}
             onChange={(e) => handleAssetChange(e.target.value)}
-            disabled={!instruments.length}
+            disabled={!assetOptions.length}
           >
-            {instruments.length ? (
-              instruments.map((i) => (
+            {assetOptions.length ? (
+              assetOptions.map((i) => (
                 <option key={i} value={i}>
                   {i}
                 </option>
@@ -1873,19 +3035,38 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             )}
           </select>
 
-          <select
-            aria-label="Seleccionar fecha"
-            className="gc-select is-cyan gc-mono"
-            value={dateFilter}
-            onChange={(e) => handleDateChange(e.target.value)}
+          {feedMode === 'replay' ? (
+            <select
+              aria-label="Seleccionar fecha"
+              className="gc-select is-cyan gc-mono"
+              value={dateFilter}
+              onChange={(e) => handleDateChange(e.target.value)}
+            >
+              {dates.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+              <option value="ALL">Todos los días</option>
+            </select>
+          ) : null}
+
+          <button
+            type="button"
+            className={`gc-tt-btn gc-mono ${ttConfig.connected ? 'connected' : ''}`}
+            onClick={openTastytradeModal}
+            title={
+              ttConfig.connected
+                ? `tastytrade conectado (${ttConfig.environment.toUpperCase()})`
+                : 'Conectar tu API personal de tastytrade'
+            }
           >
-            {dates.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-            <option value="ALL">Todos los días</option>
-          </select>
+            <span
+              className="gc-dot"
+              style={{ background: ttConfig.connected ? '#10E88A' : '#64748B' }}
+            />
+            ⚡ tastytrade
+          </button>
 
           <div className="gc-tf-group" role="group" aria-label="Temporalidad">
             {[1, 3, 5, 15].map((m) => (
@@ -1939,37 +3120,55 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             </button>
           ))}
 
-          <span
-            className={`gc-sync-badge gc-mono ${syncMeta?.last_sync_status === 'error' ? 'warn' : ''}`}
-            title={`Ingresarios Database · ${syncMeta?.last_bars_count || 0} velas`}
-          >
-            ● Ingresarios DB · {syncLabel}
-          </span>
+          {feedMode === 'replay' ? (
+            <>
+              <span
+                className={`gc-sync-badge gc-mono ${syncMeta?.last_sync_status === 'error' ? 'warn' : ''}`}
+                title={`Ingresarios Database · ${syncMeta?.last_bars_count || 0} velas`}
+              >
+                ● Ingresarios DB · {syncLabel}
+              </span>
 
-          <button
-            type="button"
-            className="gc-btn cyan"
-            disabled={syncing}
-            onClick={handleManualSync}
-            title="Actualizar velas desde Ingresarios Database"
-          >
-            {syncing ? '⏳ Sincronizando…' : '↻ Sincronizar'}
-          </button>
+              <button
+                type="button"
+                className="gc-btn cyan"
+                disabled={syncing}
+                onClick={handleManualSync}
+                title="Actualizar velas desde Ingresarios Database"
+              >
+                {syncing ? '⏳ Sincronizando…' : '↻ Sincronizar'}
+              </button>
 
-          <select
-            aria-label="Intervalo de auto-sincronización"
-            className="gc-select is-cyan gc-mono"
-            value={autoSyncMs}
-            onChange={(e) => {
-              const v = Number(e.target.value) || 0;
-              setAutoSyncMs(v);
-              showToast(`⏱️ Auto-sync ${v === 0 ? 'OFF' : v === 60000 ? '1m' : '5m'}`);
-            }}
-          >
-            <option value={0}>Auto: OFF</option>
-            <option value={60000}>Auto: 1m</option>
-            <option value={300000}>Auto: 5m</option>
-          </select>
+              <select
+                aria-label="Intervalo de auto-sincronización"
+                className="gc-select is-cyan gc-mono"
+                value={autoSyncMs}
+                onChange={(e) => {
+                  const v = Number(e.target.value) || 0;
+                  setAutoSyncMs(v);
+                  showToast(`⏱️ Auto-sync ${v === 0 ? 'OFF' : v === 60000 ? '1m' : '5m'}`);
+                }}
+              >
+                <option value={0}>Auto: OFF</option>
+                <option value={60000}>Auto: 1m</option>
+                <option value={300000}>Auto: 5m</option>
+              </select>
+            </>
+          ) : (
+            <span
+              className={`gc-sync-badge gc-mono ${
+                liveStatus.warning || liveStatus.state === 'error' || feedMode === 'delayed'
+                  ? 'warn'
+                  : ''
+              }`}
+              title={liveStatus.warning || `${liveStatus.symbolLabel} · ${liveStatus.pocStatus}`}
+            >
+              <span
+                className={`gc-live-dot ${feedMode === 'live' && liveStatus.state === 'live' ? 'pulsing' : ''}`}
+              />
+              {liveStatus.label}
+            </span>
+          )}
 
           {isAdmin ? (
             <a
@@ -2115,12 +3314,19 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             <span ref={hudSymRef} style={{ color: '#84EE2E', fontWeight: 800 }}>
               {asset || 'GENYCHART'}
             </span>
+            <span ref={hudPriceRef} hidden className="gc-price-pill">
+              --
+            </span>
+            <span ref={hudCountdownRef} hidden className="gc-countdown">
+              ⏱ --:--
+            </span>
             <span ref={hudTimeRef} style={{ color: '#8395A8' }}>
               --:--
             </span>
             <span ref={hudOhlcRef} style={{ color: '#E2E8F0' }}>
               O: -- H: -- L: -- C: --
             </span>
+            <span ref={hudBidAskRef} hidden className="gc-bid-ask" />
             <span ref={hudBadgeRef} className="gc-badge">
               --
             </span>
@@ -2141,28 +3347,87 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
           {pickBannerText ? <div className="gc-pick-banner">{pickBannerText}</div> : null}
 
-          {!loading && instruments.length === 0 ? (
+          {feedMode === 'replay' && !loading && instruments.length === 0 ? (
             <div className="gc-empty-overlay">
               <strong style={{ fontSize: 16 }}>Aún no hay velas cargadas en Ingresarios Database</strong>
-              <p style={{ margin: 0, maxWidth: 460, color: '#8395a8', fontSize: 13 }}>
-                Hola {firstName}. Haz clic en <b>↻ Sincronizar</b> para cargar los datos en
-                Ingresarios Database{isAdmin ? ' o carga CSVs locales con 📂' : ''}.
+              <p style={{ margin: 0, maxWidth: 480, color: '#8395a8', fontSize: 13 }}>
+                Hola {firstName}. Puedes ver el mercado ahora mismo en vivo con tu cuenta de{' '}
+                <b>tastytrade</b>, usar el modo <b>Diferido (~15m)</b> o sincronizar Ingresarios Database
+                {isAdmin ? ' / cargar CSVs locales' : ''}.
               </p>
-              <button
-                type="button"
-                className="gc-btn primary"
-                disabled={syncing}
-                onClick={handleManualSync}
-              >
-                {syncing ? '⏳ Sincronizando…' : '↻ Sincronizar datos ahora'}
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="gc-btn primary"
+                  onClick={() => void handleModeSwitch('live')}
+                >
+                  ⚡ Ver En Vivo (tastytrade)
+                </button>
+                <button
+                  type="button"
+                  className="gc-btn amber"
+                  onClick={() => void handleModeSwitch('delayed')}
+                >
+                  ◐ Ver Diferido (~15m)
+                </button>
+                <button
+                  type="button"
+                  className="gc-btn cyan"
+                  disabled={syncing}
+                  onClick={handleManualSync}
+                >
+                  {syncing ? '⏳ Sincronizando…' : '↻ Sincronizar DB'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {feedMode !== 'replay' && !loading && liveStatus.warning && eng.current.bars.length === 0 ? (
+            <div className="gc-empty-overlay">
+              <strong style={{ fontSize: 16, color: '#FF859B' }}>No se pudieron cargar las velas en vivo</strong>
+              <p style={{ margin: 0, maxWidth: 480, color: '#cbd5e1', fontSize: 13 }}>
+                {liveStatus.warning}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="gc-btn cyan"
+                  onClick={() =>
+                    void (feedMode === 'live'
+                      ? startLiveMode(eng.current.asset)
+                      : startDelayedMode(eng.current.asset))
+                  }
+                >
+                  ↻ Reintentar
+                </button>
+                {feedMode === 'live' ? (
+                  <button
+                    type="button"
+                    className="gc-btn amber"
+                    onClick={() => void handleModeSwitch('delayed')}
+                  >
+                    ◐ Cambiar a Diferido (~15m)
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="gc-btn"
+                  onClick={() => void handleModeSwitch('replay')}
+                >
+                  ▶ Ir a Replay
+                </button>
+              </div>
             </div>
           ) : null}
 
           {loading ? (
             <div className="gc-empty-overlay" style={{ background: 'rgba(6,10,16,0.65)' }}>
               <span className="gc-mono" style={{ color: '#19D3F3', fontWeight: 700 }}>
-                ⏳ Cargando velas de GenyChart desde Ingresarios Database…
+                {feedMode === 'live'
+                  ? '⏳ Conectando velas en tiempo real desde tastytrade DXLink…'
+                  : feedMode === 'delayed'
+                    ? '⏳ Cargando velas diferidas (~15m) de futuros…'
+                    : '⏳ Cargando velas de GenyChart desde Ingresarios Database…'}
               </span>
             </div>
           ) : null}
@@ -2429,143 +3694,210 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         </aside>
       </div>
 
-      {/* BOTTOM REPLAY BAR */}
-      <footer className="gc-footer">
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <button
-            type="button"
-            className="gc-btn cyan gc-mono"
-            onClick={() => {
-              stopPlay();
-              eng.current.pickingMode = 'REPLAY_CUT';
-              setPickBannerText(
-                '⏪ Haz clic en la vela exacta donde quieres iniciar el Market Replay (ESC para cancelar)'
-              );
-            }}
-            title="Haz clic en una vela para iniciar Market Replay desde ahí"
-          >
-            ⏪ Market Replay
-          </button>
-
-          {inReplay || demoTrades.length > 0 ? (
+      {/* BOTTOM BAR (LIVE STATUS OR REPLAY CONTROLS) */}
+      {feedMode === 'replay' ? (
+        <footer className="gc-footer">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
             <button
               type="button"
-              className="gc-btn danger gc-mono"
-              onClick={handleExitReplay}
-              title="Salir del Market Replay, limpiar gráfica y ver consolidado"
+              className="gc-btn cyan gc-mono"
+              onClick={() => {
+                stopPlay();
+                eng.current.pickingMode = 'REPLAY_CUT';
+                setPickBannerText(
+                  '⏪ Haz clic en la vela exacta donde quieres iniciar el Market Replay (ESC para cancelar)'
+                );
+              }}
+              title="Haz clic en una vela para iniciar Market Replay desde ahí"
             >
-              ⏹ Salir Replay
+              ⏪ Market Replay
             </button>
-          ) : null}
 
-          <button
-            type="button"
-            className="gc-btn gc-mono"
-            title="Ir al inicio"
-            onClick={() => {
-              stopPlay();
-              eng.current.cursor = Math.min(40, eng.current.bars.length);
-              renderUpToCursor(true);
-            }}
-          >
-            ⏮
-          </button>
-          <button
-            type="button"
-            className="gc-btn gc-mono"
-            title="Vela anterior"
-            onClick={() => {
-              stopPlay();
-              if (eng.current.cursor > 1) {
-                eng.current.cursor--;
-                renderUpToCursor(false);
-              }
-            }}
-          >
-            ◀ -1
-          </button>
-          <button
-            type="button"
-            className={`gc-btn gc-mono ${playing ? 'cyan' : 'primary'}`}
-            style={{ minWidth: 92 }}
-            onClick={() => (playing ? stopPlay() : startPlay())}
-          >
-            {playing ? '⏸ PAUSA' : '▶ PLAY'}
-          </button>
-          <button
-            type="button"
-            className="gc-btn gc-mono"
-            title="Vela siguiente"
-            onClick={() => {
-              stopPlay();
-              if (eng.current.cursor < eng.current.bars.length) {
-                eng.current.cursor++;
-                renderUpToCursor(false);
-              }
-            }}
-          >
-            +1 ▶
-          </button>
-          <button
-            type="button"
-            className="gc-btn gc-mono"
-            title="Mostrar jornada completa"
-            onClick={() => {
-              stopPlay();
-              eng.current.cursor = eng.current.bars.length;
-              renderUpToCursor(true);
-            }}
-          >
-            ⏭ Todo
-          </button>
-        </div>
+            {inReplay || demoTrades.length > 0 ? (
+              <button
+                type="button"
+                className="gc-btn danger gc-mono"
+                onClick={handleExitReplay}
+                title="Salir del Market Replay, limpiar gráfica y ver consolidado"
+              >
+                ⏹ Salir Replay
+              </button>
+            ) : null}
 
-        <select
-          aria-label="Velocidad de reproducción"
-          className="gc-select gc-mono"
-          style={{ color: '#F7B731' }}
-          value={speedMs}
-          onChange={(e) => {
-            const next = Number(e.target.value) || 600;
-            setSpeedMs(next);
-            eng.current.speedMs = next;
-            if (eng.current.playing) {
-              stopPlay();
-              startPlay();
-            }
-          }}
-        >
-          <option value={1200}>0.5x</option>
-          <option value={600}>1x</option>
-          <option value={300}>2x</option>
-          <option value={120}>5x</option>
-          <option value={45}>10x</option>
-        </select>
+            <button
+              type="button"
+              className="gc-btn gc-mono"
+              title="Ir al inicio"
+              onClick={() => {
+                stopPlay();
+                eng.current.cursor = Math.min(40, eng.current.bars.length);
+                renderUpToCursor(true);
+              }}
+            >
+              ⏮
+            </button>
+            <button
+              type="button"
+              className="gc-btn gc-mono"
+              title="Vela anterior"
+              onClick={() => {
+                stopPlay();
+                if (eng.current.cursor > 1) {
+                  eng.current.cursor--;
+                  renderUpToCursor(false);
+                }
+              }}
+            >
+              ◀ -1
+            </button>
+            <button
+              type="button"
+              className={`gc-btn gc-mono ${playing ? 'cyan' : 'primary'}`}
+              style={{ minWidth: 92 }}
+              onClick={() => (playing ? stopPlay() : startPlay())}
+            >
+              {playing ? '⏸ PAUSA' : '▶ PLAY'}
+            </button>
+            <button
+              type="button"
+              className="gc-btn gc-mono"
+              title="Vela siguiente"
+              onClick={() => {
+                stopPlay();
+                if (eng.current.cursor < eng.current.bars.length) {
+                  eng.current.cursor++;
+                  renderUpToCursor(false);
+                }
+              }}
+            >
+              +1 ▶
+            </button>
+            <button
+              type="button"
+              className="gc-btn gc-mono"
+              title="Mostrar jornada completa"
+              onClick={() => {
+                stopPlay();
+                eng.current.cursor = eng.current.bars.length;
+                renderUpToCursor(true);
+              }}
+            >
+              ⏭ Todo
+            </button>
+          </div>
 
-        <div style={{ flex: '1 1 220px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <input
-            ref={scrubberRef}
-            type="range"
-            aria-label="Posición del Replay"
-            className="gc-scrubber"
-            min={1}
-            max={100}
-            defaultValue={100}
+          <select
+            aria-label="Velocidad de reproducción"
+            className="gc-select gc-mono"
+            style={{ color: '#F7B731' }}
+            value={speedMs}
             onChange={(e) => {
-              stopPlay();
-              eng.current.cursor = Number((e.target as HTMLInputElement).value) || 1;
-              renderUpToCursor(false);
+              const next = Number(e.target.value) || 600;
+              setSpeedMs(next);
+              eng.current.speedMs = next;
+              if (eng.current.playing) {
+                stopPlay();
+                startPlay();
+              }
             }}
-          />
-          <span
-            ref={barCounterRef}
-            className="gc-mono"
-            style={{ fontSize: 12, color: '#8395a8', minWidth: 105, textAlign: 'right' }}
           >
-            0 / 0
-          </span>
-        </div>
-      </footer>
+            <option value={1200}>0.5x</option>
+            <option value={600}>1x</option>
+            <option value={300}>2x</option>
+            <option value={120}>5x</option>
+            <option value={45}>10x</option>
+          </select>
+
+          <div style={{ flex: '1 1 220px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input
+              ref={scrubberRef}
+              type="range"
+              aria-label="Posición del Replay"
+              className="gc-scrubber"
+              min={1}
+              max={100}
+              defaultValue={100}
+              onChange={(e) => {
+                stopPlay();
+                eng.current.cursor = Number((e.target as HTMLInputElement).value) || 1;
+                renderUpToCursor(false);
+              }}
+            />
+            <span
+              ref={barCounterRef}
+              className="gc-mono"
+              style={{ fontSize: 12, color: '#8395a8', minWidth: 105, textAlign: 'right' }}
+            >
+              0 / 0
+            </span>
+          </div>
+        </footer>
+      ) : (
+        <footer className="gc-footer gc-live-footer gc-mono">
+          <div className="gc-live-footer-group">
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                color: feedMode === 'live' && liveStatus.state === 'live' ? '#10E88A' : '#F7B731',
+                fontWeight: 700,
+              }}
+            >
+              <span
+                className={`gc-live-dot ${feedMode === 'live' && liveStatus.state === 'live' ? 'pulsing' : ''}`}
+              />
+              {liveStatus.label}
+            </span>
+            {liveStatus.symbolLabel ? (
+              <span style={{ color: '#E2E8F0', fontWeight: 700 }}>{liveStatus.symbolLabel}</span>
+            ) : null}
+            <span ref={footerCountdownRef} className="gc-countdown">
+              ⏱ --:--
+            </span>
+            <span style={{ color: '#8395A8' }}>{liveStatus.pocStatus}</span>
+            <span ref={footerLastTickRef} style={{ color: '#64748B' }} />
+            <span ref={barCounterRef} style={{ color: '#64748B' }}>
+              0 velas
+            </span>
+          </div>
+
+          <div className="gc-live-footer-group">
+            {liveStatus.warning ? (
+              <span style={{ color: '#FF859B', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={liveStatus.warning}>
+                ⚠️ {liveStatus.warning}
+              </span>
+            ) : null}
+            {feedMode === 'live' && liveStatus.warning ? (
+              <button
+                type="button"
+                className="gc-btn amber gc-mono"
+                onClick={() => void handleModeSwitch('delayed')}
+              >
+                ◐ Cambiar a Diferido (~15m)
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="gc-btn cyan gc-mono"
+              onClick={() =>
+                void (feedMode === 'live'
+                  ? startLiveMode(eng.current.asset)
+                  : startDelayedMode(eng.current.asset))
+              }
+            >
+              ↻ Reconectar
+            </button>
+            <button
+              type="button"
+              className="gc-btn gc-mono"
+              onClick={() => void handleModeSwitch('replay')}
+            >
+              ▶ Ir a Replay
+            </button>
+          </div>
+        </footer>
+      )}
 
       {/* NATIVE <dialog> CONSOLIDADO DE MARKET REPLAY */}
       <dialog
@@ -2733,6 +4065,175 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             Listo
           </button>
         </div>
+      </dialog>
+
+      {/* NATIVE <dialog> CONEXIÓN TASTYTRADE (OAuth Personal Grant por Usuario) */}
+      <dialog
+        ref={ttDialogRef}
+        className="gc-modal gc-tt-modal"
+        aria-labelledby="gc-tt-title"
+        {...({ closedby: 'any' } as Record<string, string>)}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+          <div>
+            <h2 id="gc-tt-title" style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>
+              ⚡ Conectar tu cuenta de <span style={{ color: '#84EE2E' }}>tastytrade</span>
+            </h2>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#8395a8' }}>
+              Cada alumno conecta su propia API personal para ver velas en vivo con los POCs de Ingresarios DB encima.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="gc-btn"
+            aria-label="Cerrar configuración tastytrade"
+            onClick={() => ttDialogRef.current?.close()}
+          >
+            ✕
+          </button>
+        </div>
+
+        <ol className="gc-tt-steps">
+          <li>
+            Inicia sesión en <b>my.tastytrade.com</b> y ve a{' '}
+            <code>Manage → My Profile → API → OAuth Applications</code>.
+          </li>
+          <li>
+            Haz clic en <b>+ New OAuth client</b> (Redirect URI puede ser{' '}
+            <code>https://localhost:8000</code>, scope <code>read</code>) y guarda tu{' '}
+            <b>Client Secret</b> y <b>Client ID</b>.
+          </li>
+          <li>
+            En esa misma app, haz clic en <b>Create Grant</b> para generar tu{' '}
+            <b>Refresh Token</b> personal.
+          </li>
+          <li>
+            Pega esos datos abajo. Se guardan cifrados exclusivamente en tu cuenta de Geny Lab.
+          </li>
+        </ol>
+
+        {ttConfig.connected ? (
+          <div className="gc-tt-status ok" style={{ marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span>
+                ✅ Conectada ({ttConfig.environment === 'cert' ? 'Sandbox Cert' : 'Producción'})
+                {ttConfig.accountLabel ? ` · ${ttConfig.accountLabel}` : ''}
+                {ttConfig.clientIdMasked ? ` · ID ${ttConfig.clientIdMasked}` : ''}
+              </span>
+              <button
+                type="button"
+                className="gc-btn danger"
+                disabled={ttSaving}
+                onClick={() => void handleDisconnectTastytrade()}
+              >
+                Desconectar
+              </button>
+            </div>
+            {ttConfig.lastError ? (
+              <div style={{ marginTop: 6, color: '#fde68a' }}>
+                Último aviso: {ttConfig.lastError}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="gc-tt-status warn" style={{ marginBottom: 10 }}>
+            Para datos de futuros en tiempo real tu cuenta de tastytrade debe estar activa/fondeada y
+            con futuros habilitados. Si aún no la tienes activa, puedes usar el modo{' '}
+            <b>Diferido (~15m)</b> sin conectar nada.
+          </div>
+        )}
+
+        <form className="gc-tt-form" onSubmit={(e) => void handleSaveTastytrade(e)}>
+          <div className="gc-tt-field">
+            <label htmlFor="gc-tt-env">Entorno de tastytrade</label>
+            <select
+              id="gc-tt-env"
+              value={ttEnv}
+              onChange={(e) => setTtEnv(e.target.value === 'cert' ? 'cert' : 'prod')}
+            >
+              <option value="prod">Producción (Tiempo Real · api.tastyworks.com)</option>
+              <option value="cert">Sandbox Cert (Pruebas 15m · api.cert.tastyworks.com)</option>
+            </select>
+          </div>
+
+          <div className="gc-tt-field">
+            <label htmlFor="gc-tt-secret">Client Secret</label>
+            <input
+              id="gc-tt-secret"
+              type="password"
+              autoComplete="off"
+              value={ttClientSecret}
+              onChange={(e) => setTtClientSecret(e.target.value)}
+              placeholder={
+                ttConfig.connected
+                  ? '•••••••• (ya guardado — escribe solo si deseas reemplazarlo)'
+                  : 'Pega aquí tu Client Secret'
+              }
+              required={!ttConfig.connected}
+            />
+          </div>
+
+          <div className="gc-tt-field">
+            <label htmlFor="gc-tt-refresh">Refresh Token (Personal Grant)</label>
+            <input
+              id="gc-tt-refresh"
+              type="password"
+              autoComplete="off"
+              value={ttRefreshToken}
+              onChange={(e) => setTtRefreshToken(e.target.value)}
+              placeholder={
+                ttConfig.connected
+                  ? '•••••••• (ya guardado — escribe solo si deseas reemplazarlo)'
+                  : 'Pega aquí tu Refresh Token'
+              }
+              required={!ttConfig.connected}
+            />
+          </div>
+
+          <div className="gc-tt-field">
+            <label htmlFor="gc-tt-client-id">Client ID (opcional)</label>
+            <input
+              id="gc-tt-client-id"
+              type="text"
+              autoComplete="off"
+              value={ttClientId}
+              onChange={(e) => setTtClientId(e.target.value)}
+              placeholder={
+                ttConfig.clientIdMasked
+                  ? `Actual: ${ttConfig.clientIdMasked} (opcional)`
+                  : 'Opcional — Client ID de tu app OAuth'
+              }
+            />
+          </div>
+
+          {ttFormError ? <div className="gc-tt-status err">⚠️ {ttFormError}</div> : null}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+            <button
+              type="button"
+              className="gc-btn amber"
+              onClick={() => {
+                ttDialogRef.current?.close();
+                void handleModeSwitch('delayed');
+              }}
+            >
+              ◐ Usar Diferido (~15m)
+            </button>
+
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="gc-btn"
+                onClick={() => ttDialogRef.current?.close()}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="gc-btn primary" disabled={ttSaving}>
+                {ttSaving ? '⏳ Verificando…' : 'Probar y guardar conexión'}
+              </button>
+            </div>
+          </div>
+        </form>
       </dialog>
     </div>
   );

@@ -613,6 +613,56 @@ export type Database = {
           },
         ]
       }
+      user_broker_connections: {
+        Row: {
+          account_label: string
+          client_id: string
+          client_secret_enc: string
+          created_at: string
+          environment: string
+          last_error: string
+          last_verified_at: string | null
+          provider: string
+          refresh_token_enc: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_label?: string
+          client_id?: string
+          client_secret_enc?: string
+          created_at?: string
+          environment?: string
+          last_error?: string
+          last_verified_at?: string | null
+          provider: string
+          refresh_token_enc?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_label?: string
+          client_id?: string
+          client_secret_enc?: string
+          created_at?: string
+          environment?: string
+          last_error?: string
+          last_verified_at?: string | null
+          provider?: string
+          refresh_token_enc?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_broker_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_events: {
         Row: {
           created_at: string
@@ -875,3 +925,4 @@ export type MentorNoteRow = Database["public"]["Tables"]["mentor_notes"]["Row"];
 export type PortalLinksRow = Database["public"]["Tables"]["portal_links"]["Row"];
 export type GenyChartDayRow = Database["public"]["Tables"]["genychart_days"]["Row"];
 export type GenyChartSyncStateRow = Database["public"]["Tables"]["genychart_sync_state"]["Row"];
+export type UserBrokerConnectionRow = Database["public"]["Tables"]["user_broker_connections"]["Row"];

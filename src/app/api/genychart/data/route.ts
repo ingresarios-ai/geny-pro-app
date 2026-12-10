@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
 import {
+  getCanonicalPocRoots,
+  getFutureRoot,
+} from '@/lib/genychart-shared';
+import {
   syncGenyChartFromDrive,
   type GenyChartBar,
 } from '@/lib/genychart';
@@ -95,8 +99,12 @@ export async function GET(request: Request) {
     a.localeCompare(b)
   );
 
+  const reqRoot = requestedInst ? getFutureRoot(requestedInst) : '';
+  const reqCanon = requestedInst ? getCanonicalPocRoots(requestedInst) : [];
   const selectedInstrument =
-    instruments.find((i) => i === requestedInst) ||
+    (requestedInst && instruments.find((i) => i === requestedInst)) ||
+    (reqRoot && instruments.find((i) => getFutureRoot(i) === reqRoot)) ||
+    (reqCanon.length > 0 && instruments.find((i) => reqCanon.includes(getFutureRoot(i)))) ||
     instruments.find((i) => i.toUpperCase().startsWith('MES')) ||
     instruments[0] ||
     '';
