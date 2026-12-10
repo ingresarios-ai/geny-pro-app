@@ -92,6 +92,8 @@ interface ActiveOrder {
   initialTp: number;
   qty: number;
   placedIdx: number;
+  placedTime: number;
+  boxWidthPx: number;
   status: 'PENDING' | 'OPEN' | 'WIN' | 'LOSS' | 'CLOSED';
   slTicks: number;
   tpTicks: number;
@@ -756,6 +758,10 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const zoneTpRef = useRef<HTMLDivElement | null>(null);
   const zoneSlRef = useRef<HTMLDivElement | null>(null);
   const zoneLiveRef = useRef<HTMLDivElement | null>(null);
+  const edgeTpRef = useRef<HTMLDivElement | null>(null);
+  const edgeSlRef = useRef<HTMLDivElement | null>(null);
+  const nodeEntryRef = useRef<HTMLDivElement | null>(null);
+  const widthHandleRef = useRef<HTMLDivElement | null>(null);
   const handleTpBarRef = useRef<HTMLDivElement | null>(null);
   const handleEntryBarRef = useRef<HTMLDivElement | null>(null);
   const handleSlBarRef = useRef<HTMLDivElement | null>(null);
@@ -810,7 +816,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     tradeMarkers: [] as TradeMarker[],
     demoTrades: [] as DemoTrade[],
     demoStats: { balance: 0, wins: 0, total: 0 },
-    dragging: null as 'TP' | 'ENTRY' | 'SL' | null,
+    dragging: null as 'TP' | 'ENTRY' | 'SL' | 'WIDTH' | null,
+    dragStartX: 0,
+    dragStartWidth: 220,
+    dragStartPlacedIdx: 0,
+    dragWarnedOpenEntry: false,
     manualQtyOverride: false,
     maxRisk: 100,
     slTicks: 50,
@@ -928,40 +938,74 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
     const { activeOrder: ord, bars, cursor, asset: curAsset } = eng.current;
     if (!ord || !bars.length) {
-      overlay.hidden = true;
+      overlay.dataset.visible = '0';
       return;
     }
 
+    const minY = 18;
+    const maxY = Math.max(48, container.clientHeight - 36);
     const yEntry = candleSeries.priceToCoordinate(ord.entry);
-    const yTP = candleSeries.priceToCoordinate(ord.tp);
-    const ySL = candleSeries.priceToCoordinate(ord.sl);
-    const yInitTP = candleSeries.priceToCoordinate(ord.initialTp);
-    const yInitSL = candleSeries.priceToCoordinate(ord.initialSl);
-    if (yEntry === null || yTP === null || ySL === null) {
-      overlay.hidden = true;
+    if (yEntry === null) {
+      overlay.dataset.visible = '0';
       return;
     }
 
-    overlay.hidden = false;
-    const barIdx = Math.max(0, Math.min(ord.placedIdx, cursor - 1));
-    const xStart = chart.timeScale().timeToCoordinate(bars[barIdx][0]);
-    const chartW = container.clientWidth - 82;
-    const leftPx =
-      xStart !== null && xStart > 20 && xStart < chartW - 140
-        ? xStart
-        : Math.max(40, chartW - 220);
-    box.style.left = `${leftPx}px`;
-    box.style.width = `${Math.min(220, Math.max(140, chartW - leftPx - 8))}px`;
+    const rawYTP = candleSeries.priceToCoordinate(ord.tp);
+    const rawYSL = candleSeries.priceToCoordinate(ord.sl);
+    const yTP = rawYTP !== null ? rawYTP : ord.dir === 'LONG' ? minY : maxY;
+    const ySL = rawYSL !== null ? rawYSL : ord.dir === 'LONG' ? maxY : minY;
 
+    overlay.dataset.visible = '1';
+
+    let xStart: number | null = null;
+    if (ord.placedTime > 0) {
+      xStart = chart.timeScale().timeToCoordinate(ord.placedTime);
+    }
+    if (xStart === null) {
+      const barIdx = Math.max(0, Math.min(ord.placedIdx, cursor - 1));
+      xStart = chart.timeScale().timeToCoordinate(bars[barIdx][0]);
+    }
+
+    const chartW = container.clientWidth - 82;
+    const desiredWidth = Math.max(110, ord.boxWidthPx || 220);
+    const leftPx =
+      xStart !== null && xStart > 20 && xStart < chartW - 90
+        ? xStart
+        : Math.max(40, chartW - desiredWidth);
+    const clampedWidth = Math.max(110, Math.min(chartW - leftPx - 8, desiredWidth));
+    box.style.left = `${leftPx}px`;
+    box.style.width = `${clampedWidth}px`;
+
+    // Sync TP & SL zones directly to current dragged levels (in both PENDING and OPEN)
     if (zoneTpRef.current) {
-      const refYTP = ord.status === 'PENDING' ? yTP : yInitTP ?? yTP;
-      zoneTpRef.current.style.top = `${Math.min(yEntry, refYTP)}px`;
-      zoneTpRef.current.style.height = `${Math.max(2, Math.abs(refYTP - yEntry))}px`;
+      zoneTpRef.current.style.top = `${Math.min(yEntry, yTP)}px`;
+      zoneTpRef.current.style.height = `${Math.max(2, Math.abs(yTP - yEntry))}px`;
     }
     if (zoneSlRef.current) {
-      const refYSL = ord.status === 'PENDING' ? ySL : yInitSL ?? ySL;
-      zoneSlRef.current.style.top = `${Math.min(yEntry, refYSL)}px`;
-      zoneSlRef.current.style.height = `${Math.max(2, Math.abs(refYSL - yEntry))}px`;
+      const slInProfit =
+        ord.dir === 'LONG' ? ord.sl >= ord.entry : ord.sl <= ord.entry;
+      zoneSlRef.current.style.top = `${Math.min(yEntry, ySL)}px`;
+      zoneSlRef.current.style.height = `${Math.max(2, Math.abs(ySL - yEntry))}px`;
+      zoneSlRef.current.style.background = slInProfit
+        ? 'rgba(16, 232, 138, 0.12)'
+        : 'rgba(255, 77, 109, 0.15)';
+      zoneSlRef.current.style.borderColor = slInProfit
+        ? 'rgba(16, 232, 138, 0.35)'
+        : 'rgba(255, 77, 109, 0.35)';
+    }
+
+    // Position TradingView-style resize edges & corner nodes on the box
+    if (edgeTpRef.current) edgeTpRef.current.style.top = `${yTP}px`;
+    if (edgeSlRef.current) edgeSlRef.current.style.top = `${ySL}px`;
+    if (nodeEntryRef.current) {
+      nodeEntryRef.current.style.top = `${yEntry}px`;
+      nodeEntryRef.current.style.cursor = ord.status === 'PENDING' ? 'move' : 'ew-resize';
+    }
+    if (widthHandleRef.current) {
+      const boxTop = Math.min(yTP, ySL, yEntry);
+      const boxBottom = Math.max(yTP, ySL, yEntry);
+      widthHandleRef.current.style.top = `${boxTop}px`;
+      widthHandleRef.current.style.height = `${Math.max(24, boxBottom - boxTop)}px`;
     }
 
     const curBar = bars[cursor - 1];
@@ -983,12 +1027,30 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     }
 
-    if (handleTpBarRef.current) handleTpBarRef.current.style.top = `${yTP}px`;
-    if (handleEntryBarRef.current) handleEntryBarRef.current.style.top = `${yEntry}px`;
-    if (handleSlBarRef.current) handleSlBarRef.current.style.top = `${ySL}px`;
+    // Clamp horizontal drag bars inside visible viewport so TP/SL are always grabbable
+    const tpClamp = yTP < minY ? 'up' : yTP > maxY ? 'down' : '';
+    const slClamp = ySL < minY ? 'up' : ySL > maxY ? 'down' : '';
+    const clampedTpY = Math.max(minY, Math.min(maxY, yTP));
+    const clampedSlY = Math.max(minY, Math.min(maxY, ySL));
+    const clampedEntryY = Math.max(minY, Math.min(maxY, yEntry));
+
+    if (handleTpBarRef.current) {
+      handleTpBarRef.current.style.top = `${clampedTpY}px`;
+      handleTpBarRef.current.dataset.clamped = tpClamp;
+    }
+    if (handleEntryBarRef.current) {
+      handleEntryBarRef.current.style.top = `${clampedEntryY}px`;
+    }
+    if (handleSlBarRef.current) {
+      handleSlBarRef.current.style.top = `${clampedSlY}px`;
+      handleSlBarRef.current.dataset.clamped = slClamp;
+    }
+
+    const tpPrefix = tpClamp === 'up' ? '↑ ' : tpClamp === 'down' ? '↓ ' : '';
+    const slPrefix = slClamp === 'up' ? '↑ ' : slClamp === 'down' ? '↓ ' : '';
 
     if (lblTpTextRef.current) {
-      lblTpTextRef.current.textContent = `${ord.qty} | +$${ord.rewardUsd.toFixed(2)} USD (+${ord.tpTicks}t)`;
+      lblTpTextRef.current.textContent = `${tpPrefix}${ord.qty} | +$${ord.rewardUsd.toFixed(2)} USD (+${ord.tpTicks}t)`;
     }
 
     if (ord.status === 'OPEN') {
@@ -1021,11 +1083,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       if (slPnlUsd >= 0) {
         lblSlBoxRef.current.style.borderColor = '#00FF88';
         lblSlBoxRef.current.style.color = '#00FF88';
-        lblSlTextRef.current.textContent = `${ord.qty} | +$${slPnlUsd.toFixed(2)} USD (Trail)`;
+        lblSlTextRef.current.textContent = `${slPrefix}${ord.qty} | +$${slPnlUsd.toFixed(2)} USD (Trail)`;
       } else {
         lblSlBoxRef.current.style.borderColor = '#FF9800';
         lblSlBoxRef.current.style.color = '#FFB74D';
-        lblSlTextRef.current.textContent = `${ord.qty} | -$${Math.abs(slPnlUsd).toFixed(2)} USD (-${ord.slTicks}t)`;
+        lblSlTextRef.current.textContent = `${slPrefix}${ord.qty} | -$${Math.abs(slPnlUsd).toFixed(2)} USD (-${ord.slTicks}t)`;
       }
     }
   }, []);
@@ -1284,6 +1346,10 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         updateLivePosHud();
         return;
       }
+      if (eng.current.dragging) {
+        updateLivePosHud();
+        return;
+      }
       const tick = b[31] || 0.25;
       if (ord.status === 'PENDING') {
         const crossed =
@@ -1320,6 +1386,10 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         return;
       }
       if (ord.status === 'WIN' || ord.status === 'LOSS' || ord.status === 'CLOSED') {
+        updateLivePosHud();
+        return;
+      }
+      if (eng.current.dragging) {
         updateLivePosHud();
         return;
       }
@@ -2410,6 +2480,8 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         initialTp: tp,
         qty,
         placedIdx: eng.current.cursor - 1,
+        placedTime: curBar[0],
+        boxWidthPx: 220,
         status: isImmediate ? 'OPEN' : 'PENDING',
         slTicks: slT,
         tpTicks: tpT,
@@ -2880,31 +2952,61 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     };
   }, [autoSyncMs, dataSourceMode, feedMode, fetchFromSupabase]);
 
-  // Dragging handles (mouse listeners) + keyboard shortcuts + Safari dialog light-dismiss fallback
+  // Dragging handles (pointer listeners) + keyboard shortcuts + Safari dialog light-dismiss fallback
   useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!eng.current.dragging || !eng.current.activeOrder || !eng.current.bars.length) return;
+    const onPointerMove = (e: PointerEvent) => {
+      const dragType = eng.current.dragging;
+      const ord = eng.current.activeOrder;
+      if (!dragType || !ord || !eng.current.bars.length) return;
       const container = containerRef.current;
       const candleSeries = candleSeriesRef.current;
       if (!container || !candleSeries) return;
+
+      const chartW = Math.max(220, container.clientWidth - 82);
+      if (dragType === 'WIDTH') {
+        const nextWidth = Math.max(
+          110,
+          Math.min(chartW, Math.round(eng.current.dragStartWidth + (e.clientX - eng.current.dragStartX)))
+        );
+        ord.boxWidthPx = nextWidth;
+        syncPositionOverlay();
+        return;
+      }
 
       const rect = container.getBoundingClientRect();
       const y = e.clientY - rect.top;
       const rawPrice = candleSeries.coordinateToPrice(y);
       if (rawPrice === null || !Number.isFinite(rawPrice)) return;
-      const tick = (eng.current.bars[eng.current.cursor - 1] || [])[31] || 0.25;
-      const p = Number((Math.round(rawPrice / tick) * tick).toFixed(4));
-      const ord = eng.current.activeOrder;
+      const bars = eng.current.bars;
+      const tick = (bars[eng.current.cursor - 1] || [])[31] || 0.25;
+      let p = Number((Math.round(rawPrice / tick) * tick).toFixed(4));
+      const isLong = ord.dir === 'LONG';
 
-      if (eng.current.dragging === 'TP') {
+      if (dragType === 'TP') {
+        p = isLong
+          ? Number(Math.max(ord.entry + tick, p).toFixed(4))
+          : Number(Math.min(ord.entry - tick, p).toFixed(4));
         ord.tp = p;
         if (ord.status === 'PENDING') ord.initialTp = p;
-      } else if (eng.current.dragging === 'SL') {
+      } else if (dragType === 'SL') {
+        if (ord.status === 'PENDING') {
+          p = isLong
+            ? Number(Math.min(ord.entry - tick, p).toFixed(4))
+            : Number(Math.max(ord.entry + tick, p).toFixed(4));
+          ord.initialSl = p;
+        } else {
+          // Allow BreakEven and trailing stop into profit while keeping SL below TP (for LONG) / above TP (for SHORT)
+          p = isLong
+            ? Number(Math.min(ord.tp - tick, p).toFixed(4))
+            : Number(Math.max(ord.tp + tick, p).toFixed(4));
+        }
         ord.sl = p;
-        if (ord.status === 'PENDING') ord.initialSl = p;
-      } else if (eng.current.dragging === 'ENTRY') {
+      } else if (dragType === 'ENTRY') {
         if (ord.status === 'OPEN') {
-          showToast('Orden ya activa: mueve TP o SL (para Trailing/BE)', 2000);
+          if (!eng.current.dragWarnedOpenEntry) {
+            eng.current.dragWarnedOpenEntry = true;
+            showToast('Posición ya abierta: ajusta TP, SL o el ancho derecho', 2400);
+          }
           return;
         }
         const diff = p - ord.entry;
@@ -2913,33 +3015,37 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         ord.sl = Number((ord.sl + diff).toFixed(4));
         ord.initialTp = ord.tp;
         ord.initialSl = ord.sl;
+
+        // Horizontal drag across bars in PENDING mode
+        const barOffset = Math.round((e.clientX - eng.current.dragStartX) / 12);
+        const maxIdx = Math.max(0, eng.current.cursor - 1);
+        const nextIdx = Math.max(0, Math.min(maxIdx, eng.current.dragStartPlacedIdx + barOffset));
+        ord.placedIdx = nextIdx;
+        ord.placedTime = bars[nextIdx]?.[0] || ord.placedTime;
       }
 
       recalcOrderMetrics(true);
       syncPositionOverlay();
+      updateLivePosHud();
 
       const guide = dragGuideRef.current;
       const guidePrice = dragGuidePriceRef.current;
       const gy = candleSeries.priceToCoordinate(p);
       if (guide && guidePrice && gy !== null) {
-        const gCol =
-          eng.current.dragging === 'TP'
-            ? '#00FF88'
-            : eng.current.dragging === 'SL'
-              ? '#FF3B5C'
-              : '#00E5FF';
+        const gCol = dragType === 'TP' ? '#00FF88' : dragType === 'SL' ? '#FF3B5C' : '#00E5FF';
         guide.hidden = false;
         guide.style.top = `${gy}px`;
         guide.style.borderColor = gCol;
         guidePrice.textContent = formatPriceByTick(p, tick);
         guidePrice.style.background = gCol;
-        guidePrice.style.color = eng.current.dragging === 'SL' ? '#FFFFFF' : '#000000';
+        guidePrice.style.color = dragType === 'SL' ? '#FFFFFF' : '#000000';
       }
     };
 
-    const onMouseUp = () => {
+    const onPointerUp = () => {
       if (!eng.current.dragging) return;
       eng.current.dragging = null;
+      eng.current.dragWarnedOpenEntry = false;
       if (dragGuideRef.current) dragGuideRef.current.hidden = true;
       chartRef.current?.applyOptions({ handleScroll: true, handleScale: true });
     };
@@ -2976,8 +3082,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       }
     };
 
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
 
     // Light-dismiss fallback for browsers lacking <dialog closedby="any">
@@ -3006,20 +3113,35 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     const cleanupTt = attachLightDismiss(ttDialogRef.current);
 
     return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       cleanupSummary?.();
       cleanupTt?.();
     };
-  }, [recalcOrderMetrics, renderUpToCursor, showToast, startPlay, stopPlay, syncPositionOverlay]);
+  }, [
+    recalcOrderMetrics,
+    renderUpToCursor,
+    showToast,
+    startPlay,
+    stopPlay,
+    syncPositionOverlay,
+    updateLivePosHud,
+  ]);
 
-  const startHandleDrag = (which: 'TP' | 'ENTRY' | 'SL') => (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    eng.current.dragging = which;
-    chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
-  };
+  const startHandleDrag =
+    (which: 'TP' | 'ENTRY' | 'SL' | 'WIDTH') => (e: React.PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const ord = eng.current.activeOrder;
+      eng.current.dragging = which;
+      eng.current.dragStartX = e.clientX;
+      eng.current.dragStartWidth = ord?.boxWidthPx || 220;
+      eng.current.dragStartPlacedIdx = ord?.placedIdx || 0;
+      eng.current.dragWarnedOpenEntry = false;
+      chartRef.current?.applyOptions({ handleScroll: false, handleScale: false });
+    };
 
   const handleAssetChange = async (nextAsset: string) => {
     setAsset(nextAsset);
@@ -3521,7 +3643,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
           <div ref={pocLabelsRef} className="gc-overlay gc-poc-overlay" />
 
           {/* Interactive TradingView-style Position Overlay */}
-          <div ref={posOverlayRef} hidden className="gc-overlay gc-pos-overlay">
+          <div ref={posOverlayRef} data-visible="0" className="gc-overlay gc-pos-overlay">
             <div ref={dragGuideRef} hidden className="gc-drag-guide">
               <span ref={dragGuidePriceRef} className="gc-drag-guide-price gc-mono" />
             </div>
@@ -3530,12 +3652,51 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
               <div ref={zoneTpRef} className="gc-zone-tp" />
               <div ref={zoneSlRef} className="gc-zone-sl" />
               <div ref={zoneLiveRef} hidden className="gc-zone-live" />
+
+              {/* TradingView-style edge & corner handles directly on the box */}
+              <div
+                ref={edgeTpRef}
+                className="gc-tv-edge"
+                onPointerDown={startHandleDrag('TP')}
+                title="Arrastra arriba/abajo para ajustar el Take Profit"
+              >
+                <div className="gc-tv-edge-line" style={{ borderTopColor: '#00C896' }} />
+                <div className="gc-tv-node" style={{ left: '50%', top: '50%', borderColor: '#00FF88' }} />
+              </div>
+
+              <div
+                ref={nodeEntryRef}
+                className="gc-tv-node"
+                style={{ left: 0, borderColor: '#2962FF' }}
+                onPointerDown={startHandleDrag('ENTRY')}
+                title="Arrastra para mover la Entrada (arriba/abajo/lados)"
+              />
+
+              <div
+                ref={edgeSlRef}
+                className="gc-tv-edge"
+                onPointerDown={startHandleDrag('SL')}
+                title="Arrastra arriba/abajo para ajustar el Stop Loss"
+              >
+                <div className="gc-tv-edge-line" style={{ borderTopColor: '#FF9800' }} />
+                <div className="gc-tv-node" style={{ left: '50%', top: '50%', borderColor: '#FF9800' }} />
+              </div>
+
+              <div
+                ref={widthHandleRef}
+                className="gc-tv-width-handle"
+                onPointerDown={startHandleDrag('WIDTH')}
+                title="Arrastra izquierda/derecha para ajustar el ancho de la posición"
+              >
+                <div className="gc-tv-width-line" />
+                <div className="gc-tv-node is-width" />
+              </div>
             </div>
 
             <div
               ref={handleTpBarRef}
               className="gc-drag-bar"
-              onMouseDown={startHandleDrag('TP')}
+              onPointerDown={startHandleDrag('TP')}
               title="Arrastra arriba/abajo para mover el Take Profit"
             >
               <div className="gc-drag-line" style={{ borderColor: '#00C896' }} />
@@ -3555,7 +3716,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             <div
               ref={handleEntryBarRef}
               className="gc-drag-bar"
-              onMouseDown={startHandleDrag('ENTRY')}
+              onPointerDown={startHandleDrag('ENTRY')}
               title="Arrastra para mover la orden Limitada"
             >
               <div
@@ -3570,7 +3731,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
                   type="button"
                   className="gc-inline-close"
                   title="Cerrar posición a Market"
-                  onMouseDown={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleCloseMarket();
@@ -3600,7 +3761,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
             <div
               ref={handleSlBarRef}
               className="gc-drag-bar"
-              onMouseDown={startHandleDrag('SL')}
+              onPointerDown={startHandleDrag('SL')}
               title="Arrastra arriba/abajo para mover Stop Loss o hacer Trailing Stop"
             >
               <div className="gc-drag-line" style={{ borderColor: '#FF9800' }} />
