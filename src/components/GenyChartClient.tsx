@@ -128,7 +128,6 @@ const POC_META = [
 type PocKey = (typeof POC_META)[number]['k'];
 type LayerKey = 'sniper' | 'geny' | 'genyHTF' | PocKey;
 type FeedMode = 'live' | 'delayed' | 'replay';
-type PocTuple = [number, number, number, number, number, number];
 
 interface TastytradeConfigView {
   connected: boolean;
@@ -147,7 +146,61 @@ interface LiveStatusView {
   warning: string;
 }
 
-const ZERO_POCS: PocTuple = [0, 0, 0, 0, 0, 0];
+interface DbIndicators {
+  atr1m: number;
+  atr5m: number;
+  atr15m: number;
+  col1m: string;
+  col3m: string;
+  col5m: string;
+  col15m: string;
+  g1m: number;
+  d1m: string;
+  s1m: string;
+  g3m: number;
+  d3m: string;
+  s3m: string;
+  g5m: number;
+  d5m: string;
+  s5m: string;
+  g15m: number;
+  d15m: string;
+  s15m: string;
+  p30: number;
+  p60: number;
+  p120: number;
+  p240: number;
+  pD: number;
+  pW: number;
+}
+
+const EMPTY_INDICATORS: DbIndicators = {
+  atr1m: 0,
+  atr5m: 0,
+  atr15m: 0,
+  col1m: '',
+  col3m: '',
+  col5m: '',
+  col15m: '',
+  g1m: 0,
+  d1m: '',
+  s1m: '',
+  g3m: 0,
+  d3m: '',
+  s3m: '',
+  g5m: 0,
+  d5m: '',
+  s5m: '',
+  g15m: 0,
+  d15m: '',
+  s15m: '',
+  p30: 0,
+  p60: 0,
+  p120: 0,
+  p240: 0,
+  pD: 0,
+  pW: 0,
+};
 
 function getTickValueUsd(inst: string): number {
   return getFuturesSpec(inst).tickValueUsd;
@@ -163,7 +216,57 @@ function formatPriceByTick(price: number, tick: number): string {
   return price.toFixed(getPrecisionForTick(tick));
 }
 
-function buildLiveGenyBar(c: LiveCandle1m, tickSize: number, pocs: PocTuple): GenyChartBar {
+function extractIndicatorsFromBar(bar: GenyChartBar): DbIndicators {
+  return {
+    atr1m: Number(bar[6]) || 0,
+    atr5m: Number(bar[7]) || 0,
+    atr15m: Number(bar[8]) || 0,
+    col1m: bar[9] || '',
+    col3m: bar[10] || '',
+    col5m: bar[11] || '',
+    col15m: bar[12] || '',
+    g1m: Number(bar[13]) || 0,
+    d1m: bar[14] || '',
+    s1m: bar[15] || '',
+    g3m: Number(bar[16]) || 0,
+    d3m: bar[17] || '',
+    s3m: bar[18] || '',
+    g5m: Number(bar[19]) || 0,
+    d5m: bar[20] || '',
+    s5m: bar[21] || '',
+    g15m: Number(bar[22]) || 0,
+    d15m: bar[23] || '',
+    s15m: bar[24] || '',
+    p30: Number(bar[25]) || 0,
+    p60: Number(bar[26]) || 0,
+    p120: Number(bar[27]) || 0,
+    p240: Number(bar[28]) || 0,
+    pD: Number(bar[29]) || 0,
+    pW: Number(bar[30]) || 0,
+  };
+}
+
+function hasAnyIndicator(ind: DbIndicators): boolean {
+  return (
+    ind.g1m > 0 ||
+    ind.g3m > 0 ||
+    ind.g5m > 0 ||
+    ind.g15m > 0 ||
+    ind.p30 > 0 ||
+    ind.p60 > 0 ||
+    ind.p120 > 0 ||
+    ind.p240 > 0 ||
+    ind.pD > 0 ||
+    ind.pW > 0
+  );
+}
+
+function buildLiveGenyBar(
+  c: LiveCandle1m,
+  tickSize: number,
+  ind: DbIndicators,
+  includeSniperColor = true
+): GenyChartBar {
   return [
     c[0],
     c[1],
@@ -171,39 +274,70 @@ function buildLiveGenyBar(c: LiveCandle1m, tickSize: number, pocs: PocTuple): Ge
     c[3],
     c[4],
     c[5],
-    0,
-    0,
-    0,
-    '',
-    '',
-    '',
-    '',
-    0,
-    '',
-    '',
-    0,
-    '',
-    '',
-    0,
-    '',
-    '',
-    0,
-    '',
-    '',
-    pocs[0],
-    pocs[1],
-    pocs[2],
-    pocs[3],
-    pocs[4],
-    pocs[5],
+    ind.atr1m,
+    ind.atr5m,
+    ind.atr15m,
+    includeSniperColor ? ind.col1m : '',
+    includeSniperColor ? ind.col3m : '',
+    includeSniperColor ? ind.col5m : '',
+    includeSniperColor ? ind.col15m : '',
+    ind.g1m,
+    ind.d1m,
+    ind.s1m,
+    ind.g3m,
+    ind.d3m,
+    ind.s3m,
+    ind.g5m,
+    ind.d5m,
+    ind.s5m,
+    ind.g15m,
+    ind.d15m,
+    ind.s15m,
+    ind.p30,
+    ind.p60,
+    ind.p120,
+    ind.p240,
+    ind.pD,
+    ind.pW,
     tickSize,
   ];
 }
 
-function mergeLiveBarsWithPocs(
+function applyIndicatorsToBar(bar: GenyChartBar, ind: DbIndicators, includeSniperColor: boolean) {
+  bar[6] = ind.atr1m;
+  bar[7] = ind.atr5m;
+  bar[8] = ind.atr15m;
+  if (includeSniperColor) {
+    bar[9] = ind.col1m;
+    bar[10] = ind.col3m;
+    bar[11] = ind.col5m;
+    bar[12] = ind.col15m;
+  }
+  bar[13] = ind.g1m;
+  bar[14] = ind.d1m;
+  bar[15] = ind.s1m;
+  bar[16] = ind.g3m;
+  bar[17] = ind.d3m;
+  bar[18] = ind.s3m;
+  bar[19] = ind.g5m;
+  bar[20] = ind.d5m;
+  bar[21] = ind.s5m;
+  bar[22] = ind.g15m;
+  bar[23] = ind.d15m;
+  bar[24] = ind.s15m;
+  bar[25] = ind.p30;
+  bar[26] = ind.p60;
+  bar[27] = ind.p120;
+  bar[28] = ind.p240;
+  bar[29] = ind.pD;
+  bar[30] = ind.pW;
+}
+
+function mergeLiveBarsWithIndicators(
   liveMap: Map<number, LiveCandle1m>,
-  pocEntries: Array<[number, PocTuple]>,
-  latestPocs: PocTuple,
+  indicatorEntries: Array<[number, DbIndicators]>,
+  latestIndicators: DbIndicators,
+  lastIndicatorTs: number,
   tickSize: number,
   tfMin: number
 ): GenyChartBar[] {
@@ -211,20 +345,25 @@ function mergeLiveBarsWithPocs(
   if (!sorted1m.length) return [];
 
   let pIdx = 0;
-  let activePoc: PocTuple = pocEntries.length ? [...ZERO_POCS] : [...latestPocs];
+  let activeInd: DbIndicators = indicatorEntries.length ? EMPTY_INDICATORS : latestIndicators;
   const merged1m: GenyChartBar[] = new Array(sorted1m.length);
 
   for (let i = 0; i < sorted1m.length; i++) {
     const c = sorted1m[i];
-    while (pIdx < pocEntries.length && pocEntries[pIdx][0] <= c[0]) {
-      activePoc = pocEntries[pIdx][1];
+    while (pIdx < indicatorEntries.length && indicatorEntries[pIdx][0] <= c[0]) {
+      activeInd = indicatorEntries[pIdx][1];
       pIdx++;
     }
-    const pocForBar = pocEntries.length > 0 ? activePoc : latestPocs;
-    merged1m[i] = buildLiveGenyBar(c, tickSize, pocForBar);
+    const isHistoricalSync = lastIndicatorTs > 0 && c[0] <= lastIndicatorTs && pIdx > 0;
+    const indForBar =
+      indicatorEntries.length > 0
+        ? c[0] > lastIndicatorTs
+          ? latestIndicators
+          : activeInd
+        : latestIndicators;
+    merged1m[i] = buildLiveGenyBar(c, tickSize, indForBar, isHistoricalSync);
   }
 
-  // If latestPocs came from today/active session and all live candles are newer, activePoc already matches latestPocs.
   return resampleBars(merged1m, tfMin);
 }
 
@@ -332,6 +471,22 @@ function formatUnixUtcTick(ts: number, tickMarkType: number): string {
     return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
   }
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function nyWallClockToUtcSec(wallSec: number): number {
+  const guessUtc = wallSec + 5 * 3600;
+  const p = getNyParts(guessUtc);
+  const nyAtGuessAsUtc = Math.floor(
+    Date.UTC(
+      Number(p.year),
+      Number(p.month) - 1,
+      Number(p.day),
+      Number(p.hour),
+      Number(p.minute),
+      Number(p.second)
+    ) / 1000
+  );
+  return guessUtc - (nyAtGuessAsUtc - wallSec);
 }
 
 function formatChartTimestamp(ts: number, mode: FeedMode): string {
@@ -640,8 +795,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
     pocPollTimer: null as ReturnType<typeof setInterval> | null,
     countdownTimer: null as ReturnType<typeof setInterval> | null,
     liveBars1m: new Map<number, LiveCandle1m>(),
-    pocEntries: [] as Array<[number, PocTuple]>,
-    latestPocs: [...ZERO_POCS] as PocTuple,
+    indicatorEntries: [] as Array<[number, DbIndicators]>,
+    latestIndicators: EMPTY_INDICATORS,
+    lastIndicatorTs: 0,
     liveTickSize: 0.25,
     lastLivePrice: null as number | null,
     prevLivePrice: null as number | null,
@@ -1496,10 +1652,11 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
 
   const rebuildLiveChartFromMap = useCallback(
     (targetTf: number, resetZoom: boolean) => {
-      const merged = mergeLiveBarsWithPocs(
+      const merged = mergeLiveBarsWithIndicators(
         eng.current.liveBars1m,
-        eng.current.pocEntries,
-        eng.current.latestPocs,
+        eng.current.indicatorEntries,
+        eng.current.latestIndicators,
+        eng.current.lastIndicatorTs,
         eng.current.liveTickSize,
         targetTf
       );
@@ -1536,7 +1693,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       const params = new URLSearchParams({
         instrument: queryInst,
         date: 'ALL',
-        maxDays: '3',
+        maxDays: '5',
         noSync: '1',
       });
       const res = await fetch(`/api/genychart/data?${params.toString()}`, { cache: 'no-store' });
@@ -1551,83 +1708,72 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       const resolvedInst = String(json.instrument || '');
       const resolvedRoot = getFutureRoot(resolvedInst);
       if (!resolvedInst || !roots.includes(resolvedRoot)) {
-        eng.current.pocEntries = [];
-        eng.current.latestPocs = [...ZERO_POCS];
+        eng.current.indicatorEntries = [];
+        eng.current.latestIndicators = EMPTY_INDICATORS;
+        eng.current.lastIndicatorTs = 0;
         setLiveStatus((prev) => ({
           ...prev,
-          pocStatus: `Sin POCs para ${getFutureRoot(instrument)} aún`,
+          pocStatus: `Sin indicadores DB para ${getFutureRoot(instrument)} aún`,
         }));
         return;
       }
 
       const daysObj = (json.days || {}) as Record<string, GenyChartBar[]>;
       const dayKeys = Object.keys(daysObj).sort();
-      const entries: Array<[number, PocTuple]> = [];
-      let latest: PocTuple = [...ZERO_POCS];
+      const entries: Array<[number, DbIndicators]> = [];
+      let latest: DbIndicators = EMPTY_INDICATORS;
+      let maxTs = 0;
 
       for (const dk of dayKeys) {
         const arr = Array.isArray(daysObj[dk]) ? daysObj[dk] : [];
         for (const bar of arr) {
-          const pocTuple: PocTuple = [
-            Number(bar[25]) || 0,
-            Number(bar[26]) || 0,
-            Number(bar[27]) || 0,
-            Number(bar[28]) || 0,
-            Number(bar[29]) || 0,
-            Number(bar[30]) || 0,
-          ];
-          if (pocTuple.some((v) => v > 0)) {
-            entries.push([bar[0], pocTuple]);
-            latest = pocTuple;
+          const ind = extractIndicatorsFromBar(bar);
+          if (hasAnyIndicator(ind)) {
+            // NinjaTrader stores NY wall-clock bar CLOSE time; convert to real UTC bar OPEN time (-60s)
+            const utcTs = nyWallClockToUtcSec(bar[0]) - 60;
+            entries.push([utcTs, ind]);
+            latest = ind;
+            if (utcTs > maxTs) maxTs = utcTs;
           }
         }
       }
 
       entries.sort((a, b) => a[0] - b[0]);
-      eng.current.pocEntries = entries;
-      eng.current.latestPocs = latest;
+      eng.current.indicatorEntries = entries;
+      eng.current.latestIndicators = latest;
+      eng.current.lastIndicatorTs = maxTs;
 
-      const activePocCount = latest.filter((v) => v > 0).length;
+      const pocCount = [latest.p30, latest.p60, latest.p120, latest.p240, latest.pD, latest.pW].filter(
+        (v) => v > 0
+      ).length;
+      const hasGeny = latest.g1m > 0 || latest.g3m > 0 || latest.g5m > 0 || latest.g15m > 0;
       setLiveStatus((prev) => ({
         ...prev,
         pocStatus:
-          activePocCount > 0
-            ? `POCs: ${resolvedInst} (${activePocCount} niveles)`
-            : `POCs: ${resolvedInst} (sin niveles)`,
+          hasGeny || pocCount > 0
+            ? `${hasGeny ? 'GenyTrend + ' : ''}${pocCount} POCs (${resolvedInst})`
+            : `Indicadores DB: ${resolvedInst} (pendiente)`,
       }));
 
-      // Overlay updated POCs onto existing live bars without disturbing zoom
+      // Overlay updated GenyTrend + Sniper + POCs onto existing live bars without disturbing zoom
       if (eng.current.liveBars1m.size > 0 && candleSeriesRef.current) {
-        const merged = mergeLiveBarsWithPocs(
+        const merged = mergeLiveBarsWithIndicators(
           eng.current.liveBars1m,
-          eng.current.pocEntries,
-          eng.current.latestPocs,
+          eng.current.indicatorEntries,
+          eng.current.latestIndicators,
+          eng.current.lastIndicatorTs,
           eng.current.liveTickSize,
           eng.current.tf
         );
         eng.current.bars = merged;
         eng.current.pocStepsByBar = computePocSteps(merged);
         eng.current.cursor = merged.length;
-
-        const curLayers = eng.current.layers;
-        for (const m of POC_META) {
-          const pts = curLayers[m.k]
-            ? merged
-                .filter((b) => Number(b[m.idx]) > 0)
-                .map((b) => ({ time: b[0], value: Number(b[m.idx]) }))
-            : [];
-          pocSeriesRef.current[m.k]?.setData(pts);
-        }
-        if (merged.length > 0) {
-          const curBar = merged[merged.length - 1];
-          updateHUD(curBar, eng.current.pocStepsByBar[merged.length - 1] || {});
-          syncAllOverlays();
-        }
+        renderUpToCursor(false);
       }
     } catch {
-      // Non-fatal: live candles continue without POC update
+      // Non-fatal: live candles continue without DB indicator update
     }
-  }, [syncAllOverlays, updateHUD]);
+  }, [renderUpToCursor]);
 
   const applyFormingBucketUpdate = useCallback(
     (bucketTs: number, triggerPrice: number, prevPrice: number | null) => {
@@ -1659,15 +1805,34 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       const bars = eng.current.bars;
       const lastIdx = bars.length - 1;
       const lastBar = lastIdx >= 0 ? bars[lastIdx] : null;
-      const pocs = eng.current.latestPocs;
+      const latestInd = eng.current.latestIndicators;
 
       let targetBar: GenyChartBar;
       if (!lastBar || bucketTs > lastBar[0]) {
-        targetBar = buildLiveGenyBar([bucketTs, o, h, l, c, v], tick, pocs);
+        targetBar = buildLiveGenyBar([bucketTs, o, h, l, c, v], tick, latestInd, false);
         bars.push(targetBar);
         eng.current.cursor = bars.length;
         eng.current.pocStepsByBar = computePocSteps(bars);
 
+        const gVal =
+          curTf === 1
+            ? { val: targetBar[13], dir: targetBar[14] }
+            : curTf === 3
+              ? { val: targetBar[16], dir: targetBar[17] }
+              : curTf === 5
+                ? { val: targetBar[19], dir: targetBar[20] }
+                : { val: targetBar[22], dir: targetBar[23] };
+
+        if (eng.current.layers.geny && gVal.val > 0) {
+          genySeriesRef.current?.update({
+            time: bucketTs,
+            value: gVal.val,
+            color: gVal.dir === 'A' ? '#00E5FF' : '#FF3B5C',
+          });
+        }
+        if (eng.current.layers.genyHTF && targetBar[22] > 0) {
+          genyHtfSeriesRef.current?.update({ time: bucketTs, value: targetBar[22] });
+        }
         for (const m of POC_META) {
           const val = Number(targetBar[m.idx]);
           if (eng.current.layers[m.k] && val > 0) {
@@ -1680,15 +1845,23 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
         lastBar[3] = l;
         lastBar[4] = c;
         lastBar[5] = v;
-        for (let i = 0; i < 6; i++) {
-          if (pocs[i] > 0) (lastBar as unknown[])[25 + i] = pocs[i];
+        if (bucketTs > eng.current.lastIndicatorTs) {
+          applyIndicatorsToBar(lastBar, latestInd, false);
         }
         targetBar = lastBar;
       } else {
         return;
       }
 
-      const col = targetBar[4] >= targetBar[1] ? '#00FF88' : '#FF3B5C';
+      const code =
+        curTf === 1 ? targetBar[9] : curTf === 3 ? targetBar[10] : curTf === 5 ? targetBar[11] : targetBar[12];
+      const sc = SNIPER_COLORS[code];
+      const col =
+        eng.current.layers.sniper && sc
+          ? sc.color
+          : targetBar[4] >= targetBar[1]
+            ? '#00FF88'
+            : '#FF3B5C';
       candleSeriesRef.current?.update({
         time: targetBar[0],
         open: targetBar[1],
@@ -1841,8 +2014,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       eng.current.activeOrder = null;
       eng.current.tradeMarkers = [];
       eng.current.liveBars1m.clear();
-      eng.current.pocEntries = [];
-      eng.current.latestPocs = [...ZERO_POCS];
+      eng.current.indicatorEntries = [];
+      eng.current.latestIndicators = EMPTY_INDICATORS;
+      eng.current.lastIndicatorTs = 0;
       eng.current.liveTickSize = getFuturesSpec(chosen).tickSize;
       eng.current.lastLivePrice = null;
       eng.current.prevLivePrice = null;
@@ -1985,8 +2159,9 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
       eng.current.activeOrder = null;
       eng.current.tradeMarkers = [];
       eng.current.liveBars1m.clear();
-      eng.current.pocEntries = [];
-      eng.current.latestPocs = [...ZERO_POCS];
+      eng.current.indicatorEntries = [];
+      eng.current.latestIndicators = EMPTY_INDICATORS;
+      eng.current.lastIndicatorTs = 0;
       eng.current.liveTickSize = getFuturesSpec(chosen).tickSize;
       eng.current.lastLivePrice = null;
       eng.current.prevLivePrice = null;
