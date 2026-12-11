@@ -94,7 +94,7 @@ export function Reto21Client({
   const isStaff = role === 'admin' || role === 'mentor';
   const isPro = planTier === 'pro' || isStaff;
 
-  const [mainTab, setMainTab] = useState<'my' | 'dashboard'>('my');
+  const [mainTab, setMainTab] = useState<'today' | 'ranking' | 'analytics'>('today');
   const [activeCycle, setActiveCycle] = useState(initialActiveCycle);
   const [viewingCycle, setViewingCycle] = useState(initialActiveCycle);
   const [entries, setEntries] = useState<Reto21EntryDTO[]>([]);
@@ -541,6 +541,27 @@ export function Reto21Client({
         </div>
 
         <div className="r21v2-actions">
+          {isPro && cycleSummaries.length > 1 ? (
+            <select
+              aria-label="Seleccionar ciclo"
+              value={viewingCycle}
+              onChange={(e) => setViewingCycle(Number(e.target.value))}
+              style={{
+                background: '#0a1016',
+                border: '1px solid var(--line)',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 13,
+                color: 'var(--fg)',
+              }}
+            >
+              {cycleSummaries.map((c) => (
+                <option key={c.cycleNumber} value={c.cycleNumber}>
+                  Ciclo #{c.cycleNumber} ({c.participations}/21)
+                </option>
+              ))}
+            </select>
+          ) : null}
           {isPro ? (
             <button
               type="button"
@@ -564,335 +585,327 @@ export function Reto21Client({
         </div>
       </header>
 
+      {/* Compact 21-segment horizontal progress strip */}
+      <section className="r21v2-strip" aria-label="Progreso del Reto 21">
+        <div className="r21v2-strip-left">
+          <div className="r21v2-strip-meta">
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--fg)' }}>
+              Progreso Ciclo #{viewingCycle}:{' '}
+              <span className="num" style={{ color: 'var(--lime)' }}>
+                {cycleEntries.length}/21 días
+              </span>
+            </span>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {myCycleStats?.diasOperados ?? 0} operados · Haz clic en un día para verlo o editarlo
+            </span>
+          </div>
+          <div className="r21v2-streak">
+            {daySlots.map((slot, idx) => {
+              const pnl = slot ? slot.totalGains - slot.totalLosses : 0;
+              const statusCls = !slot
+                ? ''
+                : !slot.didTrade
+                  ? 'notrade'
+                  : pnl >= 0
+                    ? 'win'
+                    : 'loss';
+              const activeCls = slot && slot.entryDate === selectedDate ? 'active' : '';
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={!slot}
+                  className={`r21v2-seg ${statusCls} ${activeCls}`}
+                  onClick={() => {
+                    if (!slot) return;
+                    setSelectedDate(slot.entryDate);
+                    setMainTab('today');
+                  }}
+                  title={
+                    slot
+                      ? `Día ${idx + 1} (${slot.entryDate}) · ${
+                          slot.didTrade ? formatMoney(pnl) : 'Sin operar'
+                        }`
+                      : `Día ${idx + 1}: pendiente`
+                  }
+                  aria-label={`Día ${idx + 1}`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="r21v2-strip-right">
+          <div className="r21v2-strip-stat">
+            <span>Score Oficial</span>
+            <b style={{ color: 'var(--cyan)' }}>
+              {myCycleStats ? `${(myCycleStats.score * 100).toFixed(2)}%` : '0.00%'}
+            </b>
+          </div>
+          <div className="r21v2-strip-stat" style={{ borderRight: 0, paddingRight: 0 }}>
+            <span>Tu Rank</span>
+            <b>
+              {viewingCycle === activeCycle && myCommunityTrader
+                ? `#${myCommunityTrader.rank}`
+                : '—'}
+            </b>
+          </div>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!myCycleStats}
+            onClick={() => myCycleStats && setFoundTrader(myCycleStats)}
+          >
+            <Sparkles size={14} /> Reporte IA
+          </button>
+        </div>
+      </section>
+
+      {cycleEntries.length >= 21 ? (
+        <div className="mission" style={{ marginBottom: 18 }}>
+          <h3>
+            {isPro
+              ? `¡Completaste el Ciclo #${viewingCycle} del Reto 21! 🏆`
+              : '¡Completaste tu Reto 21! 🏆'}
+          </h3>
+          <p>
+            {isPro
+              ? 'Terminaste los 21 reportes de este ciclo. Puedes revisar tu reporte con IA o abrir un nuevo ciclo cuando estés listo.'
+              : 'Terminaste el ciclo único incluido en Geny Lab Core. Conservas tus métricas y lugar en el ranking; pasa a Geny Lab Pro para abrir nuevos ciclos ilimitados.'}
+          </p>
+          {isPro ? (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => setNewCycleModalOpen(true)}
+            >
+              Iniciar Ciclo #{activeCycle + 1}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn sm is-pro-locked"
+              onClick={() => setProModalOpen(true)}
+            >
+              Desbloquear ciclos ilimitados
+              <span className="pro-badge">
+                <Lock size={11} /> Exclusivo Pro
+              </span>
+            </button>
+          )}
+        </div>
+      ) : null}
+
       <div className="r21v2-main-tabs" role="tablist" aria-label="Vistas Reto 21">
         <button
           type="button"
           role="tab"
-          aria-selected={mainTab === 'my'}
-          onClick={() => setMainTab('my')}
+          aria-selected={mainTab === 'today'}
+          onClick={() => setMainTab('today')}
         >
-          <Flame size={16} /> Mi Reto 21 ({cycleEntries.length}/21)
+          <Flame size={16} /> Registrar hoy ({cycleEntries.length}/21)
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={mainTab === 'dashboard'}
-          onClick={() => setMainTab('dashboard')}
+          aria-selected={mainTab === 'ranking'}
+          onClick={() => setMainTab('ranking')}
         >
-          <Trophy size={16} /> Dashboard y Ranking Tribu
+          <Trophy size={16} /> Ranking Tribu
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === 'analytics'}
+          onClick={() => setMainTab('analytics')}
+        >
+          <BarChart3 size={16} /> Analítica y Exportar
         </button>
       </div>
 
-      {mainTab === 'my' ? (
-        <div>
-          {isPro && cycleSummaries.length > 1 ? (
-            <div className="panel" style={{ marginBottom: 16 }}>
-              <div className="inline" style={{ justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600 }}>Historial de ciclos</span>
-                <div className="tfs">
-                  {cycleSummaries.map((c) => (
-                    <button
-                      key={c.cycleNumber}
-                      type="button"
-                      aria-pressed={viewingCycle === c.cycleNumber}
-                      onClick={() => setViewingCycle(c.cycleNumber)}
-                    >
-                      Ciclo #{c.cycleNumber} ({c.participations}/21)
-                    </button>
-                  ))}
+      {mainTab === 'today' ? (
+        <div className="r21v2-grid-today">
+          <Reto21DailyForm
+            cycleNumber={viewingCycle}
+            selectedDate={selectedDate}
+            existingEntry={existingForSelectedDate}
+            isCycleFullForNewDate={cycleEntries.length >= 21}
+            isPro={isPro}
+            onDateChange={setSelectedDate}
+            onSaved={handleSavedEntry}
+            onCancelEdit={() => setSelectedDate(todayIso())}
+            onOpenProModal={() => setProModalOpen(true)}
+          />
+
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div className="panel">
+              <div className="ph">
+                <h2>Resumen Ciclo #{viewingCycle}</h2>
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  disabled={!myCycleStats}
+                  onClick={() => myCycleStats && setFoundTrader(myCycleStats)}
+                >
+                  <Sparkles size={13} /> Coaching IA
+                </button>
+              </div>
+
+              <div className="r21v2-kpis-4">
+                <div className="r21v2-kpi">
+                  <span className="r21v2-kpi-hd">
+                    Score Oficial <Trophy size={14} style={{ color: 'var(--cyan)' }} />
+                  </span>
+                  <span className="r21v2-kpi-val" style={{ color: 'var(--cyan)' }}>
+                    {myCycleStats ? `${(myCycleStats.score * 100).toFixed(2)}%` : '0.00%'}
+                  </span>
+                  <span className="r21v2-kpi-sub">
+                    {viewingCycle === activeCycle && myCommunityTrader
+                      ? `Rank #${myCommunityTrader.rank} en General`
+                      : 'Eficiencia × (días/21)²'}
+                  </span>
+                </div>
+
+                <div className="r21v2-kpi">
+                  <span className="r21v2-kpi-hd">
+                    Beneficio Neto <DollarSign size={14} style={{ color: 'var(--profit)' }} />
+                  </span>
+                  <span
+                    className={`r21v2-kpi-val ${
+                      (myCycleStats ? myCycleStats.totalGains - myCycleStats.totalLosses : 0) >= 0
+                        ? 'up'
+                        : 'down'
+                    }`}
+                  >
+                    {formatMoney(
+                      myCycleStats ? myCycleStats.totalGains - myCycleStats.totalLosses : 0
+                    )}
+                  </span>
+                  <span className="r21v2-kpi-sub">
+                    {myCycleStats?.totalTrades ?? 0} operaciones
+                  </span>
+                </div>
+
+                <div className="r21v2-kpi">
+                  <span className="r21v2-kpi-hd">
+                    Profit Factor <TrendingUp size={14} />
+                  </span>
+                  <span className="r21v2-kpi-val">
+                    {myCycleStats
+                      ? formatProfitFactor(
+                          myCycleStats.profitFactor,
+                          myCycleStats.totalGains,
+                          myCycleStats.totalLosses
+                        )
+                      : '0.00'}
+                  </span>
+                  <span className="r21v2-kpi-sub">Ganancias / Pérdidas</span>
+                </div>
+
+                <div className="r21v2-kpi">
+                  <span className="r21v2-kpi-hd">
+                    Avg. Bateo <BarChart3 size={14} />
+                  </span>
+                  <span className="r21v2-kpi-val">
+                    {myCycleStats ? `${(myCycleStats.battingAverage * 100).toFixed(1)}%` : '0.0%'}
+                  </span>
+                  <span className="r21v2-kpi-sub">
+                    +{myCycleStats?.positiveTrades ?? 0} / -{myCycleStats?.negativeTrades ?? 0}
+                  </span>
                 </div>
               </div>
             </div>
-          ) : null}
-
-          <div className="r21v2-kpis">
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Días del Reto <Flame size={15} style={{ color: 'var(--lime)' }} />
-              </span>
-              <span className="r21v2-kpi-val">{cycleEntries.length}/21</span>
-              <span className="r21v2-kpi-sub">
-                {myCycleStats?.diasOperados ?? 0} días operados
-              </span>
-            </div>
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Tu Score Oficial <Trophy size={15} style={{ color: 'var(--cyan)' }} />
-              </span>
-              <span className="r21v2-kpi-val" style={{ color: 'var(--cyan)' }}>
-                {myCycleStats ? `${(myCycleStats.score * 100).toFixed(2)}%` : '0.00%'}
-              </span>
-              <span className="r21v2-kpi-sub">
-                {viewingCycle === activeCycle && myCommunityTrader
-                  ? `Rank #${myCommunityTrader.rank} en General`
-                  : 'Eficiencia × (días/21)²'}
-              </span>
-            </div>
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Beneficio Neto <DollarSign size={15} style={{ color: 'var(--profit)' }} />
-              </span>
-              <span
-                className={`r21v2-kpi-val ${
-                  (myCycleStats ? myCycleStats.totalGains - myCycleStats.totalLosses : 0) >= 0
-                    ? 'up'
-                    : 'down'
-                }`}
-              >
-                {formatMoney(
-                  myCycleStats ? myCycleStats.totalGains - myCycleStats.totalLosses : 0
-                )}
-              </span>
-              <span className="r21v2-kpi-sub">
-                {myCycleStats?.totalTrades ?? 0} operaciones
-              </span>
-            </div>
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Profit Factor <TrendingUp size={15} />
-              </span>
-              <span className="r21v2-kpi-val">
-                {myCycleStats
-                  ? formatProfitFactor(
-                      myCycleStats.profitFactor,
-                      myCycleStats.totalGains,
-                      myCycleStats.totalLosses
-                    )
-                  : '0.00'}
-              </span>
-              <span className="r21v2-kpi-sub">Ganancias / Pérdidas</span>
-            </div>
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Avg. Bateo <BarChart3 size={15} />
-              </span>
-              <span className="r21v2-kpi-val">
-                {myCycleStats ? `${(myCycleStats.battingAverage * 100).toFixed(1)}%` : '0.0%'}
-              </span>
-              <span className="r21v2-kpi-sub">
-                +{myCycleStats?.positiveTrades ?? 0} / -{myCycleStats?.negativeTrades ?? 0}
-              </span>
-            </div>
-            <div className="r21v2-kpi">
-              <span className="r21v2-kpi-hd">
-                Diagnóstico IA <Sparkles size={15} style={{ color: 'var(--lime)' }} />
-              </span>
-              <button
-                type="button"
-                className="btn sm"
-                disabled={!myCycleStats}
-                onClick={() => myCycleStats && setFoundTrader(myCycleStats)}
-                style={{ justifySelf: 'start', marginTop: 2 }}
-              >
-                Ver mi reporte
-              </button>
-              <span className="r21v2-kpi-sub">Coaching personalizado</span>
-            </div>
-          </div>
-
-          {cycleEntries.length >= 21 ? (
-            <div className="mission" style={{ marginBottom: 18 }}>
-              <h3>
-                {isPro
-                  ? `¡Completaste el Ciclo #${viewingCycle} del Reto 21! 🏆`
-                  : '¡Completaste tu Reto 21! 🏆'}
-              </h3>
-              <p>
-                {isPro
-                  ? 'Terminaste los 21 reportes de este ciclo. Puedes revisar tu reporte con IA o abrir un nuevo ciclo cuando estés listo.'
-                  : 'Terminaste el ciclo único incluido en Geny Lab Core. Conservas tus métricas y lugar en el ranking; pasa a Geny Lab Pro para abrir nuevos ciclos ilimitados.'}
-              </p>
-              {isPro ? (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => setNewCycleModalOpen(true)}
-                >
-                  Iniciar Ciclo #{activeCycle + 1}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn sm is-pro-locked"
-                  onClick={() => setProModalOpen(true)}
-                >
-                  Desbloquear ciclos ilimitados
-                  <span className="pro-badge">
-                    <Lock size={11} /> Exclusivo Pro
-                  </span>
-                </button>
-              )}
-            </div>
-          ) : null}
-
-          <div className="panel" style={{ marginBottom: 18 }}>
-            <div className="ph">
-              <h2>Tu progreso de 21 días (Ciclo #{viewingCycle})</h2>
-              <button
-                type="button"
-                className="btn sm ghost"
-                onClick={() => setSelectedDate(todayIso())}
-              >
-                Ir a hoy ({todayIso()})
-              </button>
-            </div>
-            <div className="r21v2-days">
-              {daySlots.map((slot, idx) => {
-                const pnl = slot ? slot.totalGains - slot.totalLosses : 0;
-                const active = Boolean(slot && slot.entryDate === selectedDate);
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={!slot}
-                    className={`r21v2-day ${
-                      slot
-                        ? `done ${!slot.didTrade ? 'notrade' : pnl < 0 ? 'loss' : ''}`
-                        : ''
-                    } ${active ? 'active' : ''}`}
-                    onClick={() => slot && setSelectedDate(slot.entryDate)}
-                  >
-                    <div className="r21v2-day-num">
-                      <span>Día {idx + 1}</span>
-                      <span>{slot ? slot.entryDate.slice(5) : '—'}</span>
-                    </div>
-                    <div
-                      className={`r21v2-day-pnl ${
-                        !slot
-                          ? 'muted'
-                          : !slot.didTrade
-                            ? ''
-                            : pnl >= 0
-                              ? 'up'
-                              : 'down'
-                      }`}
-                    >
-                      {!slot
-                        ? 'Pendiente'
-                        : !slot.didTrade
-                          ? 'Sin operar'
-                          : formatMoney(pnl)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="r21v2-split">
-            <Reto21DailyForm
-              cycleNumber={viewingCycle}
-              selectedDate={selectedDate}
-              existingEntry={existingForSelectedDate}
-              isCycleFullForNewDate={cycleEntries.length >= 21}
-              isPro={isPro}
-              onDateChange={setSelectedDate}
-              onSaved={handleSavedEntry}
-              onCancelEdit={() => setSelectedDate(todayIso())}
-              onOpenProModal={() => setProModalOpen(true)}
-            />
 
             <div className="panel">
               <div className="ph">
-                <h2>Días registrados ({cycleEntries.length})</h2>
-                {loadingPersonal ? <span className="muted" style={{ fontSize: 12 }}>Cargando…</span> : null}
+                <h2>Historial de días ({cycleEntries.length}/21)</h2>
+                {loadingPersonal ? (
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    Cargando…
+                  </span>
+                ) : null}
               </div>
 
               {cycleEntries.length === 0 ? (
-                <div className="empty" style={{ padding: 28 }}>
-                  Aún no tienes reportes en el Ciclo #{viewingCycle}. Llena el formulario del día para aparecer en el Ranking de la Tribu.
+                <div className="empty" style={{ padding: 24 }}>
+                  Aún no tienes reportes en el Ciclo #{viewingCycle}. Completa los 3 pasos de la izquierda para empezar.
                 </div>
               ) : (
-                <div className="table-wrapper">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Fecha</th>
-                        <th>Cuenta</th>
-                        <th className="n">Ops</th>
-                        <th className="n">P&amp;L</th>
-                        <th>Capturas</th>
-                        <th className="n">Acción</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...cycleEntries].reverse().map((e) => {
-                        const pnl = e.totalGains - e.totalLosses;
-                        return (
-                          <tr key={e.id}>
-                            <td className="num">
-                              <b>{e.entryDate}</b>
-                              <div className="muted" style={{ fontSize: 11 }}>
-                                {e.didTrade ? e.market || 'Operó' : 'No operó'}
-                              </div>
-                            </td>
-                            <td>
-                              <span className="tag">{e.accountType}</span>
-                            </td>
-                            <td className="n num">
-                              {e.didTrade ? `+${e.positiveTrades}/-${e.negativeTrades}` : '0'}
-                            </td>
-                            <td className={`n num ${pnl >= 0 ? 'up' : 'down'}`}>
-                              {e.didTrade ? formatMoney(pnl) : '—'}
-                            </td>
-                            <td>
-                              <div className="inline" style={{ gap: 4 }}>
-                                {e.accountScreenshotUrl ? (
-                                  <a
-                                    href={e.accountScreenshotUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="tag"
-                                    title="Captura de cuenta"
-                                  >
-                                    Cuenta <ExternalLink size={10} />
-                                  </a>
-                                ) : null}
-                                {e.playbookScreenshotUrl ? (
-                                  <a
-                                    href={e.playbookScreenshotUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="tag"
-                                    title="Captura de Playbook"
-                                  >
-                                    Playbook <ExternalLink size={10} />
-                                  </a>
-                                ) : null}
-                              </div>
-                            </td>
-                            <td className="n">
-                              <div className="inline" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 4 }}>
-                                <button
-                                  type="button"
-                                  className="btn sm ghost"
-                                  onClick={() => setSelectedDate(e.entryDate)}
-                                  title="Editar reporte"
-                                >
-                                  <Edit3 size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn sm ghost"
-                                  style={{ color: 'var(--loss)' }}
-                                  onClick={() => handleDeleteEntry(e.id, e.entryDate)}
-                                  title="Eliminar reporte"
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="r21v2-day-list">
+                  {[...cycleEntries].reverse().map((e) => {
+                    const pnl = e.totalGains - e.totalLosses;
+                    const isSelected = e.entryDate === selectedDate;
+                    return (
+                      <div
+                        key={e.id}
+                        className={`r21v2-day-item ${isSelected ? 'active' : ''}`}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div className="inline" style={{ gap: 6 }}>
+                            <b className="num" style={{ fontSize: 13.5 }}>
+                              {e.entryDate}
+                            </b>
+                            <span className="tag">{e.accountType}</span>
+                            {e.accountScreenshotUrl || e.playbookScreenshotUrl ? (
+                              <span className="muted" style={{ fontSize: 11.5 }}>
+                                · Con captura
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                            {e.didTrade
+                              ? `+${e.positiveTrades}/-${e.negativeTrades} ops · `
+                              : 'Sin operar · '}
+                            <span
+                              className={
+                                !e.didTrade ? '' : pnl >= 0 ? 'up num' : 'down num'
+                              }
+                              style={{ fontWeight: 700 }}
+                            >
+                              {e.didTrade ? formatMoney(pnl) : 'Disciplina'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="inline" style={{ gap: 4, flexWrap: 'nowrap' }}>
+                          {e.accountScreenshotUrl ? (
+                            <a
+                              href={e.accountScreenshotUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn sm ghost"
+                              title="Ver captura de cuenta"
+                            >
+                              <ExternalLink size={12} />
+                            </a>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="btn sm ghost"
+                            onClick={() => setSelectedDate(e.entryDate)}
+                            title="Editar reporte"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm ghost"
+                            style={{ color: 'var(--loss)' }}
+                            onClick={() => handleDeleteEntry(e.id, e.entryDate)}
+                            title="Eliminar reporte"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
           </div>
         </div>
-      ) : (
+      ) : mainTab === 'ranking' ? (
         <div>
           <div className="r21v2-toolbar">
             <div className="inline" style={{ gap: 10 }}>
@@ -930,7 +943,13 @@ export function Reto21Client({
                       setCsvOverrideData(null);
                       setCsvFileName('');
                     }}
-                    style={{ background: 'none', border: 0, color: 'var(--loss)', cursor: 'pointer', marginLeft: 4 }}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      color: 'var(--loss)',
+                      cursor: 'pointer',
+                      marginLeft: 4,
+                    }}
                   >
                     ✕ Volver a en vivo
                   </button>
@@ -951,6 +970,242 @@ export function Reto21Client({
               <button
                 type="button"
                 className="btn sm ghost"
+                disabled={!effectiveDashboard}
+                onClick={handleDownloadCsv}
+              >
+                <Download size={14} /> Exportar CSV
+              </button>
+            </div>
+          </div>
+
+          {isStaff && csvUploadOpen ? (
+            <div className="panel" style={{ marginBottom: 18 }}>
+              <div className="ph">
+                <h3>Analizar archivo CSV de Google Forms (Modo Admin)</h3>
+                <button type="button" className="x" onClick={() => setCsvUploadOpen(false)}>
+                  ✕
+                </button>
+              </div>
+              <label className="r21v2-dropzone" style={{ display: 'block' }}>
+                <FileSpreadsheet size={24} style={{ color: 'var(--lime)', marginBottom: 6 }} />
+                <div style={{ fontWeight: 600 }}>
+                  Selecciona un archivo CSV del formulario Reto 21
+                </div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                  Procesamiento instantáneo para cohortes históricas sin afectar la base de datos
+                </div>
+                <input
+                  type="file"
+                  accept=".csv"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleCsvFile(f);
+                  }}
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {dashErr ? <p className="r21alert">{dashErr}</p> : null}
+
+          <div
+            className="r21v2-cat-tabs"
+            role="tablist"
+            aria-label="Categorías por tipo de cuenta"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const count = !effectiveDashboard
+                ? 0
+                : tab === 'General'
+                  ? effectiveDashboard.traderStatsList.length
+                  : effectiveDashboard[tab as AccountType]?.length ?? 0;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeCatTab === tab}
+                  onClick={() => setActiveCatTab(tab)}
+                >
+                  {tab} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTraders.length > 0 ? (
+            <div className="r21v2-podium">
+              {activeTraders.slice(0, 3).map((t, i) => {
+                const canOpen = isStaff || Boolean(t.isCurrentUser);
+                const shown =
+                  viewMode === 'admin' && isStaff
+                    ? t.email
+                    : t.maskedEmail || maskEmail(t.email);
+                const net = t.totalGains - t.totalLosses;
+                return (
+                  <button
+                    key={`${t.userId || t.email}-pod-${i}`}
+                    type="button"
+                    className={`r21v2-podium-card r${i + 1} ${canOpen ? 'clickable' : ''}`}
+                    onClick={() => canOpen && setFoundTrader(t)}
+                    disabled={!canOpen}
+                    style={{ textAlign: 'left', opacity: 1 }}
+                  >
+                    <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
+                      <span
+                        className="tag num"
+                        style={{
+                          fontWeight: 700,
+                          color: i === 0 ? 'var(--amber)' : 'var(--fg)',
+                          borderColor:
+                            i === 0 ? 'rgba(255,194,26,.6)' : 'var(--line)',
+                        }}
+                      >
+                        {i === 0 ? '🥇 #1' : i === 1 ? '🥈 #2' : '🥉 #3'}
+                      </span>
+                      <span className="num" style={{ color: 'var(--cyan)', fontWeight: 700 }}>
+                        {(t.score * 100).toFixed(2)}%
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      {shown}{' '}
+                      {t.isCurrentUser ? <span className="plan-pill pro">Tú</span> : null}
+                    </div>
+                    <div className="muted num" style={{ fontSize: 12 }}>
+                      {t.diasOperados}/21 días · PF{' '}
+                      {formatProfitFactor(t.profitFactor, t.totalGains, t.totalLosses)} · Neto{' '}
+                      <b className={net >= 0 ? 'up' : 'down'}>{formatMoney(net)}</b>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {isStaff ? (
+            <div className="panel" style={{ marginBottom: 18 }}>
+              <div className="ph">
+                <h3>Buscar Trader para Reporte IA</h3>
+              </div>
+              <div className="inline">
+                <input
+                  type="text"
+                  value={searchEmail}
+                  onChange={(e) => setSearchEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearchTrader()}
+                  placeholder="Buscar por correo o parte del correo…"
+                  style={{ flex: '1 1 260px' }}
+                />
+                <button type="button" className="btn sm" onClick={handleSearchTrader}>
+                  <Search size={14} /> Buscar Trader
+                </button>
+              </div>
+              {searchMessage ? (
+                <p className="hint" style={{ marginTop: 8 }}>
+                  {searchMessage}
+                </p>
+              ) : null}
+              {searchResults.length > 0 ? (
+                <div className="inline" style={{ marginTop: 10 }}>
+                  {searchResults.map((t, i) => (
+                    <button
+                      key={`${t.email}-${i}`}
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => setFoundTrader(t)}
+                    >
+                      {viewMode === 'admin' ? t.email : t.maskedEmail || maskEmail(t.email)} ·{' '}
+                      {(t.score * 100).toFixed(1)}%
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="panel">
+            <div className="ph">
+              <h2>Ranking Oficial ({activeCatTab})</h2>
+              <span className="muted" style={{ fontSize: 12.5 }}>
+                {loadingDash
+                  ? 'Actualizando…'
+                  : 'Haz clic en tu fila para abrir tu reporte con IA'}
+              </span>
+            </div>
+            <Reto21RankingTable
+              traders={activeTraders}
+              viewMode={isStaff ? viewMode : 'tribu'}
+              isStaff={isStaff}
+              onSelectTrader={(t) => setFoundTrader(t)}
+            />
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="r21v2-toolbar">
+            <div className="inline" style={{ gap: 10 }}>
+              {isStaff ? (
+                <div className="tfs" role="group" aria-label="Modo de privacidad">
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'tribu'}
+                    onClick={() => setViewMode('tribu')}
+                  >
+                    <Lock size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                    Modo Tribu
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'admin'}
+                    onClick={() => setViewMode('admin')}
+                  >
+                    <Unlock size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                    Modo Admin
+                  </button>
+                </div>
+              ) : (
+                <span className="badge active">
+                  <Lock size={13} /> Analítica de la Tribu en vivo
+                </span>
+              )}
+
+              {csvFileName ? (
+                <span className="tag">
+                  CSV cargado: {csvFileName}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCsvOverrideData(null);
+                      setCsvFileName('');
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      color: 'var(--loss)',
+                      cursor: 'pointer',
+                      marginLeft: 4,
+                    }}
+                  >
+                    ✕ Volver a en vivo
+                  </button>
+                </span>
+              ) : null}
+            </div>
+
+            <div className="inline">
+              {isStaff ? (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => setCsvUploadOpen((v) => !v)}
+                >
+                  <FileSpreadsheet size={14} /> Importar CSV (Google Forms)
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn sm"
                 disabled={isDownloadingPdf || !effectiveDashboard}
                 onClick={handleDownloadPdf}
               >
@@ -977,7 +1232,9 @@ export function Reto21Client({
               </div>
               <label className="r21v2-dropzone" style={{ display: 'block' }}>
                 <FileSpreadsheet size={24} style={{ color: 'var(--lime)', marginBottom: 6 }} />
-                <div style={{ fontWeight: 600 }}>Selecciona un archivo CSV del formulario Reto 21</div>
+                <div style={{ fontWeight: 600 }}>
+                  Selecciona un archivo CSV del formulario Reto 21
+                </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   Procesamiento instantáneo para cohortes históricas sin afectar la base de datos
                 </div>
@@ -996,7 +1253,11 @@ export function Reto21Client({
 
           {dashErr ? <p className="r21alert">{dashErr}</p> : null}
 
-          <div className="r21v2-cat-tabs" role="tablist" aria-label="Categorías por tipo de cuenta">
+          <div
+            className="r21v2-cat-tabs"
+            role="tablist"
+            aria-label="Categorías por tipo de cuenta"
+          >
             {CATEGORY_TABS.map((tab) => {
               const count = !effectiveDashboard
                 ? 0
@@ -1085,62 +1346,12 @@ export function Reto21Client({
                   Negativas: stats.totalNegative,
                 },
               ]}
-              accountTypeDistribution={effectiveDashboard?.overallStats.accountTypeDistribution || []}
+              accountTypeDistribution={
+                effectiveDashboard?.overallStats.accountTypeDistribution || []
+              }
               showPieChart={activeCatTab === 'General'}
               sentimentData={sentimentData}
               participationData={participationData}
-            />
-          </div>
-
-          {isStaff ? (
-            <div className="panel" style={{ marginBottom: 18 }}>
-              <div className="ph">
-                <h3>Buscar Trader para Reporte IA</h3>
-              </div>
-              <div className="inline">
-                <input
-                  type="text"
-                  value={searchEmail}
-                  onChange={(e) => setSearchEmail(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearchTrader()}
-                  placeholder="Buscar por correo o parte del correo…"
-                  style={{ flex: '1 1 260px' }}
-                />
-                <button type="button" className="btn sm" onClick={handleSearchTrader}>
-                  <Search size={14} /> Buscar Trader
-                </button>
-              </div>
-              {searchMessage ? <p className="hint" style={{ marginTop: 8 }}>{searchMessage}</p> : null}
-              {searchResults.length > 0 ? (
-                <div className="inline" style={{ marginTop: 10 }}>
-                  {searchResults.map((t, i) => (
-                    <button
-                      key={`${t.email}-${i}`}
-                      type="button"
-                      className="btn sm ghost"
-                      onClick={() => setFoundTrader(t)}
-                    >
-                      {viewMode === 'admin' ? t.email : t.maskedEmail || maskEmail(t.email)} ·{' '}
-                      {(t.score * 100).toFixed(1)}%
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="panel">
-            <div className="ph">
-              <h2>Ranking Oficial ({activeCatTab})</h2>
-              <span className="muted" style={{ fontSize: 12.5 }}>
-                {loadingDash ? 'Actualizando…' : 'Haz clic en tu fila para abrir tu reporte con IA'}
-              </span>
-            </div>
-            <Reto21RankingTable
-              traders={activeTraders}
-              viewMode={isStaff ? viewMode : 'tribu'}
-              isStaff={isStaff}
-              onSelectTrader={(t) => setFoundTrader(t)}
             />
           </div>
         </div>

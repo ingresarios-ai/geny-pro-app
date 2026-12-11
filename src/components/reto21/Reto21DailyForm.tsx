@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Upload, Link2, Trash2, CheckCircle2, Image as ImageIcon } from 'lucide-react';
+import {
+  Upload,
+  Link2,
+  Trash2,
+  CheckCircle2,
+  Image as ImageIcon,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import {
   ACCOUNT_TYPE_OPTIONS,
   AccountType,
@@ -10,6 +18,7 @@ import {
   NEGATIVE_SENTIMENTS,
   POSITIVE_SENTIMENTS,
   STRATEGY_OPTIONS,
+  formatCurrencyUsd,
   type Reto21EntryDTO,
 } from '@/lib/reto21';
 
@@ -245,6 +254,7 @@ export function Reto21DailyForm({
   const [accountScreenshotUrl, setAccountScreenshotUrl] = useState('');
   const [playbookScreenshotUrl, setPlaybookScreenshotUrl] = useState('');
   const [observations, setObservations] = useState('');
+  const [showEvidences, setShowEvidences] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -264,9 +274,12 @@ export function Reto21DailyForm({
       setNegativeTrades(String(existingEntry.negativeTrades ?? 0));
       setTotalLosses(String(existingEntry.totalLosses ?? 0));
       setSentiments(existingEntry.sentiments || []);
-      setAccountScreenshotUrl(existingEntry.accountScreenshotUrl || '');
-      setPlaybookScreenshotUrl(existingEntry.playbookScreenshotUrl || '');
+      const acc = existingEntry.accountScreenshotUrl || '';
+      const pb = existingEntry.playbookScreenshotUrl || '';
+      setAccountScreenshotUrl(acc);
+      setPlaybookScreenshotUrl(pb);
       setObservations(existingEntry.observations || '');
+      setShowEvidences(Boolean(acc || pb));
     } else {
       setDidTrade(true);
       setHadPlan(HAD_PLAN_OPTIONS[0]);
@@ -279,6 +292,7 @@ export function Reto21DailyForm({
       setAccountScreenshotUrl('');
       setPlaybookScreenshotUrl('');
       setObservations('');
+      setShowEvidences(false);
     }
     setErr('');
     setOkMsg('');
@@ -346,18 +360,26 @@ export function Reto21DailyForm({
     }
   }
 
+  const liveNetPnl = (Number(totalGains) || 0) - Math.abs(Number(totalLosses) || 0);
+  const attachedCount = (accountScreenshotUrl ? 1 : 0) + (playbookScreenshotUrl ? 1 : 0);
+  const todayStr = new Date().toLocaleDateString('en-CA');
+
   return (
     <form className="panel f" onSubmit={handleSubmit}>
       <div className="ph">
         <div>
-          <h2>{existingEntry ? `Editar reporte del ${existingEntry.entryDate}` : 'Registrar reporte diario'}</h2>
+          <h2>
+            {existingEntry
+              ? `Editando reporte del ${existingEntry.entryDate}`
+              : 'Registrar reporte del día'}
+          </h2>
           <span className="muted" style={{ fontSize: 12.5 }}>
-            Ciclo #{cycleNumber} · 1 reporte por fecha (actualiza métricas y Ranking en vivo)
+            Ciclo #{cycleNumber} · 3 pasos rápidos para cerrar tu jornada
           </span>
         </div>
         {existingEntry && onCancelEdit ? (
           <button type="button" className="btn sm ghost" onClick={onCancelEdit}>
-            Nuevo reporte
+            Ir a hoy
           </button>
         ) : null}
       </div>
@@ -369,64 +391,86 @@ export function Reto21DailyForm({
       ) : null}
       {err ? <p className="r21alert">{err}</p> : null}
 
-      <div className="r2">
-        <label>
-          Fecha de la sesión
-          <input
-            type="date"
-            value={entryDate}
-            onChange={(e) => {
-              const nextDate = e.target.value;
-              setEntryDate(nextDate);
-              if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
-                onDateChange(nextDate);
-              }
-            }}
-            required
-          />
-        </label>
-
-        <div>
-          <span style={{ fontSize: 13.5, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
-            ¿Operaste el día de hoy?
+      {/* Bloque 1: Resultado del día */}
+      <div className="r21v2-step">
+        <div className="r21v2-step-hd">
+          <span className="r21v2-step-title">
+            <span className="r21v2-step-num">1</span>
+            Resultado del día
           </span>
-          <div className="seg" role="radiogroup" aria-label="Operaste hoy">
-            <label>
+          {didTrade ? (
+            <span className={`r21v2-pnl-pill ${liveNetPnl >= 0 ? 'up' : 'down'}`}>
+              Neto del día: {liveNetPnl >= 0 ? '+' : ''}
+              {formatCurrencyUsd(liveNetPnl)}
+            </span>
+          ) : (
+            <span className="tag" style={{ color: 'var(--cyan)', borderColor: 'rgba(0,210,255,.4)' }}>
+              Día sin operar · Disciplina
+            </span>
+          )}
+        </div>
+
+        <div className="r2">
+          <label>
+            Fecha de la sesión
+            <div className="inline" style={{ flexWrap: 'nowrap' }}>
               <input
-                type="radio"
-                name="didTrade"
-                checked={didTrade}
-                onChange={() => setDidTrade(true)}
+                type="date"
+                value={entryDate}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setEntryDate(nextDate);
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+                    onDateChange(nextDate);
+                  }
+                }}
+                required
+                style={{ flex: 1 }}
               />
-              <span>✅ Sí operé</span>
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="didTrade"
-                checked={!didTrade}
-                onChange={() => setDidTrade(false)}
-              />
-              <span>No operé (Disciplina)</span>
-            </label>
+              {entryDate !== todayStr ? (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => {
+                    setEntryDate(todayStr);
+                    onDateChange(todayStr);
+                  }}
+                >
+                  Hoy
+                </button>
+              ) : null}
+            </div>
+          </label>
+
+          <div>
+            <span style={{ fontSize: 13.5, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
+              ¿Operaste hoy?
+            </span>
+            <div className="seg" role="radiogroup" aria-label="Operaste hoy">
+              <label>
+                <input
+                  type="radio"
+                  name="didTrade"
+                  checked={didTrade}
+                  onChange={() => setDidTrade(true)}
+                />
+                <span>✅ Sí operé</span>
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="didTrade"
+                  checked={!didTrade}
+                  onChange={() => setDidTrade(false)}
+                />
+                <span>No operé</span>
+              </label>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className="r2">
-        <label>
-          ¿Tienes y cumpliste tu plan de trading para hoy?
-          <select value={hadPlan} onChange={(e) => setHadPlan(e.target.value)}>
-            {HAD_PLAN_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
-        </label>
 
         <label>
-          ¿Qué tipo de cuenta estás operando hoy?
+          Tipo de cuenta operada hoy
           <select
             value={accountType}
             onChange={(e) => setAccountType(e.target.value as AccountType)}
@@ -438,174 +482,223 @@ export function Reto21DailyForm({
             ))}
           </select>
         </label>
+
+        {didTrade ? (
+          <>
+            <div className="r2">
+              <label>
+                📈 Positivas
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={positiveTrades}
+                  onChange={(e) => {
+                    const pos = e.target.value;
+                    setPositiveTrades(pos);
+                    const sum = (Number(pos) || 0) + (Number(negativeTrades) || 0);
+                    setTradeCount(String(sum));
+                  }}
+                />
+              </label>
+              <label>
+                💰 Ganancias acumuladas ($)
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={totalGains}
+                  onChange={(e) => setTotalGains(e.target.value)}
+                  placeholder="Ej: 125.75"
+                />
+              </label>
+            </div>
+
+            <div className="r2">
+              <label>
+                📉 Negativas
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={negativeTrades}
+                  onChange={(e) => {
+                    const neg = e.target.value;
+                    setNegativeTrades(neg);
+                    const sum = (Number(positiveTrades) || 0) + (Number(neg) || 0);
+                    setTradeCount(String(sum));
+                  }}
+                />
+              </label>
+              <label>
+                💸 Pérdidas acumuladas ($ sin signo)
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={totalLosses}
+                  onChange={(e) => setTotalLosses(e.target.value)}
+                  placeholder="Ej: 83.20"
+                />
+              </label>
+            </div>
+
+            <label>
+              🔢 Total de operaciones ejecutadas
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={tradeCount}
+                onChange={(e) => setTradeCount(e.target.value)}
+              />
+            </label>
+          </>
+        ) : (
+          <p className="hint" style={{ margin: 0 }}>
+            No operar cuando no hay setup cuenta como día disciplinado sin afectar tu Profit Factor ni efectividad.
+          </p>
+        )}
       </div>
 
-      <div className="r2">
+      {/* Bloque 2: Plan y Psicotrading */}
+      <div className="r21v2-step">
+        <div className="r21v2-step-hd">
+          <span className="r21v2-step-title">
+            <span className="r21v2-step-num">2</span>
+            Plan y Psicotrading
+          </span>
+        </div>
+
         <label>
-          🛒 Mercado principal operado
-          <select value={market} onChange={(e) => setMarket(e.target.value)}>
-            {MARKET_OPTIONS.map((m) => (
-              <option key={m} value={m}>
-                {m}
+          ¿Tienes y cumpliste tu plan de trading?
+          <select value={hadPlan} onChange={(e) => setHadPlan(e.target.value)}>
+            {HAD_PLAN_OPTIONS.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
               </option>
             ))}
           </select>
         </label>
 
-        <label>
-          ¿Operaste discrecional o automatizado?
-          <select value={strategyType} onChange={(e) => setStrategyType(e.target.value)}>
-            {STRATEGY_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {didTrade ? (
-        <>
-          <div className="r2">
-            <label>
-              📈 Operaciones positivas del día
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={positiveTrades}
-                onChange={(e) => {
-                  const pos = e.target.value;
-                  setPositiveTrades(pos);
-                  const sum = (Number(pos) || 0) + (Number(negativeTrades) || 0);
-                  setTradeCount(String(sum));
-                }}
-              />
-            </label>
-            <label>
-              💰 Total acumulado de ganancias ($)
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={totalGains}
-                onChange={(e) => setTotalGains(e.target.value)}
-                placeholder="Ej: 125.75"
-              />
-            </label>
-          </div>
-
-          <div className="r2">
-            <label>
-              📉 Operaciones negativas del día
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={negativeTrades}
-                onChange={(e) => {
-                  const neg = e.target.value;
-                  setNegativeTrades(neg);
-                  const sum = (Number(positiveTrades) || 0) + (Number(neg) || 0);
-                  setTradeCount(String(sum));
-                }}
-              />
-            </label>
-            <label>
-              💸 Total acumulado de pérdidas ($ positivo, sin signo)
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={totalLosses}
-                onChange={(e) => setTotalLosses(e.target.value)}
-                placeholder="Ej: 83.20"
-              />
-            </label>
-          </div>
+        <div className="r2">
+          <label>
+            🛒 Mercado principal
+            <select value={market} onChange={(e) => setMarket(e.target.value)}>
+              {MARKET_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <label>
-            🔢 Número total de operaciones ejecutadas
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={tradeCount}
-              onChange={(e) => setTradeCount(e.target.value)}
-            />
+            Estrategia
+            <select value={strategyType} onChange={(e) => setStrategyType(e.target.value)}>
+              {STRATEGY_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
           </label>
-        </>
-      ) : (
-        <p className="hint" style={{ margin: 0 }}>
-          Excelente: no operar cuando no hay setup también cuenta como participación en tu hábito del Reto 21 sin afectar tus estadísticas de trades.
-        </p>
-      )}
-
-      <div>
-        <span style={{ fontSize: 13.5, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
-          ¿Qué sentimiento describe mejor tu estado el día de hoy? (puedes elegir varios)
-        </span>
-        <div className="r21v2-sentiments">
-          {POSITIVE_SENTIMENTS.map((item) => {
-            const active = sentiments.includes(item);
-            return (
-              <button
-                key={item}
-                type="button"
-                className={`r21v2-chip ${active ? 'sel pos' : ''}`}
-                onClick={() => toggleSentiment(item)}
-              >
-                {item}
-              </button>
-            );
-          })}
-          {NEGATIVE_SENTIMENTS.map((item) => {
-            const active = sentiments.includes(item);
-            return (
-              <button
-                key={item}
-                type="button"
-                className={`r21v2-chip ${active ? 'sel neg' : ''}`}
-                onClick={() => toggleSentiment(item)}
-              >
-                {item}
-              </button>
-            );
-          })}
         </div>
+
+        <div>
+          <span style={{ fontSize: 13.5, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
+            ¿Cómo te sentiste hoy? (elige uno o varios)
+          </span>
+          <div className="r21v2-sentiments">
+            {POSITIVE_SENTIMENTS.map((item) => {
+              const active = sentiments.includes(item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  className={`r21v2-chip ${active ? 'sel pos' : ''}`}
+                  onClick={() => toggleSentiment(item)}
+                >
+                  {item}
+                </button>
+              );
+            })}
+            {NEGATIVE_SENTIMENTS.map((item) => {
+              const active = sentiments.includes(item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  className={`r21v2-chip ${active ? 'sel neg' : ''}`}
+                  onClick={() => toggleSentiment(item)}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <label>
+          Observaciones y aprendizaje del día
+          <textarea
+            rows={2}
+            value={observations}
+            onChange={(e) => setObservations(e.target.value)}
+            placeholder="¿Qué ejecutaste bien? ¿Qué ajustarás mañana?"
+          />
+        </label>
       </div>
 
-      <ScreenshotInput
-        label="1️⃣ Captura del estado de tu cuenta"
-        hint="Saldo o progreso del día (puedes subir imagen máx. 2 MB o pegar tu enlace Lightshot)"
-        kind="account"
-        value={accountScreenshotUrl}
-        entryDate={entryDate}
-        cycleNumber={cycleNumber}
-        onChange={setAccountScreenshotUrl}
-        onError={setErr}
-      />
+      {/* Bloque 3: Evidencias opcionales (colapsable) */}
+      <div className="r21v2-collapsible">
+        <button
+          type="button"
+          className="r21v2-collapse-btn"
+          aria-expanded={showEvidences}
+          onClick={() => setShowEvidences((v) => !v)}
+        >
+          <span className="r21v2-step-title">
+            <span className="r21v2-step-num">3</span>
+            Capturas de Cuenta y Playbook
+            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+              (opcional)
+            </span>
+          </span>
+          <span className="inline" style={{ gap: 6 }}>
+            {attachedCount > 0 ? (
+              <span className="badge active">{attachedCount} adjunta{attachedCount === 1 ? '' : 's'}</span>
+            ) : null}
+            {showEvidences ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </span>
+        </button>
 
-      <ScreenshotInput
-        label="2️⃣ Captura de tu Playbook del día"
-        hint="Gráfico o entrada documentada del día (imagen máx. 2 MB o enlace)"
-        kind="playbook"
-        value={playbookScreenshotUrl}
-        entryDate={entryDate}
-        cycleNumber={cycleNumber}
-        onChange={setPlaybookScreenshotUrl}
-        onError={setErr}
-      />
+        {showEvidences ? (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <ScreenshotInput
+              label="1️⃣ Captura del estado de tu cuenta"
+              hint="Saldo o progreso del día (imagen máx. 2 MB o enlace Lightshot)"
+              kind="account"
+              value={accountScreenshotUrl}
+              entryDate={entryDate}
+              cycleNumber={cycleNumber}
+              onChange={setAccountScreenshotUrl}
+              onError={setErr}
+            />
 
-      <label>
-        Observaciones del día
-        <textarea
-          rows={3}
-          value={observations}
-          onChange={(e) => setObservations(e.target.value)}
-          placeholder="Reflexiona sobre la jornada, errores evitados y mejoras para mañana…"
-        />
-      </label>
+            <ScreenshotInput
+              label="2️⃣ Captura de tu Playbook del día"
+              hint="Gráfico o entrada documentada (imagen máx. 2 MB o enlace)"
+              kind="playbook"
+              value={playbookScreenshotUrl}
+              entryDate={entryDate}
+              cycleNumber={cycleNumber}
+              onChange={setPlaybookScreenshotUrl}
+              onError={setErr}
+            />
+          </div>
+        ) : null}
+      </div>
 
       <div className="inline" style={{ justifyContent: 'flex-end' }}>
         <button type="submit" className="btn" disabled={saving}>
