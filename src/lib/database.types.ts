@@ -362,6 +362,7 @@ export type Database = {
           plan_name: string
           role: string
           source: string
+          starts_at: string
           status: string
           updated_at: string
         }
@@ -383,6 +384,7 @@ export type Database = {
           plan_name?: string
           role?: string
           source?: string
+          starts_at?: string
           status?: string
           updated_at?: string
         }
@@ -404,6 +406,7 @@ export type Database = {
           plan_name?: string
           role?: string
           source?: string
+          starts_at?: string
           status?: string
           updated_at?: string
         }

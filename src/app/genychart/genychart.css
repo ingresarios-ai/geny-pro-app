@@ -1,5 +1,18 @@
 /* GenyChart Terminal · Unified Geny Lab Obsidian / Lime / Cyan Design */
 
+.gc-page-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.gc-page-shell > .gc-app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
 .gc-app {
   --gc-bg: #060a10;
   --gc-surface: #0c131d;

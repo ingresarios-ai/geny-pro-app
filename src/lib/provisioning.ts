@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppSettingsRow, Database, Json } from '@/lib/database.types';
 import { dispatchToGhl } from '@/lib/ghl';
+import { addOneYearIso } from '@/lib/membership';
 import { resolvePublicAppUrl } from '@/lib/app-url';
 
 export interface ProvisionMemberInput {
@@ -15,7 +16,9 @@ export interface ProvisionMemberInput {
   externalCustomerId?: string | null;
   externalSubscriptionId?: string | null;
   externalOrderId?: string | null;
+  startsAt?: string | null;
   expiresAt?: string | null;
+  allowUnlimited?: boolean;
   graceUntil?: string | null;
   notes?: string;
   password?: string;
@@ -36,6 +39,8 @@ export async function provisionOrUpdateMember(
   email: string;
   createdAuthUser: boolean;
   invitedByEmail: boolean;
+  startsAt: string;
+  expiresAt: string | null;
   warnings: string[];
   error: string | null;
 }> {
@@ -99,6 +104,51 @@ export async function provisionOrUpdateMember(
       ? (existingProfile.role as 'mentor' | 'admin')
       : role;
 
+  let existingMem: { status: string; starts_at: string; expires_at: string | null } | null = null;
+  if (existingProfileId) {
+    const { data: curMem } = await db
+      .from('memberships')
+      .select('status, starts_at, expires_at')
+      .eq('user_id', existingProfileId)
+      .maybeSingle();
+    if (curMem) existingMem = curMem;
+  }
+
+  const existingIsCurrentlyActive =
+    existingMem?.status === 'active' &&
+    (!existingMem.expires_at || Date.parse(existingMem.expires_at) > Date.now());
+
+  const hasExplicitStartsAt =
+    typeof input.startsAt === 'string' &&
+    input.startsAt.trim().length > 0 &&
+    !Number.isNaN(Date.parse(input.startsAt));
+
+  const resolvedStartsAt = hasExplicitStartsAt
+    ? new Date(input.startsAt!).toISOString()
+    : existingIsCurrentlyActive && existingMem?.starts_at
+      ? existingMem.starts_at
+      : new Date().toISOString();
+
+  const hasExplicitExpiresAt =
+    typeof input.expiresAt === 'string' &&
+    input.expiresAt.trim().length > 0 &&
+    !Number.isNaN(Date.parse(input.expiresAt));
+
+  let resolvedExpiresAt: string | null;
+  if (hasExplicitExpiresAt) {
+    resolvedExpiresAt = new Date(input.expiresAt!).toISOString();
+  } else if (input.expiresAt === null && input.allowUnlimited) {
+    resolvedExpiresAt = null;
+  } else if (input.status === 'active' && !existingIsStaff && effectiveRole === 'student') {
+    if (existingIsCurrentlyActive && existingMem?.expires_at && !hasExplicitStartsAt) {
+      resolvedExpiresAt = existingMem.expires_at;
+    } else {
+      resolvedExpiresAt = addOneYearIso(resolvedStartsAt);
+    }
+  } else {
+    resolvedExpiresAt = existingMem?.expires_at ?? null;
+  }
+
   // 2. Always upsert pending_memberships as durable authorization source (never downgrading staff role)
   const { error: pendingError } = await db.from('pending_memberships').upsert(
     {
@@ -113,7 +163,8 @@ export async function provisionOrUpdateMember(
       external_customer_id: input.externalCustomerId ?? null,
       external_subscription_id: input.externalSubscriptionId ?? null,
       external_order_id: input.externalOrderId ?? null,
-      expires_at: input.expiresAt ?? null,
+      starts_at: resolvedStartsAt,
+      expires_at: resolvedExpiresAt,
       grace_until: input.graceUntil ?? null,
       notes: input.notes ?? '',
     },
@@ -230,7 +281,8 @@ export async function provisionOrUpdateMember(
         external_subscription_id: input.externalSubscriptionId ?? undefined,
         external_order_id: input.externalOrderId ?? undefined,
         buyer_email: email,
-        expires_at: input.expiresAt ?? null,
+        starts_at: resolvedStartsAt,
+        expires_at: resolvedExpiresAt,
         grace_until: input.graceUntil ?? null,
         canceled_at: ['canceled', 'refunded', 'expired'].includes(input.status)
           ? new Date().toISOString()
@@ -269,7 +321,8 @@ export async function provisionOrUpdateMember(
           status: input.status,
           source: input.source,
           plan_name: planName,
-          expires_at: input.expiresAt ?? null,
+          starts_at: resolvedStartsAt,
+          expires_at: resolvedExpiresAt,
         } as Json,
       })
       .select('id')
@@ -298,7 +351,7 @@ export async function provisionOrUpdateMember(
           status: input.status,
           source: input.source,
           plan_name: planName,
-          expires_at: input.expiresAt ?? null,
+          expires_at: resolvedExpiresAt,
         },
         stateSummary: stateRow,
         eventName: input.eventName,
@@ -313,6 +366,8 @@ export async function provisionOrUpdateMember(
     email,
     createdAuthUser,
     invitedByEmail,
+    startsAt: resolvedStartsAt,
+    expiresAt: resolvedExpiresAt,
     warnings,
     error: fatalErrors.length > 0 ? fatalErrors.join(' | ') : null,
   };

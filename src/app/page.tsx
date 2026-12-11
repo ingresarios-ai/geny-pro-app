@@ -63,6 +63,10 @@ export default async function HomePage() {
       retoDays={Number(appState?.reto21_closed_days || 0)}
       isGracePeriod={access.isGracePeriod}
       graceEndsAt={access.graceEndsAt}
+      isExpiringSoon={access.isExpiringSoon}
+      expiresAt={access.expiresAt}
+      daysUntilExpiry={access.daysUntilExpiry}
+      supportWhatsappUrl={portalLinks?.support_whatsapp_url || ''}
       renewalUrlWhop={portalLinks?.renewal_url_whop || ''}
       renewalUrlHotmart={portalLinks?.renewal_url_hotmart || ''}
       initialState={initialState}

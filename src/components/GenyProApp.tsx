@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Script from 'next/script';
 import { createClient } from '@/lib/supabase/client';
+import { ExpiringSoonBanner } from '@/components/ExpiringSoonBanner';
 import { ShieldCheck } from 'lucide-react';
 
 declare global {
@@ -24,6 +25,10 @@ export interface GenyProAppProps {
   retoDays: number;
   isGracePeriod: boolean;
   graceEndsAt: string | null;
+  isExpiringSoon?: boolean;
+  expiresAt?: string | null;
+  daysUntilExpiry?: number | null;
+  supportWhatsappUrl?: string;
   renewalUrlWhop: string;
   renewalUrlHotmart: string;
   initialState: Record<string, unknown> | null;
@@ -41,6 +46,10 @@ export function GenyProApp({
   retoDays,
   isGracePeriod,
   graceEndsAt,
+  isExpiringSoon = false,
+  expiresAt = null,
+  daysUntilExpiry = null,
+  supportWhatsappUrl = '',
   renewalUrlWhop,
   renewalUrlHotmart,
   initialState,
@@ -166,6 +175,17 @@ export function GenyProApp({
               </a>
             ) : null}
           </div>
+        ) : null}
+
+        {!isGracePeriod && isExpiringSoon && expiresAt && daysUntilExpiry != null ? (
+          <ExpiringSoonBanner
+            expiresAt={expiresAt}
+            daysUntilExpiry={daysUntilExpiry}
+            planTier={planTier}
+            planLabel={planLabel}
+            supportUrl={supportWhatsappUrl}
+            renewalUrl={renewLink}
+          />
         ) : null}
 
         <div className="banner" id="demo" hidden>

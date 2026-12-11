@@ -35,6 +35,27 @@ function tagsMatch(candidate: string, target: string): boolean {
   return compactGhlTag(candidate) === compactGhlTag(target);
 }
 
+function resolveGhlStartsAt(
+  customData: Record<string, unknown>,
+  body: Record<string, unknown>
+): string | null {
+  const isoCandidate = firstNonEmptyString(
+    customData.starts_at,
+    customData.startsAt,
+    customData.fecha_alta,
+    body.starts_at,
+    body.startsAt,
+    body.fecha_alta
+  );
+  if (isoCandidate) {
+    const ms = Date.parse(isoCandidate);
+    if (!Number.isNaN(ms)) {
+      return new Date(ms).toISOString();
+    }
+  }
+  return null;
+}
+
 function resolveGhlExpiresAt(
   customData: Record<string, unknown>,
   body: Record<string, unknown>
@@ -429,6 +450,7 @@ export async function handleGhlInboundWebhook(
 
   const tier = resolvePlanTier(planName);
   const mode = resolvedForcedTier ? 'dedicated_endpoint' : 'tag_match';
+  const startsAt = resolveGhlStartsAt(customData, body);
   const expiresAt = resolveGhlExpiresAt(customData, body);
 
   const res = await provisionOrUpdateMember(admin, admin, settings, {
@@ -440,7 +462,8 @@ export async function handleGhlInboundWebhook(
     source: 'ghl',
     planName,
     externalCustomerId,
-    expiresAt,
+    startsAt: startsAt ?? undefined,
+    expiresAt: expiresAt ?? undefined,
     sendInviteEmail: true,
     skipOutboundGhl: true,
     eventName: tier === 'pro' ? 'activacion_ghl_pro' : 'activacion_ghl_core',
@@ -495,6 +518,8 @@ export async function handleGhlInboundWebhook(
       planName,
       tier,
       userId: res.userId,
+      startsAt: res.startsAt,
+      expiresAt: res.expiresAt,
       createdAuthUser: res.createdAuthUser,
       invitedByEmail: res.invitedByEmail,
       warnings: res.warnings,
@@ -508,6 +533,8 @@ export async function handleGhlInboundWebhook(
     tier,
     email: res.email,
     userId: res.userId,
+    startsAt: res.startsAt,
+    expiresAt: res.expiresAt,
     createdAuthUser: res.createdAuthUser,
     invitedByEmail: res.invitedByEmail,
     warnings: res.warnings,

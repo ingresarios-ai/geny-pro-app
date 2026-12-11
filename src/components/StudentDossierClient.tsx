@@ -15,6 +15,8 @@ import {
   PLAN_NAMES,
   PLAN_OPTIONS,
   STATUS_LABELS,
+  addOneYearDateInput,
+  resolveEffectiveMembershipStatus,
   resolvePlanTier,
 } from '@/lib/membership';
 import {
@@ -89,6 +91,9 @@ export function StudentDossierClient({
   const [planName, setPlanName] = useState<string>(
     PLAN_NAMES[resolvePlanTier(membership?.plan_name, profile.role)]
   );
+  const [startsAt, setStartsAt] = useState(
+    (membership?.starts_at || profile.created_at).slice(0, 10)
+  );
   const [expiresAt, setExpiresAt] = useState(
     membership?.expires_at ? membership.expires_at.slice(0, 10) : ''
   );
@@ -136,9 +141,18 @@ export function StudentDossierClient({
   });
 
   const cleanWhatsapp = phone.replace(/[^\d]/g, '');
+  const effectiveStatus = resolveEffectiveMembershipStatus(
+    status,
+    role,
+    expiresAt ? expiresAt + 'T23:59:59Z' : null
+  );
 
   async function handleSaveAccount(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (startsAt && expiresAt && expiresAt < startsAt) {
+      setErrorMsg('La fecha de baja no puede ser anterior a la fecha de alta.');
+      return;
+    }
     setBusy(true);
     setFeedback('');
     setErrorMsg('');
@@ -158,6 +172,7 @@ export function StudentDossierClient({
           status,
           source,
           planName,
+          startsAt: startsAt ? new Date(startsAt + 'T12:00:00Z').toISOString() : undefined,
           expiresAt: expiresAt ? new Date(expiresAt + 'T23:59:59Z').toISOString() : null,
           newPassword: newPassword || undefined,
         }),
@@ -248,7 +263,8 @@ export function StudentDossierClient({
           <h1>{profile.full_name}</h1>
           <p>
             {profile.email} · Etapa actual: <b style={{ color: 'var(--lime)' }}>{profile.stage}</b> · Alta:{' '}
-            {profile.created_at.slice(0, 10)}
+            {startsAt || profile.created_at.slice(0, 10)} · Baja:{' '}
+            {expiresAt || 'Sin límite'}
           </p>
         </div>
 
@@ -280,9 +296,14 @@ export function StudentDossierClient({
             <span className={`plan-pill ${resolvePlanTier(planName, role)}`}>
               {PLAN_NAMES[resolvePlanTier(planName, role)]}
             </span>
-            <span className={`badge ${status}`}>{STATUS_LABELS[status] || status}</span>
+            <span className={`badge ${effectiveStatus}`}>
+              {STATUS_LABELS[effectiveStatus] || effectiveStatus}
+            </span>
           </span>
-          <span className="sub">Origen: {source.toUpperCase()}</span>
+          <span className="sub">
+            Origen: {source.toUpperCase()} · Alta: {startsAt || profile.created_at.slice(0, 10)} · Baja:{' '}
+            {expiresAt || 'Sin límite'}
+          </span>
         </div>
 
         <div className="adm-kpi">
@@ -406,15 +427,58 @@ export function StudentDossierClient({
 
             <div className="r2">
               <label>
-                Vence el (vacío = sin fecha límite)
+                Fecha de alta
                 <input
+                  type="date"
+                  value={startsAt}
+                  onChange={(e) => setStartsAt(e.target.value)}
+                  disabled={!isAdmin}
+                />
+              </label>
+
+              <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <label htmlFor="dossier-expires-at">
+                    Fecha de baja (vacío = sin límite)
+                  </label>
+                  {isAdmin && startsAt ? (
+                    <button
+                      type="button"
+                      onClick={() => setExpiresAt(addOneYearDateInput(startsAt))}
+                      disabled={busy}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        color: 'var(--lime)',
+                        fontSize: 12,
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      +1 año desde alta
+                    </button>
+                  ) : null}
+                </div>
+                <input
+                  id="dossier-expires-at"
                   type="date"
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   disabled={!isAdmin}
                 />
-              </label>
+              </div>
+            </div>
 
+            <div className="r2">
               <label>
                 Rol
                 <select value={role} onChange={(e) => setRole(e.target.value)} disabled={!isAdmin}>
@@ -423,9 +487,7 @@ export function StudentDossierClient({
                   <option value="admin">Administrador</option>
                 </select>
               </label>
-            </div>
 
-            <div className="r2">
               <label>
                 Perfil de membresía
                 <select
@@ -440,7 +502,9 @@ export function StudentDossierClient({
                   ))}
                 </select>
               </label>
+            </div>
 
+            <div className="r2">
               <label>
                 Cuota diaria IA personalizada
                 <input

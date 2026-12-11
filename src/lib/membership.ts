@@ -41,10 +41,89 @@ export function normalizePlanName(planName?: string | null): string {
   return clean.slice(0, 80);
 }
 
+function isLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+/**
+ * Returns an ISO timestamp exactly 1 calendar year after `startDate` (or now),
+ * clamping Feb 29 to Feb 28 in non-leap years while preserving UTC time-of-day.
+ */
+export function addOneYearIso(startDate?: string | Date | null): string {
+  const base =
+    startDate instanceof Date
+      ? new Date(startDate.getTime())
+      : typeof startDate === 'string' && startDate.trim() && !Number.isNaN(Date.parse(startDate))
+        ? new Date(startDate)
+        : new Date();
+  if (Number.isNaN(base.getTime())) {
+    return addOneYearIso(new Date());
+  }
+  const nextYear = base.getUTCFullYear() + 1;
+  const month = base.getUTCMonth();
+  const day = base.getUTCDate();
+  const clampedDay = month === 1 && day === 29 && !isLeapYear(nextYear) ? 28 : day;
+  const next = new Date(
+    Date.UTC(
+      nextYear,
+      month,
+      clampedDay,
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+      base.getUTCMilliseconds()
+    )
+  );
+  return next.toISOString();
+}
+
+/**
+ * Computes YYYY-MM-DD exactly 1 calendar year after a YYYY-MM-DD input string.
+ */
+export function addOneYearDateInput(yyyyMmDd: string): string {
+  const clean = String(yyyyMmDd || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return '';
+  const [yStr, mStr, dStr] = clean.split('-');
+  const nextYear = Number(yStr) + 1;
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const clampedDay = month === 2 && day === 29 && !isLeapYear(nextYear) ? 28 : day;
+  return `${String(nextYear).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+export function todayDateInput(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function resolveEffectiveMembershipStatus(
+  status: string,
+  role: string,
+  expiresAt: string | null
+): string {
+  if (
+    status === 'active' &&
+    role === 'student' &&
+    expiresAt &&
+    !Number.isNaN(Date.parse(expiresAt)) &&
+    Date.parse(expiresAt) <= Date.now()
+  ) {
+    return 'expired';
+  }
+  return status;
+}
+
+export const EXPIRING_SOON_DAYS = 30;
+
 export interface MembershipAccessEvaluation {
   allowed: boolean;
   isGracePeriod: boolean;
   graceEndsAt: string | null;
+  isExpiringSoon: boolean;
+  expiresAt: string | null;
+  daysUntilExpiry: number | null;
   status: string;
   statusLabel: string;
   source: string;
@@ -79,6 +158,9 @@ export function evaluateMembershipAccess(
       allowed: true,
       isGracePeriod: false,
       graceEndsAt: null,
+      isExpiringSoon: false,
+      expiresAt: null,
+      daysUntilExpiry: null,
       status: 'active',
       statusLabel: profile.role === 'admin' ? 'Administrador' : 'Mentor',
       source: membership?.source || 'manual',
@@ -93,6 +175,9 @@ export function evaluateMembershipAccess(
       allowed: false,
       isGracePeriod: false,
       graceEndsAt: null,
+      isExpiringSoon: false,
+      expiresAt: null,
+      daysUntilExpiry: null,
       status: 'inactive',
       statusLabel: STATUS_LABELS.inactive,
       source: 'manual',
@@ -107,11 +192,15 @@ export function evaluateMembershipAccess(
   const source = membership.source || 'manual';
 
   if (status === 'active') {
-    if (membership.expires_at && new Date(membership.expires_at).getTime() <= now) {
+    const expiresMs = membership.expires_at ? Date.parse(membership.expires_at) : NaN;
+    if (!Number.isNaN(expiresMs) && expiresMs <= now) {
       return {
         allowed: false,
         isGracePeriod: false,
         graceEndsAt: null,
+        isExpiringSoon: false,
+        expiresAt: membership.expires_at,
+        daysUntilExpiry: null,
         status: 'expired',
         statusLabel: STATUS_LABELS.expired,
         source,
@@ -120,10 +209,18 @@ export function evaluateMembershipAccess(
         planLabel,
       };
     }
+
+    const daysUntilExpiry =
+      !Number.isNaN(expiresMs) ? Math.max(1, Math.ceil((expiresMs - now) / 86_400_000)) : null;
+    const isExpiringSoon = daysUntilExpiry !== null && daysUntilExpiry <= EXPIRING_SOON_DAYS;
+
     return {
       allowed: true,
       isGracePeriod: false,
       graceEndsAt: null,
+      isExpiringSoon,
+      expiresAt: membership.expires_at ?? null,
+      daysUntilExpiry,
       status: 'active',
       statusLabel: STATUS_LABELS.active,
       source,
@@ -139,6 +236,9 @@ export function evaluateMembershipAccess(
         allowed: true,
         isGracePeriod: true,
         graceEndsAt: membership.grace_until,
+        isExpiringSoon: false,
+        expiresAt: membership.expires_at ?? null,
+        daysUntilExpiry: null,
         status: 'past_due',
         statusLabel: STATUS_LABELS.past_due,
         source,
@@ -151,6 +251,9 @@ export function evaluateMembershipAccess(
       allowed: false,
       isGracePeriod: false,
       graceEndsAt: membership.grace_until,
+      isExpiringSoon: false,
+      expiresAt: membership.expires_at ?? null,
+      daysUntilExpiry: null,
       status: 'past_due',
       statusLabel: 'Suspendida por falta de pago',
       source,
@@ -172,6 +275,9 @@ export function evaluateMembershipAccess(
     allowed: false,
     isGracePeriod: false,
     graceEndsAt: null,
+    isExpiringSoon: false,
+    expiresAt: membership.expires_at ?? null,
+    daysUntilExpiry: null,
     status,
     statusLabel: STATUS_LABELS[status] || status,
     source,

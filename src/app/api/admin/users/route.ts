@@ -42,6 +42,7 @@ export async function POST(request: Request) {
       status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
       source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
       planName?: string;
+      startsAt?: string | null;
       expiresAt?: string | null;
       notes?: string;
       password?: string;
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
     source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
     planName?: string;
+    startsAt?: string | null;
     expiresAt?: string | null;
     notes?: string;
     password?: string;
@@ -84,6 +86,27 @@ export async function POST(request: Request) {
       continue;
     }
 
+    if (item.startsAt && Number.isNaN(Date.parse(item.startsAt))) {
+      results.push({ email, ok: false, error: 'Fecha de alta inválida' });
+      continue;
+    }
+    if (item.expiresAt && Number.isNaN(Date.parse(item.expiresAt))) {
+      results.push({ email, ok: false, error: 'Fecha de baja inválida' });
+      continue;
+    }
+    if (
+      item.startsAt &&
+      item.expiresAt &&
+      Date.parse(item.expiresAt) < Date.parse(item.startsAt)
+    ) {
+      results.push({
+        email,
+        ok: false,
+        error: 'La fecha de baja no puede ser anterior a la fecha de alta',
+      });
+      continue;
+    }
+
     const res = await provisionOrUpdateMember(db, adminClient, settings, {
       email,
       fullName: item.fullName,
@@ -93,7 +116,9 @@ export async function POST(request: Request) {
       status: item.status || 'active',
       source: item.source || 'manual',
       planName: item.planName || 'Geny Lab Pro',
-      expiresAt: item.expiresAt || null,
+      startsAt: item.startsAt || undefined,
+      expiresAt: item.expiresAt === undefined ? undefined : item.expiresAt,
+      allowUnlimited: item.expiresAt === null,
       notes: item.notes || '',
       password: item.password,
       sendInviteEmail: item.sendInviteEmail !== false,
@@ -104,8 +129,11 @@ export async function POST(request: Request) {
 
     results.push({
       email: res.email,
-      ok: true,
+      ok: !res.error,
+      error: res.error || undefined,
       userId: res.userId,
+      startsAt: res.startsAt,
+      expiresAt: res.expiresAt,
       createdAuthUser: res.createdAuthUser,
       invitedByEmail: res.invitedByEmail,
       serviceRoleActive: Boolean(adminClient),
@@ -133,6 +161,7 @@ export async function PATCH(request: Request) {
     status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
     source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
     planName?: string;
+    startsAt?: string | null;
     expiresAt?: string | null;
     graceUntil?: string | null;
     notes?: string;
@@ -145,11 +174,46 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
   }
 
+  if (body.startsAt && Number.isNaN(Date.parse(body.startsAt))) {
+    return NextResponse.json({ error: 'Fecha de alta inválida' }, { status: 400 });
+  }
+  if (body.expiresAt && Number.isNaN(Date.parse(body.expiresAt))) {
+    return NextResponse.json({ error: 'Fecha de baja inválida' }, { status: 400 });
+  }
+
   const adminClient = createAdminClient();
   const db = adminClient || auth.supabase;
 
   // Update pending pre-approval if pendingId provided without userId
   if (body.pendingId && !body.userId) {
+    if (body.startsAt !== undefined || body.expiresAt !== undefined) {
+      const { data: curPending } = await db
+        .from('pending_memberships')
+        .select('starts_at, expires_at')
+        .eq('id', body.pendingId)
+        .maybeSingle();
+
+      const effectiveStartsIso = body.startsAt
+        ? new Date(body.startsAt).toISOString()
+        : curPending?.starts_at ?? new Date().toISOString();
+      const effectiveExpiresIso =
+        body.expiresAt !== undefined
+          ? body.expiresAt
+            ? new Date(body.expiresAt).toISOString()
+            : null
+          : curPending?.expires_at ?? null;
+
+      if (
+        effectiveExpiresIso &&
+        Date.parse(effectiveExpiresIso) < Date.parse(effectiveStartsIso)
+      ) {
+        return NextResponse.json(
+          { error: 'La fecha de baja no puede ser anterior a la fecha de alta.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const { error } = await db
       .from('pending_memberships')
       .update({
@@ -157,7 +221,10 @@ export async function PATCH(request: Request) {
         ...(body.role ? { role: body.role } : {}),
         ...(body.planName !== undefined ? { plan_name: body.planName } : {}),
         ...(body.fullName !== undefined ? { full_name: body.fullName } : {}),
-        ...(body.expiresAt !== undefined ? { expires_at: body.expiresAt || null } : {}),
+        ...(body.startsAt ? { starts_at: new Date(body.startsAt).toISOString() } : {}),
+        ...(body.expiresAt !== undefined
+          ? { expires_at: body.expiresAt ? new Date(body.expiresAt).toISOString() : null }
+          : {}),
         ...(body.notes !== undefined ? { notes: body.notes } : {}),
       })
       .eq('id', body.pendingId);
@@ -211,6 +278,33 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const { data: curMem } = await db
+    .from('memberships')
+    .select('*')
+    .eq('user_id', body.userId)
+    .maybeSingle();
+
+  const resolvedStartsAtIso = body.startsAt
+    ? new Date(body.startsAt).toISOString()
+    : curMem?.starts_at ?? new Date().toISOString();
+  const resolvedExpiresAtIso =
+    body.expiresAt !== undefined
+      ? body.expiresAt
+        ? new Date(body.expiresAt).toISOString()
+        : null
+      : curMem?.expires_at ?? null;
+
+  if (
+    (body.startsAt !== undefined || body.expiresAt !== undefined) &&
+    resolvedExpiresAtIso &&
+    Date.parse(resolvedExpiresAtIso) < Date.parse(resolvedStartsAtIso)
+  ) {
+    return NextResponse.json(
+      { error: 'La fecha de baja no puede ser anterior a la fecha de alta.' },
+      { status: 400 }
+    );
+  }
+
   // Handle email or password update in Supabase Auth if requested
   if ((wantsEmailChange || wantsPwdChange) && adminClient) {
     const authPatch: { email?: string; password?: string; email_confirm?: boolean } = {};
@@ -255,16 +349,11 @@ export async function PATCH(request: Request) {
     body.status !== undefined ||
     body.source !== undefined ||
     body.planName !== undefined ||
+    body.startsAt !== undefined ||
     body.expiresAt !== undefined ||
     body.graceUntil !== undefined ||
     body.notes !== undefined
   ) {
-    const { data: curMem } = await db
-      .from('memberships')
-      .select('*')
-      .eq('user_id', body.userId)
-      .maybeSingle();
-
     const nextStatus = body.status ?? curMem?.status ?? 'active';
     const { error: memErr } = await db.from('memberships').upsert(
       {
@@ -273,7 +362,8 @@ export async function PATCH(request: Request) {
         source: body.source ?? curMem?.source ?? 'manual',
         plan_name: body.planName ?? curMem?.plan_name ?? 'Geny Lab Pro',
         buyer_email: wantsEmailChange ? normalizedNewEmail : curMem?.buyer_email ?? curProf?.email ?? null,
-        expires_at: body.expiresAt !== undefined ? body.expiresAt || null : curMem?.expires_at ?? null,
+        starts_at: resolvedStartsAtIso,
+        expires_at: resolvedExpiresAtIso,
         grace_until:
           body.graceUntil !== undefined ? body.graceUntil || null : curMem?.grace_until ?? null,
         notes: body.notes !== undefined ? body.notes : curMem?.notes ?? '',

@@ -8,7 +8,10 @@ import {
   PLAN_NAMES,
   PLAN_OPTIONS,
   STATUS_LABELS,
+  addOneYearDateInput,
+  resolveEffectiveMembershipStatus,
   resolvePlanTier,
+  todayDateInput,
 } from '@/lib/membership';
 import {
   UserPlus,
@@ -34,6 +37,7 @@ export interface AdminUserRecord {
   status: string;
   source: string;
   planName: string;
+  startsAt: string | null;
   expiresAt: string | null;
   graceUntil: string | null;
   activeDays: number;
@@ -98,33 +102,41 @@ export function AdminUsersClient({
   const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop' | 'ghl'>('manual');
   const [newPlanName, setNewPlanName] = useState<string>(PLAN_NAMES.pro);
   const [bulkPlanName, setBulkPlanName] = useState<string>(PLAN_NAMES.pro);
+  const [newStartsAt, setNewStartsAt] = useState('');
   const [newExpires, setNewExpires] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [sendInvite, setSendInvite] = useState(true);
+
+  // Edit pending claim dates dialog state
+  const [editingPending, setEditingPending] = useState<AdminUserRecord | null>(null);
+  const [editPendingStart, setEditPendingStart] = useState('');
+  const [editPendingEnd, setEditPendingEnd] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const fiveDaysMs = Date.now() - 5 * 86400000;
 
     return initialRecords.filter((r) => {
+      const effStatus = resolveEffectiveMembershipStatus(r.status, r.role, r.expiresAt);
+
       if (q) {
         const hay = `${r.fullName} ${r.email} ${r.phone} ${r.country}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
-      if (statusFilter === 'active' && r.status !== 'active') return false;
-      if (statusFilter === 'past_due' && r.status !== 'past_due') return false;
+      if (statusFilter === 'active' && effStatus !== 'active') return false;
+      if (statusFilter === 'past_due' && effStatus !== 'past_due') return false;
       if (
         statusFilter === 'inactive' &&
-        !['canceled', 'expired', 'refunded', 'paused', 'inactive'].includes(r.status)
+        !['canceled', 'expired', 'refunded', 'paused', 'inactive'].includes(effStatus)
       ) {
         return false;
       }
       if (statusFilter === 'pending_claim' && !r.isPendingClaim) return false;
       if (statusFilter === 'risk') {
-        if (r.status !== 'active' && r.status !== 'past_due') return false;
+        if (effStatus !== 'active' && effStatus !== 'past_due') return false;
         const lastMs = r.lastActiveAt ? new Date(r.lastActiveAt).getTime() : 0;
-        if (lastMs >= fiveDaysMs && r.status !== 'past_due') return false;
+        if (lastMs >= fiveDaysMs && effStatus !== 'past_due') return false;
       }
 
       if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
@@ -139,6 +151,10 @@ export function AdminUsersClient({
 
   async function handleCreateUser(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (newStartsAt && newExpires && newExpires < newStartsAt) {
+      setErrorMsg('La fecha de baja no puede ser anterior a la fecha de alta.');
+      return;
+    }
     setBusy(true);
     setErrorMsg('');
     setFeedback('');
@@ -156,6 +172,7 @@ export function AdminUsersClient({
           status: 'active',
           source: newSource,
           planName: newPlanName,
+          startsAt: newStartsAt ? new Date(newStartsAt + 'T12:00:00Z').toISOString() : undefined,
           expiresAt: newExpires ? new Date(newExpires + 'T23:59:59Z').toISOString() : null,
           password: newPassword || undefined,
           sendInviteEmail: sendInvite,
@@ -173,6 +190,9 @@ export function AdminUsersClient({
       setNewName('');
       setNewEmail('');
       setNewPhone('');
+      const today = todayDateInput();
+      setNewStartsAt(today);
+      setNewExpires(addOneYearDateInput(today));
       setNewPassword('');
       setFeedback(
         r0?.serviceRoleActive
@@ -269,6 +289,45 @@ export function AdminUsersClient({
     }
   }
 
+  async function handleSavePendingDates(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingPending?.pendingId) return;
+    if (editPendingStart && editPendingEnd && editPendingEnd < editPendingStart) {
+      setErrorMsg('La fecha de baja no puede ser anterior a la fecha de alta.');
+      return;
+    }
+    setBusy(true);
+    setErrorMsg('');
+    setFeedback('');
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          pendingId: editingPending.pendingId,
+          startsAt: editPendingStart
+            ? new Date(editPendingStart + 'T12:00:00Z').toISOString()
+            : undefined,
+          expiresAt: editPendingEnd
+            ? new Date(editPendingEnd + 'T23:59:59Z').toISOString()
+            : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'No se pudieron actualizar las fechas');
+      } else {
+        setFeedback(`Fechas actualizadas para ${editingPending.email}.`);
+        setEditingPending(null);
+        router.refresh();
+      }
+    } catch {
+      setErrorMsg('Error de red al guardar las fechas.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function exportCsv() {
     const headers = [
       'Nombre',
@@ -279,7 +338,8 @@ export function AdminUsersClient({
       'Perfil / Plan',
       'Estado Membresia',
       'Origen',
-      'Vencimiento',
+      'Fecha de Alta',
+      'Fecha de Baja',
       'Etapa',
       'Dias Activos',
       'Ultima Actividad',
@@ -288,7 +348,6 @@ export function AdminUsersClient({
       'Operaciones',
       'PnL Total',
       'Win Rate %',
-      'Alta',
     ];
     const escCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
     const rows = filtered.map((r) =>
@@ -299,8 +358,9 @@ export function AdminUsersClient({
         r.country,
         r.role,
         PLAN_NAMES[resolvePlanTier(r.planName, r.role)],
-        r.status,
+        resolveEffectiveMembershipStatus(r.status, r.role, r.expiresAt),
         r.source,
+        (r.startsAt || r.createdAt).slice(0, 10),
         r.expiresAt ? r.expiresAt.slice(0, 10) : 'Sin vencimiento',
         r.stage,
         r.activeDays,
@@ -310,7 +370,6 @@ export function AdminUsersClient({
         r.tradesCount,
         r.totalPnl,
         r.winRate,
-        r.createdAt.slice(0, 10),
       ]
         .map(escCsv)
         .join(',')
@@ -349,7 +408,16 @@ export function AdminUsersClient({
               <button type="button" className="btn sm ghost" onClick={() => setBulkOpen(true)}>
                 <Upload size={15} /> Carga masiva
               </button>
-              <button type="button" className="btn sm" onClick={() => setCreateOpen(true)}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  const today = todayDateInput();
+                  setNewStartsAt(today);
+                  setNewExpires(addOneYearDateInput(today));
+                  setCreateOpen(true);
+                }}
+              >
                 <UserPlus size={15} /> Dar de alta alumno
               </button>
             </>
@@ -463,17 +531,23 @@ export function AdminUsersClient({
                     <td data-label="Membresía">
                       {(() => {
                         const tier = resolvePlanTier(r.planName, r.role);
+                        const effStatus = resolveEffectiveMembershipStatus(
+                          r.status,
+                          r.role,
+                          r.expiresAt
+                        );
                         return (
                           <>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                               <span className={`plan-pill ${tier}`}>{PLAN_NAMES[tier]}</span>
-                              <span className={`badge ${r.status}`}>
-                                {STATUS_LABELS[r.status] || r.status}
+                              <span className={`badge ${effStatus}`}>
+                                {STATUS_LABELS[effStatus] || effStatus}
                               </span>
                             </div>
                             <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
-                              {r.source.toUpperCase()}
-                              {r.expiresAt ? ` · vence ${r.expiresAt.slice(0, 10)}` : ''}
+                              {r.source.toUpperCase()} · Alta:{' '}
+                              {r.startsAt ? r.startsAt.slice(0, 10) : r.createdAt.slice(0, 10)} · Baja:{' '}
+                              {r.expiresAt ? r.expiresAt.slice(0, 10) : 'Sin límite'}
                             </div>
                           </>
                         );
@@ -525,6 +599,21 @@ export function AdminUsersClient({
                           <Link href={`/admin/alumnos/${r.id}`} className="btn sm ghost" title="Ver expediente 360°">
                             Expediente <ExternalLink size={13} />
                           </Link>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            className="btn sm ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              setErrorMsg('');
+                              setEditingPending(r);
+                              setEditPendingStart((r.startsAt || r.createdAt).slice(0, 10));
+                              setEditPendingEnd(r.expiresAt ? r.expiresAt.slice(0, 10) : '');
+                            }}
+                            title="Editar fecha de alta y baja"
+                          >
+                            Fechas
+                          </button>
                         ) : null}
 
                         {isAdmin ? (
@@ -684,8 +773,24 @@ export function AdminUsersClient({
           </label>
 
           <div className="r2">
+            <label htmlFor="adm-new-start">
+              Fecha de alta
+              <input
+                id="adm-new-start"
+                type="date"
+                value={newStartsAt}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setNewStartsAt(next);
+                  if (next) {
+                    setNewExpires(addOneYearDateInput(next));
+                  }
+                }}
+              />
+            </label>
+
             <label htmlFor="adm-new-exp">
-              Fecha de vencimiento (vacío = ilimitado)
+              Fecha de baja (1 año después por defecto)
               <input
                 id="adm-new-exp"
                 type="date"
@@ -693,19 +798,19 @@ export function AdminUsersClient({
                 onChange={(e) => setNewExpires(e.target.value)}
               />
             </label>
-
-            <label htmlFor="adm-new-pwd">
-              Contraseña inicial (opcional)
-              <input
-                id="adm-new-pwd"
-                type="text"
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Dejar vacío para invitación/código"
-              />
-            </label>
           </div>
+
+          <label htmlFor="adm-new-pwd">
+            Contraseña inicial (opcional)
+            <input
+              id="adm-new-pwd"
+              type="text"
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Dejar vacío para invitación/código"
+            />
+          </label>
 
           <label className="ck">
             <input
@@ -765,6 +870,79 @@ export function AdminUsersClient({
             </button>
             <button type="submit" className="btn sm" disabled={busy}>
               {busy ? 'Importando…' : 'Activar lista de alumnos'}
+            </button>
+          </div>
+        </form>
+      </NativeDialog>
+
+      {/* Modal: Editar fechas de registro pendiente */}
+      <NativeDialog
+        open={Boolean(editingPending)}
+        onClose={() => setEditingPending(null)}
+        title={editingPending ? `Fechas · ${editingPending.email}` : 'Editar fechas'}
+      >
+        <form className="f" onSubmit={handleSavePendingDates}>
+          <div className="r2">
+            <label htmlFor="adm-pend-start">
+              Fecha de alta
+              <input
+                id="adm-pend-start"
+                type="date"
+                value={editPendingStart}
+                onChange={(e) => setEditPendingStart(e.target.value)}
+                required
+              />
+            </label>
+
+            <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <label htmlFor="adm-pend-end">Fecha de baja (vacío = sin límite)</label>
+                {editPendingStart ? (
+                  <button
+                    type="button"
+                    onClick={() => setEditPendingEnd(addOneYearDateInput(editPendingStart))}
+                    disabled={busy}
+                    style={{
+                      background: 'none',
+                      border: 0,
+                      padding: 0,
+                      color: 'var(--lime)',
+                      fontSize: 12,
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    +1 año desde alta
+                  </button>
+                ) : null}
+              </div>
+              <input
+                id="adm-pend-end"
+                type="date"
+                value={editPendingEnd}
+                onChange={(e) => setEditPendingEnd(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="inline" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => setEditingPending(null)}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn sm" disabled={busy}>
+              {busy ? 'Guardando…' : 'Guardar fechas'}
             </button>
           </div>
         </form>

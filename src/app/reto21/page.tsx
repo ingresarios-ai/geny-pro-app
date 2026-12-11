@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
+import { ExpiringSoonBanner } from '@/components/ExpiringSoonBanner';
 import { Reto21Client } from '@/components/reto21/Reto21Client';
 import './reto21.css';
 
@@ -49,21 +50,42 @@ export default async function Reto21Page() {
     portalLinks?.renewal_url_whop ||
     portalLinks?.renewal_url_hotmart ||
     '';
+  const renewLink = portalLinks?.renewal_url_whop || portalLinks?.renewal_url_hotmart || '';
+  const showExpiringBanner =
+    !access.isGracePeriod &&
+    access.isExpiringSoon &&
+    Boolean(access.expiresAt) &&
+    access.daysUntilExpiry != null;
 
   return (
-    <Reto21Client
-      userId={user.id}
-      email={profile?.email || user.email || ''}
-      firstName={firstName}
-      role={profile?.role || 'student'}
-      planTier={access.tier}
-      planLabel={access.planLabel}
-      initialActiveCycle={
-        access.tier === 'core'
-          ? 1
-          : Math.max(1, Number(profile?.reto21_active_cycle || 1))
-      }
-      upgradeUrl={upgradeUrl}
-    />
+    <>
+      {showExpiringBanner && access.expiresAt && access.daysUntilExpiry != null ? (
+        <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 22px 0' }}>
+          <ExpiringSoonBanner
+            noTopMargin
+            expiresAt={access.expiresAt}
+            daysUntilExpiry={access.daysUntilExpiry}
+            planTier={access.tier}
+            planLabel={access.planLabel}
+            supportUrl={portalLinks?.support_whatsapp_url || ''}
+            renewalUrl={renewLink}
+          />
+        </div>
+      ) : null}
+      <Reto21Client
+        userId={user.id}
+        email={profile?.email || user.email || ''}
+        firstName={firstName}
+        role={profile?.role || 'student'}
+        planTier={access.tier}
+        planLabel={access.planLabel}
+        initialActiveCycle={
+          access.tier === 'core'
+            ? 1
+            : Math.max(1, Number(profile?.reto21_active_cycle || 1))
+        }
+        upgradeUrl={upgradeUrl}
+      />
+    </>
   );
 }
