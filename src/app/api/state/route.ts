@@ -138,13 +138,43 @@ export async function PUT(request: Request) {
 
   const metrics = extractMetricsFromState(rawState, nextActiveDays);
 
+  const activeCycle =
+    access.tier === 'core' ? 1 : Math.max(1, Number(profile.reto21_active_cycle || 1));
+  const { data: realRetoRows } = await supabase
+    .from('reto21_entries')
+    .select('entry_date')
+    .eq('user_id', user.id)
+    .eq('cycle_number', activeCycle);
+
+  const realRetoDays = Math.min(
+    21,
+    new Set((realRetoRows || []).map((r) => String(r.entry_date).slice(0, 10))).size
+  );
+  const effectiveRetoDays = Math.min(
+    21,
+    Math.max(metrics.reto21_closed_days, realRetoDays)
+  );
+  const effectiveIsDemo = realRetoDays > 0 ? false : metrics.is_demo;
+
+  let effectiveStage = metrics.stage;
+  if (effectiveRetoDays >= 21) {
+    effectiveStage = 'Graduado Reto 21';
+  } else if (
+    effectiveRetoDays >= 7 &&
+    ['Registrado', 'Activado', 'Constante'].includes(effectiveStage)
+  ) {
+    effectiveStage = 'Comprometido';
+  } else if (effectiveRetoDays >= 1 && effectiveStage === 'Registrado') {
+    effectiveStage = 'Activado';
+  }
+
   // Update user_app_state
   const statePayload = {
     user_id: user.id,
     state: rawState as Json,
-    is_demo: metrics.is_demo,
+    is_demo: effectiveIsDemo,
     diag_completed: metrics.diag_completed,
-    reto21_closed_days: metrics.reto21_closed_days,
+    reto21_closed_days: effectiveRetoDays,
     trades_count: metrics.trades_count,
     total_pnl: metrics.total_pnl,
     win_rate: metrics.win_rate,
@@ -171,7 +201,7 @@ export async function PUT(request: Request) {
 
   // Update profile tracking columns
   const updatedProfileFields = {
-    stage: metrics.stage,
+    stage: effectiveStage,
     ranking_alias: metrics.ranking_alias || profile.ranking_alias,
     ranking_opt_in: metrics.ranking_opt_in,
     active_days_count: nextActiveDays,

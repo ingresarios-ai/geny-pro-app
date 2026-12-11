@@ -19,7 +19,7 @@ export default async function HomePage() {
     await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       supabase.from('memberships').select('*').eq('user_id', user.id).maybeSingle(),
-      supabase.from('user_app_state').select('state').eq('user_id', user.id).maybeSingle(),
+      supabase.from('user_app_state').select('state, reto21_closed_days').eq('user_id', user.id).maybeSingle(),
       supabase.from('portal_links').select('*').eq('id', 1).maybeSingle(),
     ]);
 
@@ -60,6 +60,7 @@ export default async function HomePage() {
       planTier={access.tier}
       planLabel={access.planLabel}
       upgradeUrl={upgradeUrl}
+      retoDays={Number(appState?.reto21_closed_days || 0)}
       isGracePeriod={access.isGracePeriod}
       graceEndsAt={access.graceEndsAt}
       renewalUrlWhop={portalLinks?.renewal_url_whop || ''}

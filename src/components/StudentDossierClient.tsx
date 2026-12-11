@@ -7,6 +7,7 @@ import type {
   MembershipRow,
   MentorNoteRow,
   ProfileRow,
+  Reto21EntryRow,
   UserAppStateRow,
   UserEventRow,
 } from '@/lib/database.types';
@@ -24,6 +25,7 @@ import {
   CheckCircle2,
   XCircle,
   Save,
+  ExternalLink,
 } from 'lucide-react';
 
 const DIAG_LABELS: Record<string, [string, string[]]> = {
@@ -57,6 +59,7 @@ export function StudentDossierClient({
   events,
   initialNotes,
   aiCountRecent,
+  reto21Entries = [],
 }: {
   isAdmin: boolean;
   profile: ProfileRow;
@@ -65,6 +68,7 @@ export function StudentDossierClient({
   events: UserEventRow[];
   initialNotes: MentorNoteRow[];
   aiCountRecent: number;
+  reto21Entries?: Reto21EntryRow[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -602,51 +606,174 @@ export function StudentDossierClient({
         </div>
 
         <div className="panel">
-          <div className="ph">
-            <h2>Mapa del Reto 21 y Reglas Rotas</h2>
-            <span className="num muted">{appState?.reto21_closed_days ?? 0}/21 cerrados</span>
-          </div>
+          {(() => {
+            const activeCycle = Math.max(1, Number(profile.reto21_active_cycle || 1));
+            const cycleV2 = reto21Entries.filter((e) => Number(e.cycle_number || 1) === activeCycle);
+            const effectiveV2 =
+              cycleV2.length > 0
+                ? cycleV2
+                : reto21Entries.length > 0
+                  ? reto21Entries.filter(
+                      (e) => Number(e.cycle_number || 1) === Number(reto21Entries[0].cycle_number || 1)
+                    )
+                  : [];
 
-          <div className="days21" style={{ marginBottom: 14 }}>
-            {Array.from({ length: 21 }, (_, i) => {
-              const dayNum = String(i + 1);
-              const d = r21Dias[dayNum];
-              const closed = Boolean(d?.cerrado);
-              const rev = (d?.rev as Record<string, unknown>) || {};
+            if (effectiveV2.length > 0) {
+              const displayCycle = Number(effectiveV2[0].cycle_number || activeCycle);
+              const sentCounts: Record<string, number> = {};
+              let netV2 = 0;
+              for (const row of effectiveV2) {
+                netV2 += Number(row.total_gains || 0) - Number(row.total_losses || 0);
+                for (const s of row.sentiments || []) {
+                  if (s) sentCounts[s] = (sentCounts[s] || 0) + 1;
+                }
+              }
+              const withEvidence = effectiveV2
+                .filter((r) => r.account_screenshot_url || r.playbook_screenshot_url)
+                .slice(-4);
+
               return (
-                <div
-                  key={dayNum}
-                  className={`d21 ${closed ? 'on' : ''}`}
-                  title={
-                    closed
-                      ? `Día ${dayNum} (${d?.fecha || ''}) · Disciplina: ${rev.disciplina || '-'}/10`
-                      : `Día ${dayNum}: pendiente`
-                  }
-                >
-                  {dayNum}
-                </div>
-              );
-            })}
-          </div>
-
-          {Object.keys(brokenRulesCount).length > 0 ? (
-            <div>
-              <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>
-                Reglas rotas reportadas por el alumno:
-              </div>
-              <div className="inline">
-                {Object.entries(brokenRulesCount)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([k, count]) => (
-                    <span key={k} className="badge canceled">
-                      {REGLAS_MAP[k] || k}: {count}x
+                <>
+                  <div className="ph">
+                    <h2>Mapa del Reto 21 · Ciclo #{displayCycle}</h2>
+                    <span className="num muted">
+                      {effectiveV2.length}/21 reportes · Neto{' '}
+                      <b className={netV2 >= 0 ? 'up' : 'down'}>
+                        {netV2 >= 0 ? '+' : '-'}${Math.abs(netV2).toFixed(0)}
+                      </b>
                     </span>
-                  ))}
-              </div>
-            </div>
-          ) : (
-            <p className="hint">Sin reglas rotas registradas o aún en modo ejemplo.</p>
-          )}
+                  </div>
+
+                  <div className="days21" style={{ marginBottom: 14 }}>
+                    {Array.from({ length: 21 }, (_, i) => {
+                      const entry = effectiveV2[i];
+                      const pnl = entry
+                        ? Number(entry.total_gains || 0) - Number(entry.total_losses || 0)
+                        : 0;
+                      return (
+                        <div
+                          key={i + 1}
+                          className={`d21 ${entry ? 'on' : ''}`}
+                          title={
+                            entry
+                              ? `Día ${i + 1} (${String(entry.entry_date).slice(0, 10)}) · ${entry.account_type} · ${
+                                  entry.did_trade ? `P&L $${pnl.toFixed(2)}` : 'No operó'
+                                }`
+                              : `Día ${i + 1}: pendiente`
+                          }
+                        >
+                          {i + 1}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {Object.keys(sentCounts).length > 0 ? (
+                    <div style={{ marginBottom: 12 }}>
+                      <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                        Sentimientos predominantes en Ciclo #{displayCycle}:
+                      </div>
+                      <div className="inline">
+                        {Object.entries(sentCounts)
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 6)
+                          .map(([s, cnt]) => (
+                            <span key={s} className="tag">
+                              {s}: {cnt}d
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {withEvidence.length > 0 ? (
+                    <div>
+                      <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                        Últimas capturas adjuntas:
+                      </div>
+                      <div className="inline" style={{ gap: 6 }}>
+                        {withEvidence.map((ev) => (
+                          <span key={ev.id} className="inline" style={{ gap: 4 }}>
+                            <span className="tag num">{String(ev.entry_date).slice(5, 10)}</span>
+                            {ev.account_screenshot_url ? (
+                              <a
+                                href={ev.account_screenshot_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn sm ghost"
+                              >
+                                Cuenta <ExternalLink size={11} />
+                              </a>
+                            ) : null}
+                            {ev.playbook_screenshot_url ? (
+                              <a
+                                href={ev.playbook_screenshot_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn sm ghost"
+                              >
+                                Playbook <ExternalLink size={11} />
+                              </a>
+                            ) : null}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              );
+            }
+
+            return (
+              <>
+                <div className="ph">
+                  <h2>Mapa del Reto 21 y Reglas Rotas</h2>
+                  <span className="num muted">{appState?.reto21_closed_days ?? 0}/21 cerrados</span>
+                </div>
+
+                <div className="days21" style={{ marginBottom: 14 }}>
+                  {Array.from({ length: 21 }, (_, i) => {
+                    const dayNum = String(i + 1);
+                    const d = r21Dias[dayNum];
+                    const closed = Boolean(d?.cerrado);
+                    const rev = (d?.rev as Record<string, unknown>) || {};
+                    return (
+                      <div
+                        key={dayNum}
+                        className={`d21 ${closed ? 'on' : ''}`}
+                        title={
+                          closed
+                            ? `Día ${dayNum} (${d?.fecha || ''}) · Disciplina: ${rev.disciplina || '-'}/10`
+                            : `Día ${dayNum}: pendiente`
+                        }
+                      >
+                        {dayNum}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {Object.keys(brokenRulesCount).length > 0 ? (
+                  <div>
+                    <div className="muted" style={{ fontSize: 12.5, marginBottom: 6 }}>
+                      Reglas rotas reportadas por el alumno:
+                    </div>
+                    <div className="inline">
+                      {Object.entries(brokenRulesCount)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([k, count]) => (
+                          <span key={k} className="badge canceled">
+                            {REGLAS_MAP[k] || k}: {count}x
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="hint">Sin reportes del nuevo Reto 21 aún.</p>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
 

@@ -23,6 +23,7 @@ export default async function StudentDossierPage({
     { data: events },
     { data: notes },
     { data: aiLogs },
+    { data: reto21Entries },
   ] = await Promise.all([
     supabase.from('profiles').select('role').eq('id', user?.id || '').maybeSingle(),
     supabase.from('profiles').select('*').eq('id', id).maybeSingle(),
@@ -45,6 +46,12 @@ export default async function StudentDossierPage({
       .eq('user_id', id)
       .order('created_at', { ascending: false })
       .limit(100),
+    supabase
+      .from('reto21_entries')
+      .select('*')
+      .eq('user_id', id)
+      .order('cycle_number', { ascending: false })
+      .order('entry_date', { ascending: true }),
   ]);
 
   if (!profile) {
@@ -60,6 +67,7 @@ export default async function StudentDossierPage({
       events={events || []}
       initialNotes={notes || []}
       aiCountRecent={(aiLogs || []).length}
+      reto21Entries={reto21Entries || []}
     />
   );
 }

@@ -448,6 +448,7 @@ export type Database = {
           phone: string
           ranking_alias: string
           ranking_opt_in: boolean
+          reto21_active_cycle: number
           role: string
           stage: string
           updated_at: string
@@ -467,6 +468,7 @@ export type Database = {
           phone?: string
           ranking_alias?: string
           ranking_opt_in?: boolean
+          reto21_active_cycle?: number
           role?: string
           stage?: string
           updated_at?: string
@@ -486,11 +488,89 @@ export type Database = {
           phone?: string
           ranking_alias?: string
           ranking_opt_in?: boolean
+          reto21_active_cycle?: number
           role?: string
           stage?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      reto21_entries: {
+        Row: {
+          account_screenshot_url: string
+          account_type: string
+          created_at: string
+          cycle_number: number
+          did_trade: boolean
+          entry_date: string
+          had_plan: string
+          id: string
+          market: string
+          negative_trades: number
+          observations: string
+          playbook_screenshot_url: string
+          positive_trades: number
+          sentiments: string[]
+          strategy_type: string
+          total_gains: number
+          total_losses: number
+          trade_count: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_screenshot_url?: string
+          account_type?: string
+          created_at?: string
+          cycle_number?: number
+          did_trade?: boolean
+          entry_date: string
+          had_plan?: string
+          id?: string
+          market?: string
+          negative_trades?: number
+          observations?: string
+          playbook_screenshot_url?: string
+          positive_trades?: number
+          sentiments?: string[]
+          strategy_type?: string
+          total_gains?: number
+          total_losses?: number
+          trade_count?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_screenshot_url?: string
+          account_type?: string
+          created_at?: string
+          cycle_number?: number
+          did_trade?: boolean
+          entry_date?: string
+          had_plan?: string
+          id?: string
+          market?: string
+          negative_trades?: number
+          observations?: string
+          playbook_screenshot_url?: string
+          positive_trades?: number
+          sentiments?: string[]
+          strategy_type?: string
+          total_gains?: number
+          total_losses?: number
+          trade_count?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reto21_entries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ranking_entries: {
         Row: {
@@ -926,3 +1006,4 @@ export type PortalLinksRow = Database["public"]["Tables"]["portal_links"]["Row"]
 export type GenyChartDayRow = Database["public"]["Tables"]["genychart_days"]["Row"];
 export type GenyChartSyncStateRow = Database["public"]["Tables"]["genychart_sync_state"]["Row"];
 export type UserBrokerConnectionRow = Database["public"]["Tables"]["user_broker_connections"]["Row"];
+export type Reto21EntryRow = Database["public"]["Tables"]["reto21_entries"]["Row"];

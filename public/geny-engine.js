@@ -98,6 +98,7 @@ window.bootGenyPro = function bootGenyPro(BOOT) {
 
   const isPro=()=>BOOT.planTier!=='core';
   const planLabel=()=>BOOT.planLabel||(isPro()?'Geny Lab Pro':'Geny Lab Core');
+  const retoCount=()=>Math.max(S.reto?.hechos?.length||0,Number(BOOT.retoDays||0));
 
   window.jrBump = function jrBump(k) {
     S.jr = S.jr || {};
@@ -293,6 +294,7 @@ function route(){const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:
 let skipNextHashRender=false;
 function go(v){
   if(v==='genychart'){window.location.href='/genychart';return}
+  if(v==='reto21'){window.location.href='/reto21';return}
   const target=TABS.some(t=>t[0]===v)?v:'inicio';
   if(location.hash.slice(1)!==target){
     skipNextHashRender=true;
@@ -308,12 +310,13 @@ function render(){
   const tabsEl=$('#tabs'),viewEl=$('#view');
   if(!tabsEl||!viewEl)return;
   const r=route();
+  if(r==='reto21'){window.location.replace('/reto21');return}
   syncUiModeAttr();
   const guided=isGuided();
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
   if(guided){
     const pk=pillarOf(r);
-    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${S.reto.hechos.length}/21</span>`:''}${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
+    tabsEl.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${retoCount()}/21</span>`:''}${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
     if(mob){
       mob.hidden=false;
       mob.innerHTML=PILLARS.map(([k,l,i,,c])=>`<button type="button" class="mob-tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join('');
@@ -420,9 +423,9 @@ const pedemList=()=>`<ul class="pedem">${PEDEM.map(([k,l,d])=>`<li><button data-
 const DAREAS=[['finanzas','Mis finanzas personales','wallet','var(--amber)'],['inversiones','Mis inversiones','bars','var(--profit)'],['trading','Mi trading','candles','var(--blue)'],['mentalidad','Mi mentalidad y hábitos','lotus','var(--magenta)'],['metas','Mis metas financieras','target','var(--violet)']];
 
 function inicioGuided(){
-  const s=scores(),d=retoDia(),f=finanzas(),t=tstats(),hoy=today();
+  const s=scores(),rc=retoCount(),d=Math.min(21,rc+1),f=finanzas(),t=tstats(),hoy=today();
   const tradesHoy=S.trades.filter(x=>x.fecha===hoy).length,movsHoy=S.movs.filter(x=>x.fecha===hoy).length;
-  const retoPct=Math.round(S.reto.hechos.length/21*100);
+  const retoPct=Math.round(rc/21*100);
   const demoBar=(S.ejemplo&&!S.onboarded)?`
     <section class="panel g-demo-bar" aria-label="Modo demostración">
       <div class="g-demo-left">
@@ -502,7 +505,7 @@ function inicioGuided(){
       <button type="button" class="g-kpi" style="--kc:var(--amber)" data-go="reto21">
         <div class="g-kpi-head"><span class="g-kpi-ic">${ic('cal')}</span><span class="g-eyebrow">RETO 21 DÍAS</span><span class="g-kpi-go" aria-hidden="true">→</span></div>
         <b class="num">Día ${d} / 21</b>
-        <small class="num">${S.reto.hechos.length} de 21 cerrados (${retoPct}%)</small>
+        <small class="num">${rc} de 21 cerrados (${retoPct}%)</small>
         <div class="bar g-kpi-bar"><i style="width:${retoPct}%;background:var(--amber)"></i></div>
       </button>
     </div>
@@ -706,17 +709,17 @@ mentalidad(){
 },
 
 progreso(){
-  const s=scores(),done=S.reto.hechos.includes(today()),d=retoDia();
+  const s=scores(),rc=retoCount(),done=S.reto.hechos.includes(today())||rc>=21,d=Math.min(21,rc+1);
   return `<div class="vhead"><div><h1>Mi Progreso</h1><p>Lo que se mide, se mejora. Estas cifras salen de lo que registras en cada módulo.</p></div></div>
   <div class="duo">
    <div class="panel"><div class="ph"><h2>Progreso general</h2></div><div class="ringwrap"><div class="ring">${ring(s.gen)}<b>${s.gen}%</b></div><div class="areas">${areaBars(s)}</div></div>
     <p class="muted" style="font-size:13px;margin:14px 0 0">Finanzas: tasa de ahorro y constancia de registro. Trading: disciplina con el plan y bitácora completa. Mentalidad: tus check-ins. Hábitos: hábitos cumplidos en 7 días.</p></div>
    <div class="panel"><div class="ph"><h2>Plan PEDEM de la semana</h2><button type="button" class="btn sm ghost" data-act="pedemReset">Nueva semana</button></div>${pedemList()}</div>
   </div>
-  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 21</h2><span class="num muted">${S.reto.hechos.length}/21 misiones</span></div>
-   <div class="days21">${Array.from({length:21},(_,i)=>`<div class="d21 ${i<S.reto.hechos.length?'on':i===S.reto.hechos.length&&!done?'today':''}" title="${esc(MISIONES[i])}">${i+1}</div>`).join('')}</div>
-   ${S.reto.hechos.length>=21?`<div class="mission"><h3>¡Reto 21 completado! 🏆</h3><p>${isPro()?'Terminaste las 21 misiones. Puedes abrir un nuevo ciclo y repetir el método PEDEM con metas más grandes.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados sin perder tu historial.`}</p>${isPro()?`<button type="button" class="btn ghost sm" data-act="r21NewCycleConfirm">Iniciar Ciclo #${r21().ciclo+1}</button>`:`<button type="button" class="btn sm is-pro-locked" data-act="openPro" data-feat="reto21">Desbloquear ciclos ilimitados ${proPill('Exclusivo Pro')}</button>`}</div>`:
-   `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Misión de hoy completada. Vuelve mañana por la siguiente.</span>':`<button type="button" class="btn" data-go="reto21">Abrir el día ${d} en la bitácora</button>`}</div>`}</div>`;
+  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 21</h2><span class="num muted">${rc}/21 días</span></div>
+   <div class="days21">${Array.from({length:21},(_,i)=>`<div class="d21 ${i<rc?'on':i===rc&&!done?'today':''}" title="${esc(MISIONES[i])}">${i+1}</div>`).join('')}</div>
+   ${rc>=21?`<div class="mission"><h3>¡Reto 21 completado! 🏆</h3><p>${isPro()?'Terminaste las 21 sesiones de este ciclo. Puedes revisar tu ranking y abrir un nuevo ciclo directamente en Reto 21.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados.`}</p><button type="button" class="btn sm" data-go="reto21">Ir a Reto 21</button></div>`:
+   `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Día registrado. Consulta tu progreso y ranking en Reto 21.</span>':`<button type="button" class="btn" data-go="reto21">Registrar día ${d} en Reto 21</button>`}</div>`}</div>`;
 }};
 
 /* ---------- modales ---------- */
