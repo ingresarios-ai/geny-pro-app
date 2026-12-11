@@ -144,6 +144,8 @@ export function IntegrationsClient({
   const anthropicConnected = secretFlags.hasAnthropicApiKey || envStatus.anthropicApiKey;
   const anyAiConnected = geminiConnected || anthropicConnected;
   const gcIngestEndpoint = `${appOrigin}/api/genychart/ingest`;
+  const ghlInboundProEndpoint = `${appOrigin}/api/webhooks/ghl/pro`;
+  const ghlInboundCoreEndpoint = `${appOrigin}/api/webhooks/ghl/core`;
   const ghlInboundEndpoint = `${appOrigin}/api/webhooks/ghl`;
   const gcSecretConfigured = Boolean(
     secretFlags.hasGenychartIngestSecret || envStatus.genychartIngestSecret
@@ -547,6 +549,240 @@ export function IntegrationsClient({
       </div>
 
       <form onSubmit={handleSaveSettings}>
+        {/* Webhooks Entrantes desde GoHighLevel (Activar Pro / Core) */}
+        <div className="panel glow" id="ghl-inbound" style={{ marginBottom: 18 }}>
+          <div className="ph">
+            <h2>Webhooks Entrantes desde GoHighLevel (Activar cuentas Pro / Core)</h2>
+            <span
+              className={`badge ${
+                ghlInboundEnabled && hasGhlInboundSecret ? 'active' : 'paused'
+              }`}
+            >
+              {!ghlInboundEnabled
+                ? 'Desactivado'
+                : hasGhlInboundSecret
+                  ? 'Listo'
+                  : 'Falta secreto'}
+            </span>
+          </div>
+
+          <div className="f">
+            <div className="muted" style={{ fontSize: 13 }}>
+              GHL envía los datos del contacto (<code>nombre</code>, <code>email</code>,{' '}
+              <code>telefono</code>) a estos webhooks para crear/activar la cuenta del usuario
+              automáticamente y enviarle su correo de acceso.
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 10,
+                padding: 12,
+                background: 'rgba(255,255,255,0.015)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 700 }}>
+                Opción 1 (Recomendada — 1 webhook dedicado por plan)
+              </div>
+              <div className="r2">
+                <div>
+                  <div className="muted" style={{ fontSize: 12.5, marginBottom: 4 }}>
+                    Webhook para activar <b>Geny Lab Pro</b> (<code>POST</code>):
+                  </div>
+                  <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                    <input
+                      readOnly
+                      value={ghlInboundProEndpoint}
+                      className="num"
+                      style={{ fontSize: 12.5 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => copyText(ghlInboundProEndpoint, 'Webhook GHL Pro')}
+                    >
+                      <Copy size={14} /> Copiar
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="muted" style={{ fontSize: 12.5, marginBottom: 4 }}>
+                    Webhook para activar <b>Geny Lab Core</b> (<code>POST</code>):
+                  </div>
+                  <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                    <input
+                      readOnly
+                      value={ghlInboundCoreEndpoint}
+                      className="num"
+                      style={{ fontSize: 12.5 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => copyText(ghlInboundCoreEndpoint, 'Webhook GHL Core')}
+                    >
+                      <Copy size={14} /> Copiar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 10,
+                padding: 12,
+                background: 'rgba(255,255,255,0.015)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 700 }}>
+                Opción 2 (Opcional — 1 solo webhook automático por tag)
+              </div>
+              <div>
+                <div className="muted" style={{ fontSize: 12.5, marginBottom: 4 }}>
+                  URL Webhook único por tag (<code>POST</code>):
+                </div>
+                <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                  <input
+                    readOnly
+                    value={ghlInboundEndpoint}
+                    className="num"
+                    style={{ fontSize: 12.5 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => copyText(ghlInboundEndpoint, 'Webhook GHL por Tag')}
+                  >
+                    <Copy size={14} /> Copiar
+                  </button>
+                </div>
+              </div>
+
+              <div className="r2">
+                <label>
+                  Tag que activa Geny Lab Pro
+                  <input
+                    type="text"
+                    value={ghlTagPro}
+                    onChange={(e) => setGhlTagPro(e.target.value)}
+                    placeholder="activa genylab pro"
+                    disabled={!isAdmin}
+                  />
+                </label>
+
+                <label>
+                  Tag que activa Geny Lab Core
+                  <input
+                    type="text"
+                    value={ghlTagCore}
+                    onChange={(e) => setGhlTagCore(e.target.value)}
+                    placeholder="activa genylab core"
+                    disabled={!isAdmin}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="r2">
+              <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <label htmlFor="ghl-inbound-secret-input">
+                    Secreto de seguridad GHL (Header X-GHL-Secret)
+                  </label>
+                  {isAdmin && secretFlags.hasGhlInboundSecret ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleClearSecret('clear_ghl_inbound_secret', 'Webhook Entrante GHL')
+                      }
+                      disabled={busy}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        color: 'var(--muted)',
+                        fontSize: 12,
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Limpiar llave guardada
+                    </button>
+                  ) : null}
+                </div>
+                <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                  <input
+                    id="ghl-inbound-secret-input"
+                    type={ghlInboundSecret ? 'text' : 'password'}
+                    autoComplete="off"
+                    value={ghlInboundSecret}
+                    onChange={(e) => setGhlInboundSecret(e.target.value)}
+                    placeholder={
+                      secretFlags.hasGhlInboundSecret
+                        ? '•••••••• (Guardado — escribe o genera una nueva clave)'
+                        : 'Haz clic en Generar clave o escribe un secreto'
+                    }
+                    disabled={!isAdmin}
+                  />
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={handleGenerateGhlInboundSecret}
+                      disabled={busy}
+                    >
+                      Generar clave
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              <label className="ck" style={{ alignSelf: 'end', paddingBottom: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={ghlInboundEnabled}
+                  onChange={(e) => setGhlInboundEnabled(e.target.checked)}
+                  disabled={!isAdmin}
+                />
+                Recibir activaciones desde GHL
+              </label>
+            </div>
+
+            <p className="hint" style={{ margin: 0 }}>
+              <b>Cómo conectarlo en GoHighLevel:</b> crea un Workflow con Trigger{' '}
+              <em>Contact Tag Added</em> → agrega acción <em>Webhook (Method: POST)</em> → pega la
+              URL de <b>Pro</b> o <b>Core</b> (Opción 1) → en Headers agrega{' '}
+              <code>X-GHL-Secret</code> con tu clave (también puedes usar{' '}
+              <code>?secret=TU_CLAVE</code> como respaldo). Acepta <code>nombre</code>/
+              <code>firstName</code>/<code>lastName</code>, <code>email</code>,{' '}
+              <code>telefono</code> y opcionalmente <code>dias</code> o <code>expires_at</code>.
+            </p>
+
+            {isAdmin ? (
+              <div>
+                <button type="submit" className="btn" disabled={busy}>
+                  <Save size={16} /> Guardar configuración GHL
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
         <div className="duo" style={{ marginBottom: 18 }}>
           {/* GoHighLevel Control */}
           <div className="panel glow">
@@ -619,161 +855,6 @@ export function IntegrationsClient({
                     <RefreshCw size={14} /> Sincronizar todos los alumnos activos
                   </button>
                 ) : null}
-              </div>
-
-              <div
-                style={{
-                  borderTop: '1px solid var(--line)',
-                  paddingTop: 14,
-                  marginTop: 6,
-                  display: 'grid',
-                  gap: 10,
-                }}
-              >
-                <div className="ph" style={{ marginBottom: 0 }}>
-                  <h3 style={{ fontSize: 15, margin: 0 }}>
-                    Webhook Entrante desde GHL (Activación por Tag)
-                  </h3>
-                  <span
-                    className={`badge ${
-                      ghlInboundEnabled && hasGhlInboundSecret ? 'active' : 'paused'
-                    }`}
-                  >
-                    {!ghlInboundEnabled
-                      ? 'Desactivado'
-                      : hasGhlInboundSecret
-                        ? 'Listo'
-                        : 'Falta secreto'}
-                  </span>
-                </div>
-
-                <div>
-                  <div className="muted" style={{ fontSize: 12.5, marginBottom: 4 }}>
-                    URL Webhook (POST) para pegar en tu Workflow de <b>GoHighLevel</b>:
-                  </div>
-                  <div className="inline" style={{ flexWrap: 'nowrap' }}>
-                    <input
-                      readOnly
-                      value={ghlInboundEndpoint}
-                      className="num"
-                      style={{ fontSize: 12.5 }}
-                    />
-                    <button
-                      type="button"
-                      className="btn sm ghost"
-                      onClick={() => copyText(ghlInboundEndpoint, 'Webhook Entrante GHL')}
-                    >
-                      <Copy size={14} /> Copiar
-                    </button>
-                  </div>
-                </div>
-
-                <div className="r2">
-                  <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <label htmlFor="ghl-inbound-secret-input">
-                        Secreto de seguridad GHL (Header X-GHL-Secret)
-                      </label>
-                      {isAdmin && secretFlags.hasGhlInboundSecret ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleClearSecret('clear_ghl_inbound_secret', 'Webhook Entrante GHL')
-                          }
-                          disabled={busy}
-                          style={{
-                            background: 'none',
-                            border: 0,
-                            padding: 0,
-                            color: 'var(--muted)',
-                            fontSize: 12,
-                            textDecoration: 'underline',
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          Limpiar llave guardada
-                        </button>
-                      ) : null}
-                    </div>
-                    <div className="inline" style={{ flexWrap: 'nowrap' }}>
-                      <input
-                        id="ghl-inbound-secret-input"
-                        type={ghlInboundSecret ? 'text' : 'password'}
-                        autoComplete="off"
-                        value={ghlInboundSecret}
-                        onChange={(e) => setGhlInboundSecret(e.target.value)}
-                        placeholder={
-                          secretFlags.hasGhlInboundSecret
-                            ? '•••••••• (Guardado — escribe o genera una nueva clave)'
-                            : 'Haz clic en Generar clave o escribe un secreto'
-                        }
-                        disabled={!isAdmin}
-                      />
-                      {isAdmin ? (
-                        <button
-                          type="button"
-                          className="btn sm ghost"
-                          onClick={handleGenerateGhlInboundSecret}
-                          disabled={busy}
-                        >
-                          Generar clave
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <label className="ck" style={{ alignSelf: 'end', paddingBottom: 8 }}>
-                    <input
-                      type="checkbox"
-                      checked={ghlInboundEnabled}
-                      onChange={(e) => setGhlInboundEnabled(e.target.checked)}
-                      disabled={!isAdmin}
-                    />
-                    Recibir activaciones por tag desde GHL
-                  </label>
-                </div>
-
-                <div className="r2">
-                  <label>
-                    Tag que activa Geny Lab Pro
-                    <input
-                      type="text"
-                      value={ghlTagPro}
-                      onChange={(e) => setGhlTagPro(e.target.value)}
-                      placeholder="activa genylab pro"
-                      disabled={!isAdmin}
-                    />
-                  </label>
-
-                  <label>
-                    Tag que activa Geny Lab Core
-                    <input
-                      type="text"
-                      value={ghlTagCore}
-                      onChange={(e) => setGhlTagCore(e.target.value)}
-                      placeholder="activa genylab core"
-                      disabled={!isAdmin}
-                    />
-                  </label>
-                </div>
-
-                <p className="hint" style={{ margin: 0 }}>
-                  En GHL (Workflow → Contact Tag Added → Webhook POST): recomendamos enviar el
-                  header <code>X-GHL-Secret</code> (el parámetro <code>?secret=TU_CLAVE</code>{' '}
-                  funciona como respaldo, pero las URLs pueden quedar en logs de red). Acepta{' '}
-                  <code>nombre</code>/<code>firstName</code>/<code>lastName</code>,{' '}
-                  <code>email</code>, <code>telefono</code>, <code>tag</code>/<code>tags</code> y
-                  opcionalmente <code>dias</code> o <code>expires_at</code>. Ignora mayúsculas,
-                  guiones y acentos.
-                </p>
               </div>
             </div>
           </div>
