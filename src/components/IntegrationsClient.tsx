@@ -60,6 +60,7 @@ export function IntegrationsClient({
     hasAnthropicApiKey: boolean;
     hasFmpApiKey: boolean;
     hasGenychartIngestSecret?: boolean;
+    hasGhlInboundSecret?: boolean;
   };
   initialLogs: WebhookLogRow[];
   envStatus: {
@@ -68,6 +69,7 @@ export function IntegrationsClient({
     anthropicApiKey: boolean;
     fmpApiKey: boolean;
     genychartIngestSecret?: boolean;
+    ghlInboundSecret?: boolean;
   };
   genychartStatus?: {
     sync: GenyChartSyncStateRow | null;
@@ -90,6 +92,16 @@ export function IntegrationsClient({
   );
   const [ghlMembership, setGhlMembership] = useState(
     initialSettings?.ghl_send_membership_events ?? true
+  );
+  const [ghlInboundEnabled, setGhlInboundEnabled] = useState(
+    initialSettings?.ghl_inbound_enabled ?? true
+  );
+  const [ghlInboundSecret, setGhlInboundSecret] = useState('');
+  const [ghlTagPro, setGhlTagPro] = useState(
+    initialSettings?.ghl_tag_pro || 'activa genylab pro'
+  );
+  const [ghlTagCore, setGhlTagCore] = useState(
+    initialSettings?.ghl_tag_core || 'activa genylab core'
   );
 
   const [hotmartEnabled, setHotmartEnabled] = useState(
@@ -132,12 +144,16 @@ export function IntegrationsClient({
   const anthropicConnected = secretFlags.hasAnthropicApiKey || envStatus.anthropicApiKey;
   const anyAiConnected = geminiConnected || anthropicConnected;
   const gcIngestEndpoint = `${appOrigin}/api/genychart/ingest`;
+  const ghlInboundEndpoint = `${appOrigin}/api/webhooks/ghl`;
   const gcSecretConfigured = Boolean(
     secretFlags.hasGenychartIngestSecret || envStatus.genychartIngestSecret
   );
+  const hasGhlInboundSecret = Boolean(
+    secretFlags.hasGhlInboundSecret || envStatus.ghlInboundSecret
+  );
 
   // Simulator state
-  const [simProvider, setSimProvider] = useState<'hotmart' | 'whop'>('hotmart');
+  const [simProvider, setSimProvider] = useState<'hotmart' | 'whop' | 'ghl'>('hotmart');
   const [simScenario, setSimScenario] = useState<
     'approve' | 'overdue' | 'cancel' | 'refund'
   >('approve');
@@ -182,6 +198,10 @@ export function IntegrationsClient({
           ghl_webhook_url: ghlUrl,
           ghl_send_milestones: ghlMilestones,
           ghl_send_membership_events: ghlMembership,
+          ghl_inbound_enabled: ghlInboundEnabled,
+          ghl_inbound_secret: ghlInboundSecret,
+          ghl_tag_pro: ghlTagPro,
+          ghl_tag_core: ghlTagCore,
           hotmart_enabled: hotmartEnabled,
           hotmart_hottok: hotmartHottok,
           whop_enabled: whopEnabled,
@@ -209,6 +229,7 @@ export function IntegrationsClient({
         setAnthropicApiKey('');
         setFmpApiKey('');
         setGcIngestSecret('');
+        setGhlInboundSecret('');
         setFeedback('Configuración guardada y aplicada en toda la plataforma.');
         router.refresh();
       }
@@ -226,7 +247,8 @@ export function IntegrationsClient({
       | 'clear_gemini_api_key'
       | 'clear_anthropic_api_key'
       | 'clear_fmp_api_key'
-      | 'clear_genychart_ingest_secret',
+      | 'clear_genychart_ingest_secret'
+      | 'clear_ghl_inbound_secret',
     label: string
   ) {
     setBusy(true);
@@ -257,6 +279,14 @@ export function IntegrationsClient({
     const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     setGcIngestSecret(token);
     copyText(token, 'Llave de Ingesta VPS (recuerda hacer clic en Guardar)');
+  }
+
+  function handleGenerateGhlInboundSecret() {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    setGhlInboundSecret(token);
+    copyText(token, 'Secreto Webhook Entrante GHL (recuerda hacer clic en Guardar)');
   }
 
   async function handleSyncGenyChartNow() {
@@ -589,6 +619,161 @@ export function IntegrationsClient({
                     <RefreshCw size={14} /> Sincronizar todos los alumnos activos
                   </button>
                 ) : null}
+              </div>
+
+              <div
+                style={{
+                  borderTop: '1px solid var(--line)',
+                  paddingTop: 14,
+                  marginTop: 6,
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div className="ph" style={{ marginBottom: 0 }}>
+                  <h3 style={{ fontSize: 15, margin: 0 }}>
+                    Webhook Entrante desde GHL (Activación por Tag)
+                  </h3>
+                  <span
+                    className={`badge ${
+                      ghlInboundEnabled && hasGhlInboundSecret ? 'active' : 'paused'
+                    }`}
+                  >
+                    {!ghlInboundEnabled
+                      ? 'Desactivado'
+                      : hasGhlInboundSecret
+                        ? 'Listo'
+                        : 'Falta secreto'}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="muted" style={{ fontSize: 12.5, marginBottom: 4 }}>
+                    URL Webhook (POST) para pegar en tu Workflow de <b>GoHighLevel</b>:
+                  </div>
+                  <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                    <input
+                      readOnly
+                      value={ghlInboundEndpoint}
+                      className="num"
+                      style={{ fontSize: 12.5 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn sm ghost"
+                      onClick={() => copyText(ghlInboundEndpoint, 'Webhook Entrante GHL')}
+                    >
+                      <Copy size={14} /> Copiar
+                    </button>
+                  </div>
+                </div>
+
+                <div className="r2">
+                  <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <label htmlFor="ghl-inbound-secret-input">
+                        Secreto de seguridad GHL (Header X-GHL-Secret)
+                      </label>
+                      {isAdmin && secretFlags.hasGhlInboundSecret ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleClearSecret('clear_ghl_inbound_secret', 'Webhook Entrante GHL')
+                          }
+                          disabled={busy}
+                          style={{
+                            background: 'none',
+                            border: 0,
+                            padding: 0,
+                            color: 'var(--muted)',
+                            fontSize: 12,
+                            textDecoration: 'underline',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          Limpiar llave guardada
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="inline" style={{ flexWrap: 'nowrap' }}>
+                      <input
+                        id="ghl-inbound-secret-input"
+                        type={ghlInboundSecret ? 'text' : 'password'}
+                        autoComplete="off"
+                        value={ghlInboundSecret}
+                        onChange={(e) => setGhlInboundSecret(e.target.value)}
+                        placeholder={
+                          secretFlags.hasGhlInboundSecret
+                            ? '•••••••• (Guardado — escribe o genera una nueva clave)'
+                            : 'Haz clic en Generar clave o escribe un secreto'
+                        }
+                        disabled={!isAdmin}
+                      />
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          className="btn sm ghost"
+                          onClick={handleGenerateGhlInboundSecret}
+                          disabled={busy}
+                        >
+                          Generar clave
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <label className="ck" style={{ alignSelf: 'end', paddingBottom: 8 }}>
+                    <input
+                      type="checkbox"
+                      checked={ghlInboundEnabled}
+                      onChange={(e) => setGhlInboundEnabled(e.target.checked)}
+                      disabled={!isAdmin}
+                    />
+                    Recibir activaciones por tag desde GHL
+                  </label>
+                </div>
+
+                <div className="r2">
+                  <label>
+                    Tag que activa Geny Lab Pro
+                    <input
+                      type="text"
+                      value={ghlTagPro}
+                      onChange={(e) => setGhlTagPro(e.target.value)}
+                      placeholder="activa genylab pro"
+                      disabled={!isAdmin}
+                    />
+                  </label>
+
+                  <label>
+                    Tag que activa Geny Lab Core
+                    <input
+                      type="text"
+                      value={ghlTagCore}
+                      onChange={(e) => setGhlTagCore(e.target.value)}
+                      placeholder="activa genylab core"
+                      disabled={!isAdmin}
+                    />
+                  </label>
+                </div>
+
+                <p className="hint" style={{ margin: 0 }}>
+                  En GHL (Workflow → Contact Tag Added → Webhook POST): recomendamos enviar el
+                  header <code>X-GHL-Secret</code> (el parámetro <code>?secret=TU_CLAVE</code>{' '}
+                  funciona como respaldo, pero las URLs pueden quedar en logs de red). Acepta{' '}
+                  <code>nombre</code>/<code>firstName</code>/<code>lastName</code>,{' '}
+                  <code>email</code>, <code>telefono</code>, <code>tag</code>/<code>tags</code> y
+                  opcionalmente <code>dias</code> o <code>expires_at</code>. Ignora mayúsculas,
+                  guiones y acentos.
+                </p>
               </div>
             </div>
           </div>
@@ -1195,10 +1380,17 @@ export function IntegrationsClient({
               Pasarela
               <select
                 value={simProvider}
-                onChange={(e) => setSimProvider(e.target.value as 'hotmart' | 'whop')}
+                onChange={(e) => {
+                  const nextProvider = e.target.value as 'hotmart' | 'whop' | 'ghl';
+                  setSimProvider(nextProvider);
+                  if (nextProvider === 'ghl') {
+                    setSimScenario('approve');
+                  }
+                }}
               >
                 <option value="hotmart">Hotmart</option>
                 <option value="whop">Whop</option>
+                <option value="ghl">GoHighLevel (GHL · Tag)</option>
               </select>
             </label>
 
@@ -1269,7 +1461,7 @@ export function IntegrationsClient({
               ['all', 'Todos'],
               ['hotmart', 'Hotmart'],
               ['whop', 'Whop'],
-              ['ghl', 'Salidas GHL'],
+              ['ghl', 'GoHighLevel (GHL)'],
             ].map(([k, lbl]) => (
               <button
                 key={k}

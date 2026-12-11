@@ -49,6 +49,7 @@ export default async function AdminIntegracionesPage() {
     hasAnthropicApiKey: Boolean(settings?.anthropic_api_key?.trim()),
     hasFmpApiKey: Boolean(settings?.fmp_api_key?.trim()),
     hasGenychartIngestSecret: Boolean(settings?.genychart_ingest_secret?.trim()),
+    hasGhlInboundSecret: Boolean(settings?.ghl_inbound_secret?.trim()),
   };
 
   const maskedSettings = settings
@@ -60,6 +61,7 @@ export default async function AdminIntegracionesPage() {
         anthropic_api_key: '',
         fmp_api_key: '',
         genychart_ingest_secret: '',
+        ghl_inbound_secret: '',
       }
     : null;
 
@@ -69,6 +71,7 @@ export default async function AdminIntegracionesPage() {
     anthropicApiKey: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
     fmpApiKey: Boolean(process.env.FMP_API_KEY?.trim()),
     genychartIngestSecret: Boolean(process.env.GENYCHART_INGEST_SECRET?.trim()),
+    ghlInboundSecret: Boolean(process.env.GHL_INBOUND_SECRET?.trim()),
   };
 
   const gcInstruments = Array.from(new Set((gcDays || []).map((d) => d.instrument))).sort();

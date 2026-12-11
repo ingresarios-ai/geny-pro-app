@@ -10,7 +10,7 @@ export interface ProvisionMemberInput {
   country?: string;
   role?: 'student' | 'mentor' | 'admin';
   status: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
-  source: 'hotmart' | 'whop' | 'manual';
+  source: 'hotmart' | 'whop' | 'ghl' | 'manual';
   planName?: string;
   externalCustomerId?: string | null;
   externalSubscriptionId?: string | null;
@@ -20,6 +20,7 @@ export interface ProvisionMemberInput {
   notes?: string;
   password?: string;
   sendInviteEmail?: boolean;
+  skipOutboundGhl?: boolean;
   eventName: string;
   updatedByUserId?: string | null;
   appUrl?: string;
@@ -35,6 +36,8 @@ export async function provisionOrUpdateMember(
   email: string;
   createdAuthUser: boolean;
   invitedByEmail: boolean;
+  warnings: string[];
+  error: string | null;
 }> {
   const email = input.email.trim().toLowerCase();
   const role = input.role || 'student';
@@ -42,15 +45,68 @@ export async function provisionOrUpdateMember(
   const fullName = input.fullName?.trim() || email.split('@')[0] || 'Trader';
   const phone = input.phone?.trim() || '';
   const country = input.country?.trim() || '';
+  const warnings: string[] = [];
+  const fatalErrors: string[] = [];
 
-  // 1. Always upsert pending_memberships as durable authorization source
-  await db.from('pending_memberships').upsert(
+  // 1. Locate existing profile by email OR by external subscription/customer ID BEFORE writing pending_memberships
+  let existingProfileId: string | null = null;
+  let existingProfile: { id: string; role: string; stage: string } | null = null;
+
+  const { data: byEmail } = await db
+    .from('profiles')
+    .select('id, email, role, full_name, phone, country, stage, active_days_count, last_active_date, last_module, consent_at, created_at')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (byEmail) {
+    existingProfileId = byEmail.id;
+    existingProfile = { id: byEmail.id, role: byEmail.role, stage: byEmail.stage };
+  } else {
+    let matchedUserId: string | null = null;
+    if (input.externalSubscriptionId) {
+      const { data: bySub } = await db
+        .from('memberships')
+        .select('user_id')
+        .eq('external_subscription_id', input.externalSubscriptionId)
+        .maybeSingle();
+      if (bySub) matchedUserId = bySub.user_id;
+    }
+    if (!matchedUserId && input.externalCustomerId) {
+      const { data: byCust } = await db
+        .from('memberships')
+        .select('user_id')
+        .eq('external_customer_id', input.externalCustomerId)
+        .maybeSingle();
+      if (byCust) matchedUserId = byCust.user_id;
+    }
+    if (matchedUserId) {
+      existingProfileId = matchedUserId;
+      const { data: byId } = await db
+        .from('profiles')
+        .select('id, email, role, stage')
+        .eq('id', matchedUserId)
+        .maybeSingle();
+      if (byId) {
+        existingProfile = { id: byId.id, role: byId.role, stage: byId.stage };
+      }
+    }
+  }
+
+  const existingIsStaff =
+    existingProfile?.role === 'admin' || existingProfile?.role === 'mentor';
+  const effectiveRole: 'student' | 'mentor' | 'admin' =
+    existingIsStaff && existingProfile
+      ? (existingProfile.role as 'mentor' | 'admin')
+      : role;
+
+  // 2. Always upsert pending_memberships as durable authorization source (never downgrading staff role)
+  const { error: pendingError } = await db.from('pending_memberships').upsert(
     {
       email,
       full_name: fullName,
       phone,
       country,
-      role,
+      role: effectiveRole,
       status: input.status,
       source: input.source,
       plan_name: planName,
@@ -63,32 +119,8 @@ export async function provisionOrUpdateMember(
     },
     { onConflict: 'email' }
   );
-
-  // 2. Locate existing profile by email OR by external subscription/customer ID (critical for Whop Discord/Apple emails)
-  let existingProfileId: string | null = null;
-
-  const { data: byEmail } = await db
-    .from('profiles')
-    .select('id, email, full_name, phone, country, stage, active_days_count, last_active_date, last_module, consent_at, created_at')
-    .eq('email', email)
-    .maybeSingle();
-
-  if (byEmail) {
-    existingProfileId = byEmail.id;
-  } else if (input.externalSubscriptionId) {
-    const { data: bySub } = await db
-      .from('memberships')
-      .select('user_id')
-      .eq('external_subscription_id', input.externalSubscriptionId)
-      .maybeSingle();
-    if (bySub) existingProfileId = bySub.user_id;
-  } else if (input.externalCustomerId) {
-    const { data: byCust } = await db
-      .from('memberships')
-      .select('user_id')
-      .eq('external_customer_id', input.externalCustomerId)
-      .maybeSingle();
-    if (byCust) existingProfileId = byCust.user_id;
+  if (pendingError) {
+    fatalErrors.push(`pending_memberships: ${pendingError.message}`);
   }
 
   let createdAuthUser = false;
@@ -99,12 +131,12 @@ export async function provisionOrUpdateMember(
     const siteUrl = resolvePublicAppUrl(input.appUrl);
 
     if (input.password && input.password.length >= 6) {
-      const { data: created, error } = await adminAuthClient.auth.admin.createUser({
+      const { data: created, error: createError } = await adminAuthClient.auth.admin.createUser({
         email,
         password: input.password,
         email_confirm: true,
         app_metadata: {
-          role,
+          role: effectiveRole,
           membership_active: input.status === 'active' ? 'true' : 'false',
         },
         user_metadata: {
@@ -113,46 +145,60 @@ export async function provisionOrUpdateMember(
           country,
         },
       });
-      if (!error && created.user) {
+      if (!createError && created.user) {
         existingProfileId = created.user.id;
         createdAuthUser = true;
+      } else {
+        fatalErrors.push(
+          `auth.createUser: ${createError?.message || 'No se pudo crear usuario con contraseña'}`
+        );
       }
     } else if (input.sendInviteEmail !== false) {
-      const { data: invited, error } = await adminAuthClient.auth.admin.inviteUserByEmail(
-        email,
-        {
+      const { data: invited, error: inviteError } =
+        await adminAuthClient.auth.admin.inviteUserByEmail(email, {
           data: {
             full_name: fullName,
             phone,
             country,
           },
           redirectTo: `${siteUrl}/auth/callback?next=/actualizar-clave`,
-        }
-      );
-      if (!error && invited.user) {
+        });
+      if (!inviteError && invited.user) {
         existingProfileId = invited.user.id;
         createdAuthUser = true;
         invitedByEmail = true;
       } else {
+        warnings.push(
+          `Invitación por email falló (${inviteError?.message || 'error desconocido'}); se usó creación directa`
+        );
         // Fallback: create confirmed user without password so they can sign in with OTP / Magic Link immediately
-        const { data: created } = await adminAuthClient.auth.admin.createUser({
-          email,
-          email_confirm: true,
-          app_metadata: {
-            role,
-            membership_active: input.status === 'active' ? 'true' : 'false',
-          },
-          user_metadata: {
-            full_name: fullName,
-            phone,
-            country,
-          },
-        });
-        if (created?.user) {
+        const { data: created, error: fallbackError } =
+          await adminAuthClient.auth.admin.createUser({
+            email,
+            email_confirm: true,
+            app_metadata: {
+              role: effectiveRole,
+              membership_active: input.status === 'active' ? 'true' : 'false',
+            },
+            user_metadata: {
+              full_name: fullName,
+              phone,
+              country,
+            },
+          });
+        if (!fallbackError && created?.user) {
           existingProfileId = created.user.id;
           createdAuthUser = true;
+        } else {
+          fatalErrors.push(
+            `auth.createUser fallback: ${fallbackError?.message || 'No se pudo crear usuario en Auth'}`
+          );
         }
       }
+    }
+
+    if (!existingProfileId && input.sendInviteEmail !== false && fatalErrors.length === 0) {
+      fatalErrors.push('No se pudo crear ni resolver el usuario en Supabase Auth');
     }
   }
 
@@ -162,13 +208,19 @@ export async function provisionOrUpdateMember(
     if (input.fullName?.trim()) profilePatch.full_name = fullName;
     if (phone) profilePatch.phone = phone;
     if (country) profilePatch.country = country;
-    if (input.role) profilePatch.role = role;
+    if (input.role && !existingIsStaff) profilePatch.role = role;
 
     if (Object.keys(profilePatch).length > 0) {
-      await db.from('profiles').update(profilePatch).eq('id', existingProfileId);
+      const { error: profileError } = await db
+        .from('profiles')
+        .update(profilePatch)
+        .eq('id', existingProfileId);
+      if (profileError) {
+        warnings.push(`profiles.update: ${profileError.message}`);
+      }
     }
 
-    await db.from('memberships').upsert(
+    const { error: memError } = await db.from('memberships').upsert(
       {
         user_id: existingProfileId,
         status: input.status,
@@ -188,11 +240,21 @@ export async function provisionOrUpdateMember(
       },
       { onConflict: 'user_id' }
     );
+    if (memError) {
+      fatalErrors.push(`memberships.upsert: ${memError.message}`);
+    }
 
-    await db
+    const { error: claimError } = await db
       .from('pending_memberships')
-      .update({ claimed_by: existingProfileId, claimed_at: new Date().toISOString() })
+      .update({
+        claimed_by: existingProfileId,
+        claimed_at: new Date().toISOString(),
+        role: effectiveRole,
+      })
       .eq('email', email);
+    if (claimError) {
+      warnings.push(`pending_memberships.claim: ${claimError.message}`);
+    }
 
     // Log user event & dispatch to GHL
     const { data: evRow } = await db
@@ -201,7 +263,7 @@ export async function provisionOrUpdateMember(
         user_id: existingProfileId,
         email,
         event_name: input.eventName,
-        stage: byEmail?.stage || 'Registrado',
+        stage: existingProfile?.stage || 'Registrado',
         module: 'membresia',
         payload: {
           status: input.status,
@@ -227,7 +289,7 @@ export async function provisionOrUpdateMember(
       .eq('user_id', existingProfileId)
       .maybeSingle();
 
-    if (freshProfile) {
+    if (freshProfile && !input.skipOutboundGhl) {
       await dispatchToGhl({
         db,
         settings,
@@ -251,6 +313,8 @@ export async function provisionOrUpdateMember(
     email,
     createdAuthUser,
     invitedByEmail,
+    warnings,
+    error: fatalErrors.length > 0 ? fatalErrors.join(' | ') : null,
   };
 }
 

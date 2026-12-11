@@ -62,8 +62,12 @@ export type Database = {
           genychart_drive_api_url: string
           genychart_ingest_secret: string
           ghl_enabled: boolean
+          ghl_inbound_enabled: boolean
+          ghl_inbound_secret: string
           ghl_send_membership_events: boolean
           ghl_send_milestones: boolean
+          ghl_tag_core: string
+          ghl_tag_pro: string
           ghl_webhook_url: string
           grace_days: number
           hotmart_enabled: boolean
@@ -86,8 +90,12 @@ export type Database = {
           genychart_drive_api_url?: string
           genychart_ingest_secret?: string
           ghl_enabled?: boolean
+          ghl_inbound_enabled?: boolean
+          ghl_inbound_secret?: string
           ghl_send_membership_events?: boolean
           ghl_send_milestones?: boolean
+          ghl_tag_core?: string
+          ghl_tag_pro?: string
           ghl_webhook_url?: string
           grace_days?: number
           hotmart_enabled?: boolean
@@ -110,8 +118,12 @@ export type Database = {
           genychart_drive_api_url?: string
           genychart_ingest_secret?: string
           ghl_enabled?: boolean
+          ghl_inbound_enabled?: boolean
+          ghl_inbound_secret?: string
           ghl_send_membership_events?: boolean
           ghl_send_milestones?: boolean
+          ghl_tag_core?: string
+          ghl_tag_pro?: string
           ghl_webhook_url?: string
           grace_days?: number
           hotmart_enabled?: boolean

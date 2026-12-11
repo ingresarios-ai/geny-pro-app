@@ -56,6 +56,7 @@ export default async function AdminDashboardPage() {
   let activeCount = 0;
   let hotmartActive = 0;
   let whopActive = 0;
+  let ghlActive = 0;
   let manualActive = 0;
   let graceCount = 0;
   let inactiveCount = 0;
@@ -90,6 +91,7 @@ export default async function AdminDashboardPage() {
       activeCount++;
       if (m?.source === 'hotmart') hotmartActive++;
       else if (m?.source === 'whop') whopActive++;
+      else if (m?.source === 'ghl') ghlActive++;
       else manualActive++;
     } else if (access.isGracePeriod) {
       graceCount++;
@@ -169,7 +171,7 @@ export default async function AdminDashboardPage() {
           </span>
           <span className="val up">{activeCount}</span>
           <span className="sub">
-            Hotmart: {hotmartActive} · Whop: {whopActive} · Manual: {manualActive}
+            Hotmart: {hotmartActive} · Whop: {whopActive} · GHL: {ghlActive} · Manual: {manualActive}
             {pendingActiveCount ? ` (+${pendingActiveCount} por entrar)` : ''}
           </span>
         </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { provisionOrUpdateMember } from '@/lib/provisioning';
+import { PLAN_NAMES, resolvePlanTier } from '@/lib/membership';
 import { resolvePublicAppUrl } from '@/lib/app-url';
 import type { Json } from '@/lib/database.types';
 
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   let body: {
-    provider?: 'hotmart' | 'whop';
+    provider?: 'hotmart' | 'whop' | 'ghl';
     scenario?: 'approve' | 'overdue' | 'cancel' | 'refund';
     email?: string;
     fullName?: string;
@@ -34,7 +35,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 });
   }
 
-  const provider = body.provider === 'whop' ? 'whop' : 'hotmart';
+  const provider: 'hotmart' | 'whop' | 'ghl' =
+    body.provider === 'whop' ? 'whop' : body.provider === 'ghl' ? 'ghl' : 'hotmart';
   const scenario = body.scenario || 'approve';
   const email = String(body.email || '')
     .trim()
@@ -56,6 +58,13 @@ export async function POST(request: Request) {
     refund: 'refunded' as const,
   };
 
+  const planName = body.planName?.trim() || PLAN_NAMES.pro;
+  const tier = resolvePlanTier(planName);
+  const ghlTag =
+    tier === 'pro'
+      ? settings?.ghl_tag_pro || 'activa genylab pro'
+      : settings?.ghl_tag_core || 'activa genylab core';
+
   const eventLabelMap = {
     hotmart: {
       approve: 'PURCHASE_APPROVED (Simulado)',
@@ -68,6 +77,12 @@ export async function POST(request: Request) {
       overdue: 'payment.failed (Simulado)',
       cancel: 'membership.went_invalid (Simulado)',
       refund: 'payment.refunded (Simulado)',
+    },
+    ghl: {
+      approve: `tag:${ghlTag} (Simulado)`,
+      overdue: 'ghl:overdue (Simulado)',
+      cancel: 'ghl:cancel (Simulado)',
+      refund: 'ghl:refund (Simulado)',
     },
   };
 
@@ -84,20 +99,55 @@ export async function POST(request: Request) {
       ? new Date(Date.now() + graceDays * 86400000).toISOString()
       : null;
 
+  const isGhl = provider === 'ghl';
+
   const res = await provisionOrUpdateMember(db, adminClient, settings, {
     email,
     fullName: body.fullName || 'Alumno Prueba',
     status,
     source: provider,
-    planName:
-      body.planName?.trim() ||
-      `Geny Lab Pro · ${provider === 'whop' ? 'Whop' : 'Hotmart'}`,
+    planName,
     graceUntil,
     sendInviteEmail: false,
-    eventName: internalEventMap[scenario],
+    skipOutboundGhl: isGhl,
+    eventName:
+      isGhl && scenario === 'approve'
+        ? tier === 'pro'
+          ? 'activacion_ghl_pro'
+          : 'activacion_ghl_core'
+        : internalEventMap[scenario],
+    notes: isGhl
+      ? scenario === 'approve'
+        ? `Activado vía GHL simulado (tag: ${ghlTag})`
+        : 'Simulación GHL'
+      : undefined,
     updatedByUserId: user.id,
     appUrl: resolvePublicAppUrl(new URL(request.url).origin),
   });
+
+  if (res.error) {
+    await db.from('webhook_logs').insert({
+      direction: 'inbound',
+      provider,
+      event_type: eventLabelMap[provider][scenario],
+      email,
+      user_id: res.userId,
+      status: 'failed',
+      http_status: 500,
+      payload: {
+        simulado_por_admin: true,
+        scenario,
+        planName,
+        ...(isGhl ? { tag: ghlTag } : {}),
+        email,
+        fullName: body.fullName || 'Alumno Prueba',
+      } as Json,
+      error_message: res.error,
+      response_body: JSON.stringify({ status, userId: res.userId, warnings: res.warnings }),
+    });
+
+    return NextResponse.json({ error: res.error, warnings: res.warnings }, { status: 500 });
+  }
 
   await db.from('webhook_logs').insert({
     direction: 'inbound',
@@ -110,10 +160,13 @@ export async function POST(request: Request) {
     payload: {
       simulado_por_admin: true,
       scenario,
+      planName,
+      ...(isGhl ? { tag: ghlTag } : {}),
       email,
       fullName: body.fullName || 'Alumno Prueba',
     } as Json,
-    response_body: JSON.stringify({ status, userId: res.userId }),
+    error_message: res.warnings.length ? res.warnings.join(' | ') : null,
+    response_body: JSON.stringify({ status, userId: res.userId, warnings: res.warnings }),
   });
 
   return NextResponse.json({
@@ -122,6 +175,7 @@ export async function POST(request: Request) {
     userId: res.userId,
     createdAuthUser: res.createdAuthUser,
     serviceRoleActive: Boolean(adminClient),
+    warnings: res.warnings,
   });
 }
 

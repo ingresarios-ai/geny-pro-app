@@ -95,7 +95,7 @@ export function AdminUsersClient({
   const [newPhone, setNewPhone] = useState('');
   const [newCountry, setNewCountry] = useState('');
   const [newRole, setNewRole] = useState<'student' | 'mentor' | 'admin'>('student');
-  const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop'>('manual');
+  const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop' | 'ghl'>('manual');
   const [newPlanName, setNewPlanName] = useState<string>(PLAN_NAMES.pro);
   const [bulkPlanName, setBulkPlanName] = useState<string>(PLAN_NAMES.pro);
   const [newExpires, setNewExpires] = useState('');
@@ -397,6 +397,7 @@ export function AdminUsersClient({
               <option value="all">Todos</option>
               <option value="hotmart">Hotmart</option>
               <option value="whop">Whop</option>
+              <option value="ghl">GoHighLevel (GHL)</option>
               <option value="manual">Manual / Beca</option>
             </select>
           </label>
@@ -655,11 +656,14 @@ export function AdminUsersClient({
               <select
                 id="adm-new-source"
                 value={newSource}
-                onChange={(e) => setNewSource(e.target.value as 'manual' | 'hotmart' | 'whop')}
+                onChange={(e) =>
+                  setNewSource(e.target.value as 'manual' | 'hotmart' | 'whop' | 'ghl')
+                }
               >
                 <option value="manual">Manual / Beca / Cortesía</option>
                 <option value="hotmart">Hotmart</option>
                 <option value="whop">Whop</option>
+                <option value="ghl">GoHighLevel (GHL)</option>
               </select>
             </label>
           </div>

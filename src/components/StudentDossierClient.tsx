@@ -399,6 +399,7 @@ export function StudentDossierClient({
                   <option value="manual">Manual / Beca</option>
                   <option value="hotmart">Hotmart</option>
                   <option value="whop">Whop</option>
+                  <option value="ghl">GoHighLevel (GHL)</option>
                 </select>
               </label>
             </div>

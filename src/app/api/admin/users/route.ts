@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       country?: string;
       role?: 'student' | 'mentor' | 'admin';
       status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
-      source?: 'hotmart' | 'whop' | 'manual';
+      source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
       planName?: string;
       expiresAt?: string | null;
       notes?: string;
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     country?: string;
     role?: 'student' | 'mentor' | 'admin';
     status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
-    source?: 'hotmart' | 'whop' | 'manual';
+    source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
     planName?: string;
     expiresAt?: string | null;
     notes?: string;
@@ -131,7 +131,7 @@ export async function PATCH(request: Request) {
     role?: 'student' | 'mentor' | 'admin';
     dailyAiLimitOverride?: number | null;
     status?: 'active' | 'past_due' | 'canceled' | 'expired' | 'refunded' | 'paused' | 'inactive';
-    source?: 'hotmart' | 'whop' | 'manual';
+    source?: 'hotmart' | 'whop' | 'ghl' | 'manual';
     planName?: string;
     expiresAt?: string | null;
     graceUntil?: string | null;

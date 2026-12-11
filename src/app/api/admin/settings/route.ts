@@ -63,6 +63,17 @@ export async function PUT(request: Request) {
   if ('ghl_send_membership_events' in body) {
     patch.ghl_send_membership_events = body.ghl_send_membership_events !== false;
   }
+  if ('ghl_inbound_enabled' in body) {
+    patch.ghl_inbound_enabled = body.ghl_inbound_enabled !== false;
+  }
+  if ('ghl_tag_pro' in body) {
+    patch.ghl_tag_pro =
+      String(body.ghl_tag_pro ?? '').trim().slice(0, 120) || 'activa genylab pro';
+  }
+  if ('ghl_tag_core' in body) {
+    patch.ghl_tag_core =
+      String(body.ghl_tag_core ?? '').trim().slice(0, 120) || 'activa genylab core';
+  }
   if ('hotmart_enabled' in body) patch.hotmart_enabled = body.hotmart_enabled !== false;
   if ('whop_enabled' in body) patch.whop_enabled = body.whop_enabled !== false;
   if ('renewal_url_hotmart' in body) {
@@ -131,6 +142,13 @@ export async function PUT(request: Request) {
     patch.genychart_ingest_secret = '';
   } else if (nextGcSecret !== '') {
     patch.genychart_ingest_secret = nextGcSecret;
+  }
+
+  const nextGhlInboundSecret = String(body.ghl_inbound_secret ?? '').trim();
+  if (body.clear_ghl_inbound_secret === true) {
+    patch.ghl_inbound_secret = '';
+  } else if (nextGhlInboundSecret !== '') {
+    patch.ghl_inbound_secret = nextGhlInboundSecret;
   }
 
   if (Object.keys(patch).length === 0) {

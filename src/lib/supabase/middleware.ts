@@ -7,6 +7,7 @@ const PUBLIC_PATHS = [
   '/api/auth/check-buyer',
   '/api/webhooks/hotmart',
   '/api/webhooks/whop',
+  '/api/webhooks/ghl',
   '/api/genychart/ingest',
   '/api/health',
   '/favicon.ico',
