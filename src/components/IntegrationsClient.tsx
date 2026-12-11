@@ -141,6 +141,7 @@ export function IntegrationsClient({
   const [simScenario, setSimScenario] = useState<
     'approve' | 'overdue' | 'cancel' | 'refund'
   >('approve');
+  const [simPlanName, setSimPlanName] = useState<'Geny Lab Pro' | 'Geny Lab Core'>('Geny Lab Pro');
   const [simEmail, setSimEmail] = useState('');
   const [simName, setSimName] = useState('');
 
@@ -419,6 +420,7 @@ export function IntegrationsClient({
         body: JSON.stringify({
           provider: simProvider,
           scenario: simScenario,
+          planName: simPlanName,
           email: simEmail,
           fullName: simName || undefined,
         }),
@@ -1214,6 +1216,19 @@ export function IntegrationsClient({
                 <option value="overdue">Pago atrasado (Entrar en gracia)</option>
                 <option value="cancel">Suscripción cancelada (Cortar acceso)</option>
                 <option value="refund">Reembolso / Contracargo (Revocar)</option>
+              </select>
+            </label>
+
+            <label>
+              Perfil / Plan
+              <select
+                value={simPlanName}
+                onChange={(e) =>
+                  setSimPlanName(e.target.value as 'Geny Lab Pro' | 'Geny Lab Core')
+                }
+              >
+                <option value="Geny Lab Pro">Geny Lab Pro</option>
+                <option value="Geny Lab Core">Geny Lab Core</option>
               </select>
             </label>
 

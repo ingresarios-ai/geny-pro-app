@@ -55,7 +55,7 @@ export default async function AdminAlumnosPage({
       stage: p.stage,
       status: m?.status || 'inactive',
       source: m?.source || 'manual',
-      planName: m?.plan_name || 'Geny Lab',
+      planName: m?.plan_name || 'Geny Lab Pro',
       expiresAt: m?.expires_at || null,
       graceUntil: m?.grace_until || null,
       activeDays: p.active_days_count || 0,

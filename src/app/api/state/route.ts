@@ -29,6 +29,8 @@ export async function GET() {
     exists: Boolean(appState && appState.state && Object.keys(appState.state as object).length > 0),
     state: appState?.state ?? null,
     profile,
+    planTier: access.tier,
+    planLabel: access.planLabel,
     membership: membership
       ? { status: membership.status, source: membership.source, plan_name: membership.plan_name, expires_at: membership.expires_at }
       : null,
@@ -71,6 +73,59 @@ export async function PUT(request: Request) {
   const access = evaluateMembershipAccess(profile, membership);
   if (!access.allowed || !profile) {
     return NextResponse.json({ error: access.reason, code: 'membership_inactive' }, { status: 403 });
+  }
+
+  if (access.tier === 'core') {
+    if (rawState.radar && typeof rawState.radar === 'object' && !Array.isArray(rawState.radar)) {
+      const radarObj = rawState.radar as Record<string, unknown>;
+      if (radarObj.uni !== 'top10' && radarObj.uni !== 'etf') {
+        radarObj.uni = 'top10';
+      }
+    }
+
+    const { data: existingAppState } = await supabase
+      .from('user_app_state')
+      .select('state, is_demo, reto21_closed_days')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    const existingState =
+      existingAppState?.state &&
+      typeof existingAppState.state === 'object' &&
+      !Array.isArray(existingAppState.state)
+        ? (existingAppState.state as Record<string, unknown>)
+        : null;
+    const existingJr =
+      existingState?.jr && typeof existingState.jr === 'object' && !Array.isArray(existingState.jr)
+        ? (existingState.jr as Record<string, unknown>)
+        : null;
+    const coreCompletedBefore = Boolean(
+      existingAppState &&
+        !existingAppState.is_demo &&
+        (existingAppState.reto21_closed_days >= 21 || Boolean(existingJr?.r21Done))
+    );
+
+    if (coreCompletedBefore && existingState && !rawState.ejemplo) {
+      const incomingR21 =
+        rawState.r21 && typeof rawState.r21 === 'object' && !Array.isArray(rawState.r21)
+          ? (rawState.r21 as Record<string, unknown>)
+          : {};
+      const incomingDias =
+        incomingR21.dias && typeof incomingR21.dias === 'object' && !Array.isArray(incomingR21.dias)
+          ? (incomingR21.dias as Record<string, Record<string, unknown>>)
+          : {};
+      const incomingClosed = Object.values(incomingDias).filter((d) => Boolean(d?.cerrado)).length;
+      if (Number(incomingR21.ciclo || 1) > 1 || incomingClosed < 21) {
+        if (existingState.r21) rawState.r21 = existingState.r21;
+        if (existingState.reto) rawState.reto = existingState.reto;
+      }
+      const nextJr =
+        rawState.jr && typeof rawState.jr === 'object' && !Array.isArray(rawState.jr)
+          ? (rawState.jr as Record<string, unknown>)
+          : {};
+      nextJr.r21Done = true;
+      rawState.jr = nextJr;
+    }
   }
 
   const rawClientDate = typeof body.clientDate === 'string' ? body.clientDate.trim() : '';

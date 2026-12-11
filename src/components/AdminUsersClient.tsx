@@ -4,7 +4,12 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { NativeDialog } from '@/components/NativeDialog';
-import { STATUS_LABELS } from '@/lib/membership';
+import {
+  PLAN_NAMES,
+  PLAN_OPTIONS,
+  STATUS_LABELS,
+  resolvePlanTier,
+} from '@/lib/membership';
 import {
   UserPlus,
   Download,
@@ -75,6 +80,7 @@ export function AdminUsersClient({
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter || 'all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [planFilter, setPlanFilter] = useState('all');
 
   const [createOpen, setCreateOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -90,6 +96,8 @@ export function AdminUsersClient({
   const [newCountry, setNewCountry] = useState('');
   const [newRole, setNewRole] = useState<'student' | 'mentor' | 'admin'>('student');
   const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop'>('manual');
+  const [newPlanName, setNewPlanName] = useState<string>(PLAN_NAMES.pro);
+  const [bulkPlanName, setBulkPlanName] = useState<string>(PLAN_NAMES.pro);
   const [newExpires, setNewExpires] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [sendInvite, setSendInvite] = useState(true);
@@ -121,10 +129,13 @@ export function AdminUsersClient({
 
       if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
       if (stageFilter !== 'all' && r.stage !== stageFilter) return false;
+      if (planFilter !== 'all' && resolvePlanTier(r.planName, r.role) !== planFilter) {
+        return false;
+      }
 
       return true;
     });
-  }, [initialRecords, query, statusFilter, sourceFilter, stageFilter]);
+  }, [initialRecords, query, statusFilter, sourceFilter, stageFilter, planFilter]);
 
   async function handleCreateUser(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -144,6 +155,7 @@ export function AdminUsersClient({
           role: newRole,
           status: 'active',
           source: newSource,
+          planName: newPlanName,
           expiresAt: newExpires ? new Date(newExpires + 'T23:59:59Z').toISOString() : null,
           password: newPassword || undefined,
           sendInviteEmail: sendInvite,
@@ -196,6 +208,7 @@ export function AdminUsersClient({
           country: parts[3] || '',
           status: 'active' as const,
           source: 'manual' as const,
+          planName: bulkPlanName,
           sendInviteEmail: false,
         };
       })
@@ -263,6 +276,7 @@ export function AdminUsersClient({
       'Telefono',
       'Pais',
       'Rol',
+      'Perfil / Plan',
       'Estado Membresia',
       'Origen',
       'Vencimiento',
@@ -284,6 +298,7 @@ export function AdminUsersClient({
         r.phone,
         r.country,
         r.role,
+        PLAN_NAMES[resolvePlanTier(r.planName, r.role)],
         r.status,
         r.source,
         r.expiresAt ? r.expiresAt.slice(0, 10) : 'Sin vencimiento',
@@ -397,6 +412,15 @@ export function AdminUsersClient({
               <option value="Graduado Reto 21">Graduado Reto 21</option>
             </select>
           </label>
+
+          <label>
+            Perfil / Plan
+            <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)}>
+              <option value="all">Todos los planes</option>
+              <option value="pro">Geny Lab Pro</option>
+              <option value="core">Geny Lab Core</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -436,13 +460,23 @@ export function AdminUsersClient({
                     </th>
 
                     <td data-label="Membresía">
-                      <span className={`badge ${r.status}`}>
-                        {STATUS_LABELS[r.status] || r.status}
-                      </span>
-                      <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>
-                        {r.source.toUpperCase()}
-                        {r.expiresAt ? ` · vence ${r.expiresAt.slice(0, 10)}` : ''}
-                      </div>
+                      {(() => {
+                        const tier = resolvePlanTier(r.planName, r.role);
+                        return (
+                          <>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                              <span className={`plan-pill ${tier}`}>{PLAN_NAMES[tier]}</span>
+                              <span className={`badge ${r.status}`}>
+                                {STATUS_LABELS[r.status] || r.status}
+                              </span>
+                            </div>
+                            <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                              {r.source.toUpperCase()}
+                              {r.expiresAt ? ` · vence ${r.expiresAt.slice(0, 10)}` : ''}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </td>
 
                     <td data-label="Etapa">
@@ -630,6 +664,21 @@ export function AdminUsersClient({
             </label>
           </div>
 
+          <label htmlFor="adm-new-plan">
+            Perfil de membresía
+            <select
+              id="adm-new-plan"
+              value={newPlanName}
+              onChange={(e) => setNewPlanName(e.target.value)}
+            >
+              {PLAN_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label} ({opt.summary})
+                </option>
+              ))}
+            </select>
+          </label>
+
           <div className="r2">
             <label htmlFor="adm-new-exp">
               Fecha de vencimiento (vacío = ilimitado)
@@ -685,6 +734,20 @@ export function AdminUsersClient({
           <p className="hint">
             Pega una línea por alumno con el formato: <b>Nombre, correo@ejemplo.com, +57300..., País</b> (solo el correo es obligatorio). Todos quedarán pre-autorizados con membresía activa inmediata.
           </p>
+          <label htmlFor="adm-bulk-plan">
+            Perfil de membresía para esta carga
+            <select
+              id="adm-bulk-plan"
+              value={bulkPlanName}
+              onChange={(e) => setBulkPlanName(e.target.value)}
+            >
+              {PLAN_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label} ({opt.summary})
+                </option>
+              ))}
+            </select>
+          </label>
           <textarea
             rows={8}
             value={csvText}

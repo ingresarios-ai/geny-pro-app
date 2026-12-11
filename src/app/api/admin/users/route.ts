@@ -92,7 +92,7 @@ export async function POST(request: Request) {
       role: item.role || 'student',
       status: item.status || 'active',
       source: item.source || 'manual',
-      planName: item.planName || 'Geny Lab',
+      planName: item.planName || 'Geny Lab Pro',
       expiresAt: item.expiresAt || null,
       notes: item.notes || '',
       password: item.password,
@@ -155,6 +155,7 @@ export async function PATCH(request: Request) {
       .update({
         ...(body.status ? { status: body.status } : {}),
         ...(body.role ? { role: body.role } : {}),
+        ...(body.planName !== undefined ? { plan_name: body.planName } : {}),
         ...(body.fullName !== undefined ? { full_name: body.fullName } : {}),
         ...(body.expiresAt !== undefined ? { expires_at: body.expiresAt || null } : {}),
         ...(body.notes !== undefined ? { notes: body.notes } : {}),
@@ -270,7 +271,7 @@ export async function PATCH(request: Request) {
         user_id: body.userId,
         status: nextStatus,
         source: body.source ?? curMem?.source ?? 'manual',
-        plan_name: body.planName ?? curMem?.plan_name ?? 'Geny Lab',
+        plan_name: body.planName ?? curMem?.plan_name ?? 'Geny Lab Pro',
         buyer_email: wantsEmailChange ? normalizedNewEmail : curMem?.buyer_email ?? curProf?.email ?? null,
         expires_at: body.expiresAt !== undefined ? body.expiresAt || null : curMem?.expires_at ?? null,
         grace_until:

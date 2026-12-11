@@ -96,6 +96,9 @@ window.bootGenyPro = function bootGenyPro(BOOT) {
     use: async (n) => n === 'db' ? db : n === 'user' ? user : n === 'mcp' ? mcp : n === 'sample' ? sample : null
   };
 
+  const isPro=()=>BOOT.planTier!=='core';
+  const planLabel=()=>BOOT.planLabel||(isPro()?'Geny Lab Pro':'Geny Lab Core');
+
   window.jrBump = function jrBump(k) {
     S.jr = S.jr || {};
     S.jr.n = S.jr.n || {};
@@ -123,8 +126,10 @@ db:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3
 up:'<path d="M3 20l6-6 4 4 8-9M15 9h6v6"/>',
 ok:'<path d="M5 12l5 5 9-10"/>',
 chart:'<path d="M4 19V5m0 14h16"/><path d="M8 14v-3m4 3V8m4 6v-4"/><path d="m7 9 5-4 4 3 4-5"/>',
+lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
 chev:'<path d="M9 5l7 7-7 7"/>'};
 const ic=(n,cls='',sw=1.8)=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const proPill=(txt='Exclusivo Pro')=>`<span class="pro-badge">${ic('lock','pro-ic',2.2)}${esc(txt)}</span>`;
 
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -710,7 +715,7 @@ progreso(){
   </div>
   <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 21</h2><span class="num muted">${S.reto.hechos.length}/21 misiones</span></div>
    <div class="days21">${Array.from({length:21},(_,i)=>`<div class="d21 ${i<S.reto.hechos.length?'on':i===S.reto.hechos.length&&!done?'today':''}" title="${esc(MISIONES[i])}">${i+1}</div>`).join('')}</div>
-   ${S.reto.hechos.length>=21?`<div class="mission"><h3>¡Reto 21 completado! 🏆</h3><p>Terminaste las 21 misiones. Ahora repite el ciclo PEDEM con metas más grandes.</p><button type="button" class="btn ghost sm" data-act="retoReset">Reiniciar reto</button></div>`:
+   ${S.reto.hechos.length>=21?`<div class="mission"><h3>¡Reto 21 completado! 🏆</h3><p>${isPro()?'Terminaste las 21 misiones. Puedes abrir un nuevo ciclo y repetir el método PEDEM con metas más grandes.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados sin perder tu historial.`}</p>${isPro()?`<button type="button" class="btn ghost sm" data-act="r21NewCycleConfirm">Iniciar Ciclo #${r21().ciclo+1}</button>`:`<button type="button" class="btn sm is-pro-locked" data-act="openPro" data-feat="reto21">Desbloquear ciclos ilimitados ${proPill('Exclusivo Pro')}</button>`}</div>`:
    `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Misión de hoy completada. Vuelve mañana por la siguiente.</span>':`<button type="button" class="btn" data-go="reto21">Abrir el día ${d} en la bitácora</button>`}</div>`}</div>`;
 }};
 
@@ -832,8 +837,46 @@ function endSesion(completa){
 }
 
 
+function openProModal(featureKey='general'){
+  const copyMap={
+    reto21:{
+      title:'Ciclos ilimitados del Reto 21',
+      desc:'En Geny Lab Core cuentas con 1 ciclo completo del Reto 21 para construir tu base. Con Geny Lab Pro puedes reiniciar nuevos ciclos las veces que necesites y comparar tu evolución en el historial.'
+    },
+    radar_top30:{
+      title:'Radar ampliado: Las 30 más líquidas',
+      desc:'Tu plan Core incluye Las 10 más líquidas y Solo ETF (20). Pasa a Geny Lab Pro para escanear las 30 acciones y ETF con mayor volumen de opciones.'
+    },
+    radar_top60:{
+      title:'Radar completo: Las 60 más líquidas',
+      desc:'Analiza todo el universo curado de 60 activos líquidos en un solo escaneo para encontrar setups de opciones cada semana.'
+    },
+    radar_mia:{
+      title:'Radar con tu lista personalizada',
+      desc:'Escanea tus propios tickers favoritos, guarda universos a tu medida y construye estrategias directo desde tu watchlist en Geny Lab Pro.'
+    },
+    general:{
+      title:'Desbloquea Geny Lab Pro completo',
+      desc:'Obtén acceso sin límites a todos los módulos de la plataforma para escalar tu operativa con disciplina y ventaja cuantitativa.'
+    }
+  };
+  const info=copyMap[featureKey]||copyMap.general;
+  const upg=BOOT.upgradeUrl?`<a href="${esc(BOOT.upgradeUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm">Pasar a Geny Lab Pro</a>`:'';
+  modal(`<div class="ph"><div class="pro-modal-head"><span class="g-eyebrow">EXCLUSIVO EN PRO</span><h2>${esc(info.title)}</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
+  <p style="margin:4px 0 14px;color:#D0DAE3;font-size:14px;line-height:1.5">${esc(info.desc)}</p>
+  <ul class="pro-modal-list">
+   <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 21 ilimitado:</b> repite ciclos todas las veces que necesites y conserva el historial de cada ciclo.</span></li>
+   <li>${ic('ok','pro-ok',2.4)}<span><b>Radar completo:</b> acceso a Las 30 y 60 más líquidas además de «Mi lista» personalizada.</span></li>
+   <li>${ic('ok','pro-ok',2.4)}<span><b>Acceso total Geny Lab:</b> todas las herramientas avanzadas de la plataforma sin restricciones.</span></li>
+  </ul>
+  ${!BOOT.upgradeUrl?'<p class="hint" style="margin:10px 0 0">Solicita el upgrade a <b>Geny Lab Pro</b> con tu asesor de INGRESARIOS.</p>':''}
+  <div class="inline" style="justify-content:flex-end;margin-top:16px">
+   <button type="button" class="btn sm ghost" data-act="close">${BOOT.upgradeUrl?'Seguir en Core':'Entendido'}</button>
+   ${upg}
+  </div>`);
+}
 /* ---------- Bitácora del Reto 21 ---------- */
-// S.r21 = {riesgoR, sel, dias:{1:{fecha, plan:{...}, rev:{...}, cerrado}}}
+// S.r21 = {riesgoR, sel, ciclo, historial, dias:{1:{fecha, plan:{...}, rev:{...}, cerrado}}}
 const REGLAS=[['sinstop','Operé sin stop'],['movistop','Moví el stop'],['sobreop','Sobreoperé'],['tamano','Tamaño excesivo'],['revancha','Revancha'],['fomo','Entré por FOMO'],['fuera','Fuera de mi horario o setup'],['riesgo','Pasé mi riesgo máximo del día']];
 const EMOS=['Calma','Confianza','Ansiedad','FOMO','Miedo','Revancha','Euforia','Frustración'];
 const SETUPS=['Geny Trend','Reditum Sniper','Ruptura','Reversión','Otro'];
@@ -850,8 +893,30 @@ function seedR21(){
     6:rv(1,8,'Parcial',['sobreop'],'Calma','Buen spread de crédito','Hice una operación de más','Máximo 3 operaciones')}};
 }
 function r21(){
-  if(!S.r21){S.r21={riesgoR:100,sel:1,dias:{}};(S.reto?.hechos||[]).forEach((f,i)=>{S.r21.dias[i+1]={fecha:f,cerrado:true,plan:{},rev:{}}})}
+  if(!S.r21){S.r21={riesgoR:100,sel:1,ciclo:1,historial:[],dias:{}};(S.reto?.hechos||[]).forEach((f,i)=>{S.r21.dias[i+1]={fecha:f,cerrado:true,plan:{},rev:{}}})}
+  S.r21.ciclo=Math.max(1,Number(S.r21.ciclo)||1);
+  if(!Array.isArray(S.r21.historial))S.r21.historial=[];
   return S.r21}
+function startNewRetoCycle(confirmed=false){
+  if(!isPro()){openProModal('reto21');return}
+  const R2=r21(),st=r21Stats();
+  if(!confirmed&&st.cerrados>0&&st.cerrados<21){
+    modal(`<div class="ph"><h2>¿Iniciar Ciclo #${R2.ciclo+1} del Reto 21?</h2><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
+    <p style="margin:6px 0 14px;color:#D0DAE3;font-size:14px">Llevas <b>${st.cerrados}/21 días</b> en el Ciclo #${R2.ciclo}. Si abres un nuevo ciclo, guardaremos el resumen actual en tu historial de ciclos y tus operaciones seguirán intactas en tu bitácora.</p>
+    <div class="inline" style="justify-content:flex-end">
+     <button type="button" class="btn sm ghost" data-act="close">Seguir en Ciclo #${R2.ciclo}</button>
+     <button type="button" class="btn sm" data-act="r21NewCycleConfirm">Sí, iniciar Ciclo #${R2.ciclo+1}</button>
+    </div>`);
+    return;
+  }
+  if(st.cerrados>0){
+    R2.historial.push({ciclo:R2.ciclo,inicio:S.reto?.inicio||today(),fin:today(),cerrados:st.cerrados,total:+st.total.toFixed(2),wr:Math.round(st.wr*100),n:st.n,dis:st.dis?+st.dis.toFixed(1):null});
+  }
+  R2.ciclo+=1;R2.dias={};R2.sel=1;
+  S.reto={inicio:today(),hechos:[]};
+  save();closeModal();render();
+  toast(`¡Ciclo #${R2.ciclo} del Reto 21 iniciado!`);
+}
 const r21Cerrados=()=>Object.values(r21().dias).filter(d=>d.cerrado).length;
 const r21Actual=()=>Math.min(21,r21Cerrados()+1);
 const r21Dia=n=>{const R2=r21();R2.dias[n]=R2.dias[n]||{fecha:'',cerrado:false,plan:{},rev:{}};return R2.dias[n]};
@@ -905,8 +970,13 @@ VIEWS.reto21=function(){
   if(p.riesgoMax&&dp<-p.riesgoMax)alertas.push(`Perdiste ${money(+(-dp).toFixed(2))}, más que tu riesgo máximo del día (${money(+p.riesgoMax)}).`);
   if(ts.some(t=>!t.stop&&t.tipo!=='opciones'))alertas.push('Hay operaciones sin stop registrado: el R se calcula con tu riesgo por operación por defecto.');
   const futuro=n=>n>act;
-  return `<div class="vhead"><div><h1>Bitácora Reto 21</h1><p>Un día, una misión: planeas antes de abrir, registras cada operación y cierras el día con tu revisión. Así se construye el hábito.</p></div>
-   <div class="inline"><button class="btn ghost sm" data-act="r21plantilla">Descargar plantilla Excel</button><button class="btn ghost sm" data-act="r21export">Exportar a Excel</button><button class="btn sm" data-act="r21import">Importar Excel o CSV</button></div></div>
+  const r21NewBtn=isPro()?`<button class="btn ghost sm" data-act="r21NewCycle">Nuevo ciclo</button>`:`<button class="btn ghost sm is-pro-locked" data-act="openPro" data-feat="reto21" title="Disponible en Geny Lab Pro">Nuevo ciclo ${proPill('Solo en Pro')}</button>`;
+  const r21DoneBanner=st.cerrados>=21?(isPro()
+    ?`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste el Ciclo #${R2.ciclo} del Reto 21! 🏆</h3><p>Cerraste los 21 días con disciplina y documentación. Cuando quieras, abre un nuevo ciclo y guarda este en tu historial.</p><button type="button" class="btn sm" data-act="r21NewCycleConfirm">Iniciar Ciclo #${R2.ciclo+1}</button></div>`
+    :`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste tu Reto 21! 🏆</h3><p>Terminaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Conservas todas tus métricas e historial aquí; da el salto a <b>Geny Lab Pro</b> para repetir ciclos ilimitados.</p><button type="button" class="btn sm is-pro-locked" data-act="openPro" data-feat="reto21">Repetir ciclos ilimitados ${proPill('Exclusivo Pro')}</button></div>`):'';
+  const r21HistPanel=R2.historial.length?`<div class="panel" style="margin-bottom:18px"><div class="ph"><h2>Historial de ciclos completados</h2><span class="tag">${R2.historial.length} ciclo${R2.historial.length===1?'':'s'}</span></div><div class="tbl"><table><thead><tr><th>Ciclo</th><th>Periodo</th><th class="n">Días</th><th class="n">Ops</th><th class="n">Acierto</th><th class="n">Disciplina</th><th class="n">P&amp;L</th></tr></thead><tbody>${[...R2.historial].reverse().map(h=>`<tr><td><b>Ciclo #${h.ciclo}</b></td><td class="num muted">${esc(h.inicio||'')} → ${esc(h.fin||'')}</td><td class="n">${h.cerrados}/21</td><td class="n">${h.n}</td><td class="n">${h.wr}%</td><td class="n">${h.dis?h.dis+'/10':'—'}</td><td class="n ${h.total>=0?'up':'down'}">${money(+Number(h.total||0).toFixed(2))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
+  return `<div class="vhead"><div><div class="inline" style="gap:10px;align-items:center"><h1>Bitácora Reto 21</h1><span class="tag num">${isPro()?`Ciclo #${R2.ciclo}`:'Ciclo 1 de 1 · Core'}</span></div><p>Un día, una misión: planeas antes de abrir, registras cada operación y cierras el día con tu revisión. Así se construye el hábito.</p></div>
+   <div class="inline">${r21NewBtn}<button class="btn ghost sm" data-act="r21plantilla">Descargar plantilla Excel</button><button class="btn ghost sm" data-act="r21export">Exportar a Excel</button><button class="btn sm" data-act="r21import">Importar Excel o CSV</button></div></div>
   <div class="stats">
    <div class="stat"><div class="k">Días cerrados</div><div class="v">${st.cerrados}/21</div></div>
    <div class="stat"><div class="k">P&amp;L del reto</div><div class="v ${st.total>=0?'up':'down'}">${money(+st.total.toFixed(2))}</div></div>
@@ -917,6 +987,8 @@ VIEWS.reto21=function(){
    <div class="stat"><div class="k">Disciplina media</div><div class="v">${st.dis?st.dis.toFixed(1)+'/10':'—'}</div></div>
    <div class="stat"><div class="k">Racha disciplinada</div><div class="v">${st.racha} día${st.racha===1?'':'s'}</div></div>
   </div>
+  ${r21DoneBanner}
+  ${r21HistPanel}
   <div class="panel" style="margin-bottom:18px"><div class="ph"><h2>Tus 21 días</h2><span class="muted" style="font-size:13px">Toca un día para ver su plan, sus operaciones y su revisión</span></div>
    <div class="r21grid">${st.dias.map(x=>{const fut=futuro(x.n),c=x.d.cerrado;
      return `<button class="r21d ${x.n===sel?'sel':''} ${c?'done':''} ${x.ops?(x.pnl>=0?'pos':'neg'):''}" data-act="r21sel" data-n="${x.n}" ${fut?'disabled':''} aria-pressed="${x.n===sel}" aria-label="Día ${x.n}${c?', cerrado':''}">
@@ -1201,7 +1273,7 @@ function openMePop(){
   const p=$('#pop'),me=$('#me');if(!p||!me)return;
   if(!p.hidden&&p.dataset.k==='me'){closePop();return}
   p.dataset.k='me';
-  p.innerHTML=`<h3>Mi cuenta</h3><div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;display:grid;gap:4px"><span style="color:var(--fg);font-weight:500">${esc(BOOT.email||'')}</span><span><span class="badge active">${esc(BOOT.membershipLabel||'Membresía activa')}</span></span></div><form class="f" data-form="meName"><label>¿Cómo te llamo?<input id="nombre" value="${esc(S.nombre)}" maxlength="30"></label><button type="button" class="btn sm" data-act="saveName">Guardar nombre</button></form><div class="inline" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="loadDemo">Cargar ejemplo</button><button type="button" class="btn sm ghost" data-act="askReset">Borrar mis datos</button></div><div class="inline" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);justify-content:space-between"><a href="/actualizar-clave" class="btn sm ghost">Cambiar clave</a><button type="button" class="btn sm danger" data-act="signOut">Cerrar sesión</button></div><p class="muted" style="font-size:11.5px;margin:10px 0 0">Sincronizado en la nube con tu cuenta Geny Lab.</p>`;
+  p.innerHTML=`<h3>Mi cuenta</h3><div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;display:grid;gap:6px"><span style="color:var(--fg);font-weight:500">${esc(BOOT.email||'')}</span><div class="inline" style="gap:6px"><span class="plan-pill ${isPro()?'pro':'core'}">${esc(planLabel())}</span><span class="badge active">${esc(BOOT.membershipLabel||'Membresía activa')}</span></div>${!isPro()?'<button type="button" class="btn sm ghost is-pro-locked" data-act="openPro" data-feat="general" style="justify-self:start">Mejorar a Geny Lab Pro</button>':''}</div><form class="f" data-form="meName"><label>¿Cómo te llamo?<input id="nombre" value="${esc(S.nombre)}" maxlength="30"></label><button type="button" class="btn sm" data-act="saveName">Guardar nombre</button></form><div class="inline" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="loadDemo">Cargar ejemplo</button><button type="button" class="btn sm ghost" data-act="askReset">Borrar mis datos</button></div><div class="inline" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);justify-content:space-between"><a href="/actualizar-clave" class="btn sm ghost">Cambiar clave</a><button type="button" class="btn sm danger" data-act="signOut">Cerrar sesión</button></div><p class="muted" style="font-size:11.5px;margin:10px 0 0">Sincronizado en la nube con tu cuenta Geny Lab.</p>`;
   p.hidden=false;me.setAttribute('aria-expanded','true');$('#bell')?.setAttribute('aria-expanded','false');
 }
 document.addEventListener('click',e=>{
@@ -1230,13 +1302,16 @@ document.addEventListener('click',e=>{
    r21export(){exportarReto()},r21plantilla(){plantilla()},
    r21R(){const v=+$('#r21-R').value;if(!(v>0)){toast('Escribe un monto mayor que cero');return}r21().riesgoR=v;save();render();toast('Riesgo por operación guardado')},
    r21geny(){go('geny');setTimeout(()=>{const q=$('#q');if(q){q.value='Analiza mi Reto 21: las reglas que más rompo, mis mejores y peores días y qué debo cambiar en los próximos días.';q.focus()}},60)},
+   r21NewCycle(){startNewRetoCycle(false)},
+   r21NewCycleConfirm(){startNewRetoCycle(true)},
+   openPro(){openProModal(b.dataset.feat||'general')},
    sesion(){startSesion(b.dataset.k)},nuevoTrade:tradeModal,diag:diagModal,
    diagBack(){S.diag.paso--;save();diagModal()},
    pedem(){S.pedem[b.dataset.k]=!S.pedem[b.dataset.k];save();render()},
    pedemReset(){Object.keys(S.pedem).forEach(k=>S.pedem[k]=false);save();render();toast('Nueva semana: empieza por Planear')},
    avanzarPlan(){const k=PEDEM.find(([k])=>!S.pedem[k]);if(!k){toast('Ciclo PEDEM completo esta semana. ¡Bien!');return}S.pedem[k[0]]=true;save();render();toast(`Paso “${k[1]}” marcado como hecho`)},
    mision(){if(!S.reto.hechos.includes(today()))S.reto.hechos.push(today());save();render();toast('Misión completada')},
-   retoReset(){S.reto={inicio:today(),hechos:[]};save();render()},
+   retoReset(){startNewRetoCycle(true)},
    del(){S[b.dataset.col]=S[b.dataset.col].filter(x=>x.id!==b.dataset.id);save();render();toast('Eliminado')},
    updMeta(){const v=parseFloat($('#upd-'+b.dataset.id).value);if(isNaN(v)){toast('Escribe un número para actualizar el avance');return}S.metas.find(m=>m.id===b.dataset.id).actual=v;save();render();toast('Avance actualizado')},
    score(){const c=S.checks[today()]||(S.checks[today()]={animo:0,energia:0,control:0,h:{}});c[b.dataset.k]=+b.dataset.n;save();render()},
@@ -1277,6 +1352,7 @@ document.addEventListener('submit',e=>{
     dd.rev={siguio:d.siguio,reglas:[...f.querySelectorAll('input[name=regla]:checked')].map(x=>x.value),emo:d.emo||'',disciplina:dis,bien:(d.bien||'').trim(),error:(d.error||'').trim(),leccion:(d.leccion||'').trim()};
     const nuevo=!dd.cerrado;dd.cerrado=true;
     if(nuevo){if(!S.reto.hechos.includes(dd.fecha))S.reto.hechos.push(dd.fecha);r21().sel=Math.min(21,n+1);if(!S.pedem.evaluar)S.pedem.evaluar=true}
+    if(r21Cerrados()>=21&&!S.ejemplo){S.jr=S.jr||{};S.jr.r21Done=true}
     toast(nuevo?`Día ${n} cerrado. ¡Misión cumplida!`:'Revisión actualizada')}
   }
   if(k==='trade'){const opc=d.tipo==='opciones',cred=opc&&(ESTRATEGIAS.find(([n])=>n===d.estrategia)||[])[1]==='c';S.trades.push({id:uid(),fecha:d.fecha||today(),tipo:d.tipo,activo:d.activo.trim().toUpperCase(),dir:opc?(cred?'short':'long'):d.dir,entrada:+d.entrada,salida:+d.salida,cantidad:+d.cantidad,stop:d.stop?+d.stop:null,mult:d.tipo==='acciones'?1:(+d.mult||(opc?100:1)),...(opc?{estrategia:d.estrategia,venc:d.venc||'',strikes:(d.strikes||'').trim()}:{}),setup:d.setup,plan:d.plan==='1',emo:d.emo,nota:d.nota});if(!S.pedem.documentar)S.pedem.documentar=true;closeModal();toast('Operación guardada en tu bitácora')}
@@ -2103,15 +2179,21 @@ addEventListener('resize',()=>{if(route()==='opciones')opcDraw()});
 I.radar='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>';
 const RD_N={SPY:'S&P 500',QQQ:'Nasdaq 100',IWM:'Russell 2000',DIA:'Dow Jones',TLT:'Bonos del Tesoro 20+ años',GLD:'Oro',SLV:'Plata',XLF:'Sector financiero',XLE:'Sector energía',XLK:'Sector tecnología',SMH:'Semiconductores',EEM:'Mercados emergentes',FXI:'China',HYG:'Bonos de alto rendimiento',KRE:'Bancos regionales',ARKK:'ARK Innovation',XBI:'Biotecnología',USO:'Petróleo',GDX:'Mineras de oro',EWZ:'Brasil',NVDA:'Nvidia',TSLA:'Tesla',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',META:'Meta',GOOGL:'Alphabet',AMD:'AMD',PLTR:'Palantir',NFLX:'Netflix',AVGO:'Broadcom',MU:'Micron',INTC:'Intel',BAC:'Bank of America',JPM:'JPMorgan',COIN:'Coinbase',MSTR:'Strategy',SOFI:'SoFi',UBER:'Uber',DIS:'Disney',BA:'Boeing',XOM:'Exxon Mobil',CVX:'Chevron',WMT:'Walmart',COST:'Costco',PYPL:'PayPal',CRM:'Salesforce',ORCL:'Oracle',QCOM:'Qualcomm',TSM:'TSMC',BABA:'Alibaba',NIO:'NIO',F:'Ford',GM:'General Motors',C:'Citigroup',WFC:'Wells Fargo',GS:'Goldman Sachs',PFE:'Pfizer',LLY:'Eli Lilly',UNH:'UnitedHealth',V:'Visa',HOOD:'Robinhood',SHOP:'Shopify'};
 const RD_ETF=['SPY','QQQ','IWM','DIA','TLT','GLD','SLV','XLF','XLE','XLK','SMH','EEM','FXI','HYG','KRE','ARKK','XBI','USO','GDX','EWZ'];
+const RD_T10=['SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL'];
 const RD_T30=['SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL','AMD','PLTR','NFLX','AVGO','MU','INTC','BAC','JPM','COIN','MSTR','SOFI','UBER','TLT','GLD','SLV','XLF','XLE','SMH','BABA','DIS'];
 const RD_T60=[...RD_T30,'DIA','EEM','FXI','HYG','KRE','ARKK','XBI','GDX','BA','XOM','CVX','WMT','COST','PYPL','CRM','ORCL','QCOM','TSM','NIO','F','GM','C','WFC','GS','PFE','LLY','UNH','V','HOOD','SHOP'];
+const RD_CORE_UNIS=['top10','etf'];
+const RD_UNIS=[['top10','Las 10 más líquidas',false],['etf','Solo ETF (20)',false],['top30','Las 30 más líquidas',true],['top60','Las 60 más líquidas',true],['mia','Mi lista',true]];
 const RD={rows:{},earn:{},at:'',src:'',busy:false,done:0,total:0,err:''};
 try{const c=JSON.parse(localStorage.getItem('genyRadar:'+(BOOT.userId||'anon')));if(c&&c.rows){RD.rows=c.rows;RD.earn=c.earn||{};RD.at=c.at||'';RD.src=c.src||''}}catch(e){}
 const rdSave=()=>{try{localStorage.setItem('genyRadar:'+(BOOT.userId||'anon'),JSON.stringify({rows:RD.rows,earn:RD.earn,at:RD.at,src:RD.src}))}catch(e){}};
-function rdPref(){if(!S.radar)S.radar={f:'d',uni:'top30',fb:'all',fk:'all',noE:false,lista:''};return S.radar}
+function rdPref(){if(!S.radar)S.radar={f:'d',uni:isPro()?'top30':'top10',fb:'all',fk:'all',noE:false,lista:''};if(!isPro()&&!RD_CORE_UNIS.includes(S.radar.uni))S.radar.uni='top10';return S.radar}
 function rdUni(){const p=rdPref();
-  if(p.uni==='mia'){const l=[...new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean))].slice(0,40);return l}
-  return p.uni==='etf'?RD_ETF:p.uni==='top60'?RD_T60:RD_T30}
+  if(p.uni==='mia'){if(!isPro())return RD_T10;const l=[...new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean))].slice(0,40);return l}
+  if(p.uni==='top10')return RD_T10;
+  if(p.uni==='etf')return RD_ETF;
+  if(!isPro())return RD_T10;
+  return p.uni==='top60'?RD_T60:RD_T30}
 const rdFri=min=>{let d=min;for(let i=0;i<7;i++){if(new Date(Date.now()+d*864e5).getDay()===5)break;d++}return d};
 function rdEma(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
 function rdTrend(c,nf,ns,flat){
@@ -2189,12 +2271,13 @@ VIEWS.radar=function(){
    <div class="inline"><button class="btn sm ghost" data-rd="geny" ${L.length?'':'disabled'}>Pedirle a Geny el plan de la semana</button><button class="btn" data-rd="scan" ${RD.busy?'disabled':''}>${RD.busy?'Escaneando…':all?'Volver a escanear':'Escanear el mercado'}</button></div></div>
   <div class="panel" style="margin-bottom:18px"><div class="rd-ctl">
     <div>Marco de tiempo<div class="tfs" role="group" aria-label="Marco de tiempo">${tf([['d','Diario · operar a 3 o 4 semanas'],['w','Semanal · operar a 6 u 8 semanas']],p.f,'f')}</div></div>
-    <label>Universo<select id="rd-uni">${[['top30','Las 30 más líquidas'],['top60','Las 60 más líquidas'],['etf','Solo ETF (20)'],['mia','Mi lista']].map(([v,l])=>`<option value="${v}" ${p.uni===v?'selected':''}>${l}</option>`).join('')}</select></label>
-    ${p.uni==='mia'?`<label>Mis símbolos, separados por coma<input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="AAPL, NVDA, SPY" style="width:240px"></label>`:''}
+    <div>Universo<div class="tfs rd-uni-group" role="group" aria-label="Universo">${RD_UNIS.map(([v,l,proOnly])=>proOnly&&!isPro()?`<button type="button" class="is-pro-locked" data-rd="uniLocked" data-v="${v}" aria-disabled="true" title="Disponible en Geny Lab Pro">${l} ${proPill('Solo en Pro')}</button>`:`<button type="button" data-rd="uni" data-v="${v}" aria-pressed="${p.uni===v}">${l}</button>`).join('')}</div></div>
+    ${isPro()&&p.uni==='mia'?`<label>Mis símbolos, separados por coma<input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="AAPL, NVDA, SPY" style="width:240px"></label>`:''}
     <div>Sesgo<div class="tfs" role="group" aria-label="Sesgo">${tf([['all','Todos'],['a','Alcistas'],['b','Bajistas'],['n','Laterales']],p.fb,'fb')}</div></div>
     <div>Tipo de estrategia<div class="tfs" role="group" aria-label="Tipo de estrategia">${tf([['all','Todas'],['c','Comprar prima'],['v','Vender prima']],p.fk,'fk')}</div></div>
     <label class="ck"><input type="checkbox" id="rd-noe" ${p.noE?'checked':''}>Ocultar las que reportan resultados antes de vencer</label>
    </div>
+   ${!isPro()?`<div class="rd-core-note"><span>Plan <b>${esc(planLabel())}</b>: acceso a <b>Las 10 más líquidas</b> y <b>Solo ETF (20)</b>. Desbloquea hasta 60 activos y listas personalizadas con <b>Geny Lab Pro</b>.</span><button type="button" class="btn sm ghost" data-act="openPro" data-feat="radar_top30">Ver beneficios Pro</button></div>`:''}
    ${RD.busy?`<div class="rd-prog" aria-live="polite"><span id="rdTxt">Leyendo ${RD.done} de ${RD.total}…</span><div class="bar"><i id="rdBar" style="width:${RD.total?RD.done/RD.total*100:0}%;background:var(--lime);transition:none"></i></div></div>`:''}
    ${RD.err?`<p class="r21alert" style="margin:14px 0 0">${esc(RD.err)}</p>`:''}
    ${RD.at&&!RD.busy?`<p class="hint" style="margin-top:12px">Último escaneo: ${new Date(RD.at).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. Precios de cierre diario (${esc(RD.src||'Yahoo Finance')}); ${all} de ${u.length} símbolos de este universo con datos.</p>`:''}
@@ -2234,7 +2317,7 @@ async function rdScan(){
   const work=async()=>{while(q.length&&!stop)await step(q.shift())};
   await step(q.shift());   // la primera llamada pide el permiso; las demás van de a tres
   if(!stop)await Promise.all([work(),work(),work()]);
-  if(!stop){try{const r=await mcp.callTool('FMP','calendar',{endpoint:'earnings-calendar',from_date:today(),to_date:daysAgo(-62),symbols:[...new Set([...RD_T60,...list])].slice(0,75).join(',')});
+  if(!stop){try{const ernSyms=isPro()?[...new Set([...RD_T60,...list])]:[...new Set([...RD_T10,...RD_ETF,...list])];const r=await mcp.callTool('FMP','calendar',{endpoint:'earnings-calendar',from_date:today(),to_date:daysAgo(-62),symbols:ernSyms.slice(0,75).join(',')});
     const set=new Set([...RD_T60,...RD_ETF,...list]),e={};(Array.isArray(r?.payload)?r.payload:[]).forEach(x=>{const s=x.symbol,d=String(x.date||'').slice(0,10);if(set.has(s)&&d>=today()&&(!e[s]||d<e[s]))e[s]=d});RD.earn=e}catch(e){}}
   RD.busy=false;RD.at=new Date().toISOString();
   RD.err=stop?RD_MSG[stop]:fail>=list.length?'No pude leer ningún símbolo. Espera un minuto y vuelve a escanear.':fail?`No pude leer ${fail} símbolo${fail===1?'':'s'}; el resto está al día.`:'';
@@ -2251,14 +2334,16 @@ document.addEventListener('click',e=>{
   const b=t.closest('[data-rd]');if(!b)return;const p=rdPref(),a=b.dataset.rd;
   if(a==='scan')rdScan();
   else if(a==='abrir')rdAbrir(b.dataset.s);
+  else if(a==='uni'){const v=b.dataset.v;if(!isPro()&&!RD_CORE_UNIS.includes(v)){openProModal('radar_'+v);return}p.uni=v;save();render()}
+  else if(a==='uniLocked'){openProModal('radar_'+(b.dataset.v||'top30'))}
   else if(a==='geny'){const L=rdLista().slice(0,5);if(!L.length)return;const dn={a:'alcista',b:'bajista',n:'lateral'};
     const t=`Este es mi radar de opciones en marco ${p.f==='w'?'semanal':'diario'}. ${L.map(({m,k},i)=>`${i+1}) ${m.s} a ${m.px.toFixed(2)}: diario ${dn[(m.td||{dir:'n'}).dir]}, semanal ${dn[(m.tw||{dir:'n'}).dir]}, rango de volatilidad ${m.vr}, movimiento esperado ±${k.em.toFixed(2)} a ${k.dte} días, estrategia sugerida ${k.tpl}${k.ern?', reporta resultados el '+rdFd(k.ern):''}, puntaje ${k.score}`).join('. ')}. Ayúdame a convertirlo en mi plan PEDEM de la semana: qué vigilar en cada una, cuánto arriesgar por operación y qué NO debo hacer.`;
     go('geny');setTimeout(()=>{const q=$('#q');if(q){q.value=t;q.focus()}},60)}
   else if(['f','fb','fk'].includes(a)){p[a]=b.dataset.v;save();render()}
 });
 document.addEventListener('change',e=>{
-  const id=e.target.id;if(id!=='rd-uni'&&id!=='rd-noe'&&id!=='rd-lista')return;const p=rdPref();
-  if(id==='rd-uni')p.uni=e.target.value;else if(id==='rd-noe')p.noE=e.target.checked;else p.lista=e.target.value.toUpperCase().slice(0,300);
+  const id=e.target.id;if(id!=='rd-noe'&&id!=='rd-lista')return;const p=rdPref();
+  if(id==='rd-noe')p.noE=e.target.checked;else p.lista=e.target.value.toUpperCase().slice(0,300);
   save();render()});
 
   addEventListener('hashchange', () => {

@@ -30,17 +30,17 @@ export default async function HomePage() {
 
   const fullName = profile?.full_name || user.email?.split('@')[0] || 'Trader';
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
-  const sourceLabels: Record<string, string> = {
-    hotmart: 'Hotmart',
-    whop: 'Whop',
-    manual: 'Acceso directo',
-  };
   const membershipLabel =
     profile?.role === 'admin'
       ? 'Super Admin'
       : profile?.role === 'mentor'
         ? 'Mentor'
-        : `${access.statusLabel} · ${sourceLabels[access.source] || access.source}`;
+        : `${access.planLabel} · ${access.statusLabel}`;
+  const upgradeUrl =
+    portalLinks?.support_whatsapp_url ||
+    portalLinks?.renewal_url_whop ||
+    portalLinks?.renewal_url_hotmart ||
+    '';
 
   const initialState =
     appState?.state &&
@@ -57,6 +57,9 @@ export default async function HomePage() {
       firstName={firstName}
       role={profile?.role || 'student'}
       membershipLabel={membershipLabel}
+      planTier={access.tier}
+      planLabel={access.planLabel}
+      upgradeUrl={upgradeUrl}
       isGracePeriod={access.isGracePeriod}
       graceEndsAt={access.graceEndsAt}
       renewalUrlWhop={portalLinks?.renewal_url_whop || ''}

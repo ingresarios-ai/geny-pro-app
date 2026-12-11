@@ -18,6 +18,9 @@ export interface GenyProAppProps {
   firstName: string;
   role: string;
   membershipLabel: string;
+  planTier: 'core' | 'pro';
+  planLabel: string;
+  upgradeUrl: string;
   isGracePeriod: boolean;
   graceEndsAt: string | null;
   renewalUrlWhop: string;
@@ -31,6 +34,9 @@ export function GenyProApp({
   firstName,
   role,
   membershipLabel,
+  planTier,
+  planLabel,
+  upgradeUrl,
   isGracePeriod,
   graceEndsAt,
   renewalUrlWhop,
@@ -51,10 +57,13 @@ export function GenyProApp({
         firstName,
         role,
         membershipLabel,
+        planTier,
+        planLabel,
+        upgradeUrl,
         initialState,
       });
     }
-  }, [userId, email, firstName, role, membershipLabel, initialState]);
+  }, [userId, email, firstName, role, membershipLabel, planTier, planLabel, upgradeUrl, initialState]);
 
   const isStaff = role === 'admin' || role === 'mentor';
   const renewLink = renewalUrlWhop || renewalUrlHotmart;
@@ -243,7 +252,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261210a"
+        src="/geny-engine.js?v=20261211a"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {
@@ -253,6 +262,9 @@ export function GenyProApp({
               firstName,
               role,
               membershipLabel,
+              planTier,
+              planLabel,
+              upgradeUrl,
               initialState,
             });
           }

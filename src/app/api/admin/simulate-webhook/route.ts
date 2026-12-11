@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     scenario?: 'approve' | 'overdue' | 'cancel' | 'refund';
     email?: string;
     fullName?: string;
+    planName?: string;
   };
   try {
     body = await request.json();
@@ -88,7 +89,9 @@ export async function POST(request: Request) {
     fullName: body.fullName || 'Alumno Prueba',
     status,
     source: provider,
-    planName: `Geny Lab · ${provider === 'whop' ? 'Whop' : 'Hotmart'}`,
+    planName:
+      body.planName?.trim() ||
+      `Geny Lab Pro · ${provider === 'whop' ? 'Whop' : 'Hotmart'}`,
     graceUntil,
     sendInviteEmail: false,
     eventName: internalEventMap[scenario],

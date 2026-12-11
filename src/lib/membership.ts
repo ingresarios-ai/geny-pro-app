@@ -3,6 +3,44 @@ import type { MembershipRow, ProfileRow } from '@/lib/database.types';
 export const STATE_SUMMARY_COLS =
   'user_id, is_demo, diag_completed, reto21_closed_days, trades_count, total_pnl, win_rate, plan_adherence, movements_count, savings_rate, goals_count, checkins_count, mindset_sessions_count, saved_strategies_count, radar_scans_count, ideas_built_count, geny_messages_count, general_score, updated_at' as const;
 
+export type MembershipTier = 'core' | 'pro';
+
+export const PLAN_NAMES: Record<MembershipTier, string> = {
+  core: 'Geny Lab Core',
+  pro: 'Geny Lab Pro',
+};
+
+export const PLAN_OPTIONS = [
+  {
+    value: 'Geny Lab Pro',
+    tier: 'pro' as const,
+    label: 'Geny Lab Pro',
+    summary: 'Acceso total · Reto 21 ilimitado · Radar completo',
+  },
+  {
+    value: 'Geny Lab Core',
+    tier: 'core' as const,
+    label: 'Geny Lab Core',
+    summary: '1 ciclo Reto 21 · Radar Top 10 y ETF (20)',
+  },
+] as const;
+
+export function resolvePlanTier(
+  planName?: string | null,
+  role?: string | null
+): MembershipTier {
+  if (role === 'admin' || role === 'mentor') return 'pro';
+  if (/\bcore\b/i.test(String(planName || ''))) return 'core';
+  return 'pro';
+}
+
+export function normalizePlanName(planName?: string | null): string {
+  const clean = String(planName || '').trim();
+  if (/\bcore\b/i.test(clean)) return PLAN_NAMES.core;
+  if (!clean || /^geny\s*(pro|lab)$/i.test(clean)) return PLAN_NAMES.pro;
+  return clean.slice(0, 80);
+}
+
 export interface MembershipAccessEvaluation {
   allowed: boolean;
   isGracePeriod: boolean;
@@ -11,6 +49,8 @@ export interface MembershipAccessEvaluation {
   statusLabel: string;
   source: string;
   reason: string;
+  tier: MembershipTier;
+  planLabel: string;
 }
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -25,8 +65,15 @@ export const STATUS_LABELS: Record<string, string> = {
 
 export function evaluateMembershipAccess(
   profile: Pick<ProfileRow, 'role'> | null,
-  membership: Pick<MembershipRow, 'status' | 'source' | 'expires_at' | 'grace_until'> | null
+  membership:
+    | (Pick<MembershipRow, 'status' | 'source' | 'expires_at' | 'grace_until'> & {
+        plan_name?: string | null;
+      })
+    | null
 ): MembershipAccessEvaluation {
+  const tier = resolvePlanTier(membership?.plan_name, profile?.role);
+  const planLabel = PLAN_NAMES[tier];
+
   if (profile && (profile.role === 'admin' || profile.role === 'mentor')) {
     return {
       allowed: true,
@@ -36,6 +83,8 @@ export function evaluateMembershipAccess(
       statusLabel: profile.role === 'admin' ? 'Administrador' : 'Mentor',
       source: membership?.source || 'manual',
       reason: 'Rol administrativo',
+      tier: 'pro',
+      planLabel: PLAN_NAMES.pro,
     };
   }
 
@@ -48,6 +97,8 @@ export function evaluateMembershipAccess(
       statusLabel: STATUS_LABELS.inactive,
       source: 'manual',
       reason: 'No encontramos una membresía asociada a este correo.',
+      tier,
+      planLabel,
     };
   }
 
@@ -65,6 +116,8 @@ export function evaluateMembershipAccess(
         statusLabel: STATUS_LABELS.expired,
         source,
         reason: 'Tu período de membresía ha finalizado.',
+        tier,
+        planLabel,
       };
     }
     return {
@@ -75,6 +128,8 @@ export function evaluateMembershipAccess(
       statusLabel: STATUS_LABELS.active,
       source,
       reason: 'Membresía activa',
+      tier,
+      planLabel,
     };
   }
 
@@ -88,6 +143,8 @@ export function evaluateMembershipAccess(
         statusLabel: STATUS_LABELS.past_due,
         source,
         reason: 'Pago pendiente dentro del período de gracia.',
+        tier,
+        planLabel,
       };
     }
     return {
@@ -98,6 +155,8 @@ export function evaluateMembershipAccess(
       statusLabel: 'Suspendida por falta de pago',
       source,
       reason: 'El período de gracia para actualizar tu pago ha vencido.',
+      tier,
+      planLabel,
     };
   }
 
@@ -117,6 +176,8 @@ export function evaluateMembershipAccess(
     statusLabel: STATUS_LABELS[status] || status,
     source,
     reason: reasons[status] || 'Membresía inactiva.',
+    tier,
+    planLabel,
   };
 }
 

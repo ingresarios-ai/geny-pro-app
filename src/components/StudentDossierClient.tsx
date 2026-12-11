@@ -10,7 +10,12 @@ import type {
   UserAppStateRow,
   UserEventRow,
 } from '@/lib/database.types';
-import { STATUS_LABELS } from '@/lib/membership';
+import {
+  PLAN_NAMES,
+  PLAN_OPTIONS,
+  STATUS_LABELS,
+  resolvePlanTier,
+} from '@/lib/membership';
 import {
   ArrowLeft,
   MessageCircle,
@@ -77,6 +82,9 @@ export function StudentDossierClient({
   );
   const [status, setStatus] = useState(membership?.status || 'inactive');
   const [source, setSource] = useState(membership?.source || 'manual');
+  const [planName, setPlanName] = useState<string>(
+    PLAN_NAMES[resolvePlanTier(membership?.plan_name, profile.role)]
+  );
   const [expiresAt, setExpiresAt] = useState(
     membership?.expires_at ? membership.expires_at.slice(0, 10) : ''
   );
@@ -145,6 +153,7 @@ export function StudentDossierClient({
           dailyAiLimitOverride: aiLimit === '' ? null : Number(aiLimit),
           status,
           source,
+          planName,
           expiresAt: expiresAt ? new Date(expiresAt + 'T23:59:59Z').toISOString() : null,
           newPassword: newPassword || undefined,
         }),
@@ -263,7 +272,10 @@ export function StudentDossierClient({
       <div className="adm-kpis">
         <div className="adm-kpi">
           <span className="lbl">Membresía</span>
-          <span className="val" style={{ fontSize: 19 }}>
+          <span className="val" style={{ fontSize: 19, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className={`plan-pill ${resolvePlanTier(planName, role)}`}>
+              {PLAN_NAMES[resolvePlanTier(planName, role)]}
+            </span>
             <span className={`badge ${status}`}>{STATUS_LABELS[status] || status}</span>
           </span>
           <span className="sub">Origen: {source.toUpperCase()}</span>
@@ -409,6 +421,21 @@ export function StudentDossierClient({
             </div>
 
             <div className="r2">
+              <label>
+                Perfil de membresía
+                <select
+                  value={planName}
+                  onChange={(e) => setPlanName(e.target.value)}
+                  disabled={!isAdmin}
+                >
+                  {PLAN_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} ({opt.summary})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <label>
                 Cuota diaria IA personalizada
                 <input
