@@ -33,7 +33,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'mentor';
+  const isAdmin = profile?.role === 'admin';
+  if (!isAdmin) {
+    return NextResponse.json(
+      {
+        error: 'GenyChart está temporalmente disponible solo para administradores.',
+        code: 'genychart_admin_only',
+      },
+      { status: 403 }
+    );
+  }
   let force = false;
   try {
     const body = (await request.json()) as { force?: boolean };

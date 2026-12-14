@@ -199,6 +199,16 @@ export async function GET(request: Request) {
     );
   }
 
+  if (profile?.role !== 'admin') {
+    return NextResponse.json(
+      {
+        error: 'GenyChart está temporalmente disponible solo para administradores.',
+        code: 'genychart_admin_only',
+      },
+      { status: 403 }
+    );
+  }
+
   const url = new URL(request.url);
   const instrument = String(url.searchParams.get('instrument') || 'MES').trim() || 'MES';
   const yahooSymbol = getYahooFuturesSymbol(instrument);

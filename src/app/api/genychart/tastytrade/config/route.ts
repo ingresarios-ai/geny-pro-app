@@ -46,6 +46,18 @@ async function requireMember() {
     };
   }
 
+  if (profile?.role !== 'admin') {
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error: 'GenyChart está temporalmente disponible solo para administradores.',
+          code: 'genychart_admin_only',
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
   return { supabase, user };
 }
 

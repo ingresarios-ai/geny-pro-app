@@ -47,7 +47,7 @@ export function ExpiringSoonBanner({
   const modulesText =
     planTier === 'core'
       ? 'tu bitácora, Radar y tu progreso del Reto 21'
-      : 'tu bitácora, Radar, GenyChart y tu progreso del Reto 21';
+      : 'tu bitácora, Radar, estrategias y tu progreso del Reto 21';
 
   return (
     <div

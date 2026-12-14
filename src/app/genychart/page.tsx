@@ -44,6 +44,9 @@ export default async function GenyChartPage() {
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
   const role = profile?.role || 'student';
   const isAdmin = role === 'admin';
+  if (!isAdmin) {
+    redirect('/');
+  }
   const renewLink = portalLinks?.renewal_url_whop || portalLinks?.renewal_url_hotmart || '';
   const showExpiringBanner =
     !access.isGracePeriod &&
