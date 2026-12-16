@@ -1,12 +1,23 @@
+import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient, hasServiceRole } from '@/lib/supabase/server';
-import { IntegrationsClient } from '@/components/IntegrationsClient';
+import { IntegrationsClient, type IntegrationsTab } from '@/components/IntegrationsClient';
 import { resolvePublicAppUrl } from '@/lib/app-url';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminIntegracionesPage() {
+const VALID_TABS: readonly IntegrationsTab[] = ['ghl', 'pasarelas', 'ia', 'genychart', 'logs'];
+
+export default async function AdminIntegracionesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const sp = await searchParams;
+  const initialTab: IntegrationsTab = VALID_TABS.includes(sp.tab as IntegrationsTab)
+    ? (sp.tab as IntegrationsTab)
+    : 'ghl';
   const supabase = await createClient();
   const {
     data: { user },
@@ -79,21 +90,24 @@ export default async function AdminIntegracionesPage() {
   const gcTotalBars = (gcDays || []).reduce((acc, d) => acc + (d.bar_count || 0), 0);
 
   return (
-    <IntegrationsClient
-      isAdmin={true}
-      appOrigin={detectedOrigin}
-      initialSettings={maskedSettings}
-      secretFlags={secretFlags}
-      initialLogs={logs || []}
-      envStatus={envStatus}
-      genychartStatus={{
-        sync: gcSync || null,
-        instruments: gcInstruments,
-        datesCount: gcDates.length,
-        latestDate: gcDates[gcDates.length - 1] || null,
-        totalBars: gcTotalBars,
-      }}
-    />
+    <Suspense fallback={null}>
+      <IntegrationsClient
+        isAdmin={true}
+        initialTab={initialTab}
+        appOrigin={detectedOrigin}
+        initialSettings={maskedSettings}
+        secretFlags={secretFlags}
+        initialLogs={logs || []}
+        envStatus={envStatus}
+        genychartStatus={{
+          sync: gcSync || null,
+          instruments: gcInstruments,
+          datesCount: gcDates.length,
+          latestDate: gcDates[gcDates.length - 1] || null,
+          totalBars: gcTotalBars,
+        }}
+      />
+    </Suspense>
   );
 }
 

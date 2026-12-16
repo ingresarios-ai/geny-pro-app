@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { AppSettingsRow, GenyChartSyncStateRow, WebhookLogRow } from '@/lib/database.types';
 import { DEFAULT_GENYCHART_DRIVE_API_URL } from '@/lib/genychart-shared';
 import { NativeDialog } from '@/components/NativeDialog';
@@ -41,8 +41,38 @@ const ALL_PRESET_MODELS: string[] = [
   ...CLAUDE_MODELS.map((m) => m.value),
 ];
 
+export type IntegrationsTab = 'ghl' | 'pasarelas' | 'ia' | 'genychart' | 'logs';
+
+const TAB_HEADERS: Record<IntegrationsTab, { title: string; subtitle: string }> = {
+  ghl: {
+    title: 'GoHighLevel (GHL)',
+    subtitle:
+      'Webhooks entrantes para activar cuentas Pro/Core y seguimiento automático hacia tus workflows.',
+  },
+  pasarelas: {
+    title: 'Pasarelas de Pago (Hotmart y Whop)',
+    subtitle: 'Configura tus llaves webhook de cobro, renovaciones automáticas y días de gracia.',
+  },
+  ia: {
+    title: 'Soporte, Renovación y Geny IA',
+    subtitle:
+      'Enlaces de soporte WhatsApp, URLs de renovación, cuotas diarias, modelos y API Keys de IA y Radar.',
+  },
+  genychart: {
+    title: 'GenyChart · Datos de Mercado',
+    subtitle:
+      'Conexión con Google Apps Script (Drive) y endpoint directo para el VPS de NinjaTrader 8.',
+  },
+  logs: {
+    title: 'Simulador y Registro de Webhooks',
+    subtitle:
+      'Prueba eventos de compra o tags sin pagos reales y audita los registros de Hotmart, Whop y GHL.',
+  },
+};
+
 export function IntegrationsClient({
   isAdmin,
+  initialTab = 'ghl',
   appOrigin,
   initialSettings,
   secretFlags,
@@ -51,6 +81,7 @@ export function IntegrationsClient({
   genychartStatus,
 }: {
   isAdmin: boolean;
+  initialTab?: IntegrationsTab;
   appOrigin: string;
   initialSettings: AppSettingsRow | null;
   secretFlags: {
@@ -80,9 +111,20 @@ export function IntegrationsClient({
   };
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab') as IntegrationsTab | null;
+  const activeTab: IntegrationsTab =
+    tabParam && ['ghl', 'pasarelas', 'ia', 'genychart', 'logs'].includes(tabParam)
+      ? tabParam
+      : initialTab;
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    setFeedback('');
+    setErrorMsg('');
+  }, [activeTab]);
 
   // Editable settings state
   const [ghlEnabled, setGhlEnabled] = useState(Boolean(initialSettings?.ghl_enabled));
@@ -474,83 +516,85 @@ export function IntegrationsClient({
     <div>
       <div className="vhead" style={{ marginTop: 0 }}>
         <div>
-          <h1>Pasarelas, GoHighLevel e IA</h1>
-          <p>
-            Controla desde aquí el webhook de seguimiento hacia GHL, las llaves de Hotmart y Whop, y los parámetros globales de Geny Lab.
-          </p>
+          <h1>{TAB_HEADERS[activeTab].title}</h1>
+          <p>{TAB_HEADERS[activeTab].subtitle}</p>
         </div>
       </div>
 
       {feedback ? <p className="r21ok">{feedback}</p> : null}
       {errorMsg ? <p className="r21alert">{errorMsg}</p> : null}
 
-      {/* Estado de llaves de conexión */}
-      <div className="panel" style={{ marginBottom: 18 }}>
-        <div className="ph" style={{ marginBottom: 10 }}>
-          <h2>Estado de Conexiones (Panel Admin + Vercel)</h2>
-        </div>
-        <div className="inline" style={{ gap: 12 }}>
-          <span className={`badge ${envStatus.supabaseServiceRole ? 'active' : 'past_due'}`}>
-            {envStatus.supabaseServiceRole ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
-            SUPABASE_SERVICE_ROLE_KEY:{' '}
-            {envStatus.supabaseServiceRole ? 'Conectada (Vercel)' : 'Pendiente agregar en Vercel'}
-          </span>
+      {activeTab !== 'logs' ? (
+        <form onSubmit={handleSaveSettings}>
+          {activeTab === 'ia' ? (
+            <div className="panel" style={{ marginBottom: 18 }}>
+              <div className="ph" style={{ marginBottom: 10 }}>
+                <h2>Estado de Conexiones (Panel Admin + Vercel)</h2>
+              </div>
+              <div className="inline" style={{ gap: 12 }}>
+                <span className={`badge ${envStatus.supabaseServiceRole ? 'active' : 'past_due'}`}>
+                  {envStatus.supabaseServiceRole ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                  SUPABASE_SERVICE_ROLE_KEY:{' '}
+                  {envStatus.supabaseServiceRole ? 'Conectada (Vercel)' : 'Pendiente agregar en Vercel'}
+                </span>
 
-          <span
-            className={`badge ${
-              geminiConnected ? 'active' : anyAiConnected ? 'paused' : 'past_due'
-            }`}
-          >
-            {geminiConnected ? (
-              <CheckCircle2 size={14} />
-            ) : anyAiConnected ? null : (
-              <AlertTriangle size={14} />
-            )}
-            Google Gemini (Mi Geny):{' '}
-            {secretFlags.hasGeminiApiKey
-              ? 'Conectada (Panel Admin)'
-              : envStatus.geminiApiKey
-                ? 'Conectada (Vercel)'
-                : anyAiConnected
-                  ? 'Opcional (otra IA activa)'
-                  : 'Pendiente'}
-          </span>
+                <span
+                  className={`badge ${
+                    geminiConnected ? 'active' : anyAiConnected ? 'paused' : 'past_due'
+                  }`}
+                >
+                  {geminiConnected ? (
+                    <CheckCircle2 size={14} />
+                  ) : anyAiConnected ? null : (
+                    <AlertTriangle size={14} />
+                  )}
+                  Google Gemini (Mi Geny):{' '}
+                  {secretFlags.hasGeminiApiKey
+                    ? 'Conectada (Panel Admin)'
+                    : envStatus.geminiApiKey
+                      ? 'Conectada (Vercel)'
+                      : anyAiConnected
+                        ? 'Opcional (otra IA activa)'
+                        : 'Pendiente'}
+                </span>
 
-          <span
-            className={`badge ${
-              anthropicConnected ? 'active' : anyAiConnected ? 'paused' : 'past_due'
-            }`}
-          >
-            {anthropicConnected ? (
-              <CheckCircle2 size={14} />
-            ) : anyAiConnected ? null : (
-              <AlertTriangle size={14} />
-            )}
-            Anthropic Claude (Mi Geny):{' '}
-            {secretFlags.hasAnthropicApiKey
-              ? 'Conectada (Panel Admin)'
-              : envStatus.anthropicApiKey
-                ? 'Conectada (Vercel)'
-                : anyAiConnected
-                  ? 'Opcional (otra IA activa)'
-                  : 'Pendiente'}
-          </span>
+                <span
+                  className={`badge ${
+                    anthropicConnected ? 'active' : anyAiConnected ? 'paused' : 'past_due'
+                  }`}
+                >
+                  {anthropicConnected ? (
+                    <CheckCircle2 size={14} />
+                  ) : anyAiConnected ? null : (
+                    <AlertTriangle size={14} />
+                  )}
+                  Anthropic Claude (Mi Geny):{' '}
+                  {secretFlags.hasAnthropicApiKey
+                    ? 'Conectada (Panel Admin)'
+                    : envStatus.anthropicApiKey
+                      ? 'Conectada (Vercel)'
+                      : anyAiConnected
+                        ? 'Opcional (otra IA activa)'
+                        : 'Pendiente'}
+                </span>
 
-          <span className="badge active">
-            <CheckCircle2 size={14} />
-            Precios y Radar:{' '}
-            {secretFlags.hasFmpApiKey
-              ? 'FMP Pro (Panel Admin)'
-              : envStatus.fmpApiKey
-                ? 'FMP Pro (Vercel)'
-                : 'Activo gratis (Yahoo Finance · FMP opcional)'}
-          </span>
-        </div>
-      </div>
+                <span className="badge active">
+                  <CheckCircle2 size={14} />
+                  Precios y Radar:{' '}
+                  {secretFlags.hasFmpApiKey
+                    ? 'FMP Pro (Panel Admin)'
+                    : envStatus.fmpApiKey
+                      ? 'FMP Pro (Vercel)'
+                      : 'Activo gratis (Yahoo Finance · FMP opcional)'}
+                </span>
+              </div>
+            </div>
+          ) : null}
 
-      <form onSubmit={handleSaveSettings}>
-        {/* Webhooks Entrantes desde GoHighLevel (Activar Pro / Core) */}
-        <div className="panel glow" id="ghl-inbound" style={{ marginBottom: 18 }}>
+          {activeTab === 'ghl' ? (
+            <>
+              {/* Webhooks Entrantes desde GoHighLevel (Activar Pro / Core) */}
+              <div className="panel glow" id="ghl-inbound" style={{ marginBottom: 18 }}>
           <div className="ph">
             <h2>Webhooks Entrantes desde GoHighLevel (Activar cuentas Pro / Core)</h2>
             <span
@@ -783,9 +827,8 @@ export function IntegrationsClient({
           </div>
         </div>
 
-        <div className="duo" style={{ marginBottom: 18 }}>
           {/* GoHighLevel Control */}
-          <div className="panel glow">
+          <div className="panel glow" style={{ marginBottom: 18 }}>
             <div className="ph">
               <h2>Seguimiento hacia GoHighLevel (GHL)</h2>
               <span className={`badge ${ghlEnabled && ghlUrl ? 'active' : 'paused'}`}>
@@ -835,7 +878,13 @@ export function IntegrationsClient({
                 Enviar eventos de membresía (compras de Hotmart/Whop, atrasos, bajas)
               </label>
 
-              <div className="inline" style={{ marginTop: 4 }}>
+              <div className="inline" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                {isAdmin ? (
+                  <button type="submit" className="btn sm" disabled={busy}>
+                    <Save size={14} /> Guardar seguimiento GHL
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
                   className="btn sm ghost"
@@ -858,9 +907,11 @@ export function IntegrationsClient({
               </div>
             </div>
           </div>
+            </>
+          ) : null}
 
-          {/* Hotmart & Whop */}
-          <div className="panel">
+          {activeTab === 'pasarelas' ? (
+          <div className="panel" style={{ marginBottom: 18 }}>
             <div className="ph">
               <h2>Pasarelas de Pago (Hotmart y Whop)</h2>
             </div>
@@ -1031,11 +1082,19 @@ export function IntegrationsClient({
                   disabled={!isAdmin}
                 />
               </label>
+
+              {isAdmin ? (
+                <div style={{ marginTop: 4 }}>
+                  <button type="submit" className="btn" disabled={busy}>
+                    <Save size={16} /> Guardar configuración de pasarelas
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
-        </div>
+          ) : null}
 
-        {/* Enlaces de renovación, Soporte e IA */}
+        {activeTab === 'ia' ? (
         <div className="panel" style={{ marginBottom: 18 }}>
           <div className="ph">
             <h2>Enlaces de Renovación, Soporte y Cuotas de Geny IA</h2>
@@ -1270,9 +1329,10 @@ export function IntegrationsClient({
             ) : null}
           </div>
         </div>
+        ) : null}
 
-        {/* GenyChart · Datos de Mercado (Supabase + Drive / VPS) */}
-        <div className="panel" id="genychart" style={{ marginTop: 18, marginBottom: 18 }}>
+        {activeTab === 'genychart' ? (
+        <div className="panel" id="genychart" style={{ marginBottom: 18 }}>
           <div className="ph">
             <h2>GenyChart · Datos de Mercado (Supabase + Drive / VPS)</h2>
             <span
@@ -1444,8 +1504,12 @@ export function IntegrationsClient({
             ) : null}
           </div>
         </div>
+        ) : null}
       </form>
+      ) : null}
 
+      {activeTab === 'logs' ? (
+      <>
       {/* Simulador de Webhooks */}
       {isAdmin ? (
         <div className="panel" style={{ marginBottom: 18 }}>
@@ -1636,6 +1700,8 @@ export function IntegrationsClient({
           </div>
         )}
       </div>
+      </>
+      ) : null}
 
       <NativeDialog
         open={Boolean(selectedLog)}
