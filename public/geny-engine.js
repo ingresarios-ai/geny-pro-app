@@ -245,10 +245,10 @@ function avisosRich(){
 }
 
 /* ---------- navegación ---------- */
-const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['genychart','GenyChart','chart'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 21','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
+const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['genychart','GenyChart','chart'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 1K - 10K','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
 const PILLARS=[
   ['inicio','Inicio','home',['inicio','progreso'],'#84EE2E'],
-  ['reto21','Reto 21','cal',['reto21'],'#F7B731'],
+  ['reto21','Reto 1K - 10K','cal',['reto21'],'#F7B731'],
   ['trading','Trading','candles',['trading','radar','opciones','replay'],'#2B9AFF'],
   ['genychart','GenyChart','chart',['genychart'],'#84EE2E'],
   ['dinero','Finanzas','wallet',['dinero','metas'],'#10E88A'],
@@ -324,7 +324,7 @@ function render(){
   if(guided){
     const pk=pillarOf(r);
     const visiblePillars=canUseGenyChart()?PILLARS:PILLARS.filter(([k])=>k!=='genychart');
-    tabsEl.innerHTML=visiblePillars.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='reto21'?`<span class="tab-badge">${retoCount()}/21</span>`:''}${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
+    tabsEl.innerHTML=visiblePillars.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
     if(mob){
       mob.hidden=false;
       mob.innerHTML=visiblePillars.map(([k,l,i,,c])=>`<button type="button" class="mob-tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}>${ic(i)}<span>${l}</span></button>`).join('');
