@@ -9,10 +9,18 @@ import {
   Download,
   ExternalLink,
   Layers,
+  PieChart as PieChartIcon,
   Search,
   Sparkles,
   Users,
 } from 'lucide-react';
+import {
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
 import { GENY_TOOLS, getToolDef, type ToolKey } from '@/lib/tools';
 
 export interface ToolAnalyticsStateMetrics {
@@ -56,6 +64,82 @@ type PeriodFilter = '7d' | '30d' | '90d' | 'all';
 type PlanFilter = 'all' | 'pro' | 'core';
 type ToolSortBy = 'users' | 'interactions';
 type UserSortBy = 'uses' | 'recent' | 'name';
+type SecondaryPieMode = 'area' | 'adoption' | 'plan';
+
+interface PieSliceDatum {
+  key: string;
+  name: string;
+  value: number;
+  color: string;
+  sharePct: number;
+}
+
+const CATEGORY_COLORS: Record<string, string> = {
+  'Inteligencia Artificial': '#8CFF2E',
+  Disciplina: '#F7B731',
+  Trading: '#2B9AFF',
+  Finanzas: '#10E88A',
+  'Psicología': '#19D3F3',
+  Seguimiento: '#F472B6',
+  Base: '#94A3B8',
+  'Interno / Admin': '#FBBF24',
+};
+
+const PIE_TOOLTIP_STYLE = {
+  backgroundColor: '#0E151E',
+  border: '1px solid #2A3846',
+  borderRadius: '10px',
+  color: '#E6EEF6',
+  fontSize: '12.5px',
+};
+
+function renderPiePercentLabel({
+  cx,
+  cy,
+  midAngle,
+  innerRadius,
+  outerRadius,
+  percent,
+  payload,
+}: {
+  cx?: number;
+  cy?: number;
+  midAngle?: number;
+  innerRadius?: number;
+  outerRadius?: number;
+  percent?: number;
+  payload?: { key?: string; color?: string };
+}) {
+  if (
+    cx == null ||
+    cy == null ||
+    midAngle == null ||
+    innerRadius == null ||
+    outerRadius == null ||
+    percent == null ||
+    percent < 0.06
+  ) {
+    return null;
+  }
+  const radius = innerRadius + (outerRadius - innerRadius) * 0.55;
+  const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
+  const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
+  const isDarkSlice = payload?.key === 'inactive' || payload?.color === '#334155';
+  return (
+    <text
+      x={x}
+      y={y}
+      fill={isDarkSlice ? '#F8FAFC' : '#070A0E'}
+      fontWeight={700}
+      fontSize={11.5}
+      textAnchor="middle"
+      dominantBaseline="central"
+      pointerEvents="none"
+    >
+      {`${Math.round(percent * 100)}%`}
+    </text>
+  );
+}
 
 interface ToolUserStat {
   user: ToolAnalyticsUser;
@@ -179,6 +263,7 @@ export function AdminToolUsageClient({
   const [sortToolsBy, setSortToolsBy] = useState<ToolSortBy>('users');
   const [includeStaff, setIncludeStaff] = useState(false);
   const [selectedToolKey, setSelectedToolKey] = useState<ToolKey | null>(null);
+  const [secondaryPieMode, setSecondaryPieMode] = useState<SecondaryPieMode>('area');
   const [userSearch, setUserSearch] = useState('');
   const [userSortBy, setUserSortBy] = useState<UserSortBy>('uses');
 
@@ -363,6 +448,139 @@ export function AdminToolUsageClient({
     );
     return Math.max(1, ...vals);
   }, [toolRows, sortToolsBy]);
+
+  const { toolPieData, areaPieData, adoptionPieData, planPieData } = useMemo(() => {
+    const rawTools = toolRows
+      .map((r) => ({
+        key: r.tool.key,
+        name: r.tool.label,
+        value: sortToolsBy === 'interactions' ? r.totalInteractions : r.uniqueUsers,
+        color: r.tool.color,
+      }))
+      .filter((d) => d.value > 0);
+
+    const toolTotal = Math.max(1, rawTools.reduce((acc, d) => acc + d.value, 0));
+    const toolPie: PieSliceDatum[] = rawTools.map((d) => ({
+      ...d,
+      sharePct: Math.round((d.value / toolTotal) * 100),
+    }));
+
+    // By area/category
+    const catUsersMap = new Map<string, Set<string>>();
+    const catInteractionsMap = new Map<string, number>();
+    for (const r of toolRows) {
+      if (r.uniqueUsers <= 0) continue;
+      const cat = r.tool.category;
+      let set = catUsersMap.get(cat);
+      if (!set) {
+        set = new Set<string>();
+        catUsersMap.set(cat, set);
+      }
+      for (const uRow of r.userRows) {
+        set.add(uRow.user.id);
+      }
+      catInteractionsMap.set(cat, (catInteractionsMap.get(cat) || 0) + r.totalInteractions);
+    }
+
+    const rawAreas = Array.from(catUsersMap.entries())
+      .map(([cat, userSet]) => ({
+        key: cat,
+        name: cat,
+        value:
+          sortToolsBy === 'interactions'
+            ? catInteractionsMap.get(cat) || 0
+            : userSet.size,
+        color: CATEGORY_COLORS[cat] || '#64748B',
+      }))
+      .filter((d) => d.value > 0)
+      .sort((a, b) => b.value - a.value);
+
+    const areaTotal = Math.max(1, rawAreas.reduce((acc, d) => acc + d.value, 0));
+    const areaPie: PieSliceDatum[] = rawAreas.map((d) => ({
+      ...d,
+      sharePct: Math.round((d.value / areaTotal) * 100),
+    }));
+
+    // Adoption
+    const inactiveCount = Math.max(0, filteredUsers.length - activeUsersTotal);
+    const adoptionBase = Math.max(1, activeUsersTotal + inactiveCount);
+    const adoptionPie: PieSliceDatum[] =
+      filteredUsers.length > 0
+        ? [
+            {
+              key: 'active',
+              name: 'Con actividad',
+              value: activeUsersTotal,
+              color: '#8CFF2E',
+              sharePct: Math.round((activeUsersTotal / adoptionBase) * 100),
+            },
+            {
+              key: 'inactive',
+              name: 'Sin actividad aún',
+              value: inactiveCount,
+              color: '#334155',
+              sharePct: Math.round((inactiveCount / adoptionBase) * 100),
+            },
+          ].filter((d) => d.value > 0)
+        : [];
+
+    // Pro vs Core across active activity
+    const proUsers = new Set<string>();
+    const coreUsers = new Set<string>();
+    let proInteractions = 0;
+    let coreInteractions = 0;
+    for (const r of toolRows) {
+      for (const uRow of r.userRows) {
+        if (uRow.user.planTier === 'core') {
+          coreUsers.add(uRow.user.id);
+          coreInteractions += uRow.usesCount;
+        } else {
+          proUsers.add(uRow.user.id);
+          proInteractions += uRow.usesCount;
+        }
+      }
+    }
+    const proVal = sortToolsBy === 'interactions' ? proInteractions : proUsers.size;
+    const coreVal = sortToolsBy === 'interactions' ? coreInteractions : coreUsers.size;
+    const planTotal = Math.max(1, proVal + coreVal);
+    const planPie: PieSliceDatum[] = [
+      {
+        key: 'pro',
+        name: 'Geny Lab Pro',
+        value: proVal,
+        color: '#8CFF2E',
+        sharePct: Math.round((proVal / planTotal) * 100),
+      },
+      {
+        key: 'core',
+        name: 'Geny Lab Core',
+        value: coreVal,
+        color: '#00D2FF',
+        sharePct: Math.round((coreVal / planTotal) * 100),
+      },
+    ].filter((d) => d.value > 0);
+
+    return {
+      toolPieData: toolPie,
+      areaPieData: areaPie,
+      adoptionPieData: adoptionPie,
+      planPieData: planPie,
+    };
+  }, [toolRows, sortToolsBy, filteredUsers.length, activeUsersTotal]);
+
+  const activeSecondaryPieData =
+    secondaryPieMode === 'area'
+      ? areaPieData
+      : secondaryPieMode === 'adoption'
+        ? adoptionPieData
+        : planPieData;
+
+  const secondaryPieUnit =
+    secondaryPieMode === 'adoption'
+      ? 'usuarios'
+      : sortToolsBy === 'interactions'
+        ? 'interacciones'
+        : 'usuarios';
 
   const filteredDetailUsers = useMemo(() => {
     if (!effectiveSelectedRow) return [];
@@ -578,6 +796,226 @@ export function AdminToolUsageClient({
             {avgToolsPerActiveUser.toFixed(1)}
           </span>
           <span className="sub">Promedio de módulos distintos por usuario</span>
+        </div>
+      </div>
+
+      {/* Pie Charts Overview */}
+      <div className="adm-pies-grid" style={{ marginBottom: 20 }}>
+        <div className="panel">
+          <div className="ph" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h2>
+                <PieChartIcon size={16} style={{ verticalAlign: '-3px', marginRight: 6, color: 'var(--lime)' }} />
+                Uso por Herramienta
+              </h2>
+              <p className="muted" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
+                Haz clic en cualquier porción o leyenda para ver quiénes la usan.
+              </p>
+            </div>
+            <span className="badge paused">
+              {sortToolsBy === 'interactions' ? 'Por interacciones' : 'Por usuarios únicos'}
+            </span>
+          </div>
+
+          {toolPieData.length === 0 ? (
+            <div className="empty" style={{ display: 'grid', gap: 10, justifyItems: 'start' }}>
+              <span>Aún no hay uso registrado en este periodo.</span>
+              {period !== 'all' ? (
+                <button type="button" className="btn sm" onClick={() => setPeriod('all')}>
+                  <Sparkles size={14} /> Ver Todo el historial
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="adm-pie-body">
+              <div className="adm-pie-chart-wrap">
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={toolPieData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={48}
+                      outerRadius={88}
+                      paddingAngle={2}
+                      dataKey="value"
+                      nameKey="name"
+                      labelLine={false}
+                      label={renderPiePercentLabel}
+                      onClick={(_data, idx) => {
+                        const slice = toolPieData[idx];
+                        if (slice) handleSelectTool(slice.key as ToolKey);
+                      }}
+                    >
+                      {toolPieData.map((entry) => {
+                        const isSel = effectiveSelectedRow?.tool.key === entry.key;
+                        return (
+                          <Cell
+                            key={entry.key}
+                            fill={entry.color}
+                            stroke={isSel ? '#FFFFFF' : '#0B1117'}
+                            strokeWidth={isSel ? 2.5 : 1.5}
+                            style={{ cursor: 'pointer', outline: 'none' }}
+                          />
+                        );
+                      })}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={PIE_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#E6EEF6' }}
+                      formatter={(value, name) => [
+                        `${value ?? 0} ${sortToolsBy === 'interactions' ? 'interacciones' : 'usuarios'}`,
+                        String(name ?? ''),
+                      ]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="adm-pie-center" aria-hidden="true">
+                  <strong>
+                    {sortToolsBy === 'interactions' ? totalInteractionsAll : toolPieData.length}
+                  </strong>
+                  <span>{sortToolsBy === 'interactions' ? 'usos' : 'módulos'}</span>
+                </div>
+              </div>
+
+              <div className="adm-pie-legend" aria-label="Leyenda por herramienta">
+                {toolPieData.map((slice) => {
+                  const isSel = effectiveSelectedRow?.tool.key === slice.key;
+                  return (
+                    <button
+                      key={slice.key}
+                      type="button"
+                      className={`adm-pie-legend-item${isSel ? ' active' : ''}`}
+                      onClick={() => handleSelectTool(slice.key as ToolKey)}
+                    >
+                      <span
+                        className="adm-pie-dot"
+                        style={{ background: slice.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="adm-pie-name">{slice.name}</span>
+                      <span className="adm-pie-val num">
+                        {slice.value} ({slice.sharePct}%)
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="panel">
+          <div className="ph" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h2>Panorama Rápido</h2>
+              <p className="muted" style={{ fontSize: 12.5, margin: '4px 0 0' }}>
+                {secondaryPieMode === 'area'
+                  ? 'Distribución del uso por área de Geny Lab.'
+                  : secondaryPieMode === 'adoption'
+                    ? 'Usuarios con actividad frente a usuarios sin uso.'
+                    : 'Participación entre membresía Pro y Core.'}
+              </p>
+            </div>
+            <div className="adm-seg">
+              <button
+                type="button"
+                className={secondaryPieMode === 'area' ? 'active' : ''}
+                onClick={() => setSecondaryPieMode('area')}
+              >
+                Por área
+              </button>
+              <button
+                type="button"
+                className={secondaryPieMode === 'adoption' ? 'active' : ''}
+                onClick={() => setSecondaryPieMode('adoption')}
+              >
+                Adopción
+              </button>
+              <button
+                type="button"
+                className={secondaryPieMode === 'plan' ? 'active' : ''}
+                onClick={() => setSecondaryPieMode('plan')}
+              >
+                Pro vs Core
+              </button>
+            </div>
+          </div>
+
+          {activeSecondaryPieData.length === 0 ? (
+            <div className="empty">No hay datos suficientes para esta vista en el filtro actual.</div>
+          ) : (
+            <div className="adm-pie-body">
+              <div className="adm-pie-chart-wrap">
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={activeSecondaryPieData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={48}
+                      outerRadius={88}
+                      paddingAngle={2}
+                      dataKey="value"
+                      nameKey="name"
+                      labelLine={false}
+                      label={renderPiePercentLabel}
+                    >
+                      {activeSecondaryPieData.map((entry) => (
+                        <Cell
+                          key={entry.key}
+                          fill={entry.color}
+                          stroke="#0B1117"
+                          strokeWidth={1.5}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={PIE_TOOLTIP_STYLE}
+                      itemStyle={{ color: '#E6EEF6' }}
+                      formatter={(value, name) => [`${value ?? 0} ${secondaryPieUnit}`, String(name ?? '')]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="adm-pie-center" aria-hidden="true">
+                  <strong>
+                    {secondaryPieMode === 'adoption'
+                      ? `${adoptionGlobalPct}%`
+                      : secondaryPieMode === 'area'
+                        ? areaPieData.length
+                        : sortToolsBy === 'interactions'
+                          ? totalInteractionsAll
+                          : activeUsersTotal}
+                  </strong>
+                  <span>
+                    {secondaryPieMode === 'adoption'
+                      ? 'activos'
+                      : secondaryPieMode === 'area'
+                        ? 'áreas'
+                        : sortToolsBy === 'interactions'
+                          ? 'usos'
+                          : 'activos'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="adm-pie-legend" aria-label="Leyenda del panorama rápido">
+                {activeSecondaryPieData.map((slice) => (
+                  <div key={slice.key} className="adm-pie-legend-item static">
+                    <span
+                      className="adm-pie-dot"
+                      style={{ background: slice.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="adm-pie-name">{slice.name}</span>
+                    <span className="adm-pie-val num">
+                      {slice.value} ({slice.sharePct}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

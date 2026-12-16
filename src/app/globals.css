@@ -2220,4 +2220,105 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
   }
 }
 
+.adm-pies-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.adm-pie-body {
+  display: grid;
+  grid-template-columns: minmax(190px, 210px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.adm-pie-chart-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 250px;
+}
+.adm-pie-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.adm-pie-center strong {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--fg);
+}
+.adm-pie-center span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.adm-pie-legend {
+  display: grid;
+  gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.adm-pie-legend-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.adm-pie-legend-item:hover {
+  border-color: rgba(140, 255, 46, 0.45);
+}
+.adm-pie-legend-item.active {
+  border-color: var(--lime);
+  background: rgba(140, 255, 46, 0.1);
+}
+.adm-pie-legend-item.static {
+  cursor: default;
+}
+.adm-pie-legend-item.static:hover {
+  border-color: var(--line);
+}
+.adm-pie-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+}
+.adm-pie-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-pie-val {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 1280px) {
+  .adm-pies-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .adm-pie-body {
+    grid-template-columns: 1fr;
+  }
+}
+
 
