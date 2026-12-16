@@ -671,6 +671,18 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
   const [inReplay, setInReplay] = useState(false);
   const [pickBannerText, setPickBannerText] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
+  const trackedRef = useRef(false);
+
+  useEffect(() => {
+    if (trackedRef.current) return;
+    trackedRef.current = true;
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'genychart', eventType: 'visit' }),
+      keepalive: true,
+    }).catch(() => {});
+  }, []);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'supabase' | 'local'>('supabase');

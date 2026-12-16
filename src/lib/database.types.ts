@@ -631,6 +631,41 @@ export type Database = {
           },
         ]
       }
+      tool_usage_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json
+          tool_key: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json
+          tool_key: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json
+          tool_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tool_usage_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_app_state: {
         Row: {
           checkins_count: number
@@ -1022,3 +1057,4 @@ export type GenyChartDayRow = Database["public"]["Tables"]["genychart_days"]["Ro
 export type GenyChartSyncStateRow = Database["public"]["Tables"]["genychart_sync_state"]["Row"];
 export type UserBrokerConnectionRow = Database["public"]["Tables"]["user_broker_connections"]["Row"];
 export type Reto21EntryRow = Database["public"]["Tables"]["reto21_entries"]["Row"];
+export type ToolUsageEventRow = Database["public"]["Tables"]["tool_usage_events"]["Row"];

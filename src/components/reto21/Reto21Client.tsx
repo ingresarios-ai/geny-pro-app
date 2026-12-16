@@ -123,6 +123,18 @@ export function Reto21Client({
   const [csvUploadOpen, setCsvUploadOpen] = useState(false);
 
   const chartsRef = useRef<HTMLDivElement>(null);
+  const trackedRef = useRef(false);
+
+  useEffect(() => {
+    if (trackedRef.current) return;
+    trackedRef.current = true;
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'reto21', eventType: 'visit' }),
+      keepalive: true,
+    }).catch(() => {});
+  }, []);
 
   const loadAll = useCallback(async () => {
     setLoadingPersonal(true);

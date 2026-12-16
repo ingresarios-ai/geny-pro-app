@@ -313,11 +313,27 @@ function go(v){
 }
 addEventListener('hashchange',()=>{if(skipNextHashRender){skipNextHashRender=false;return}render()});
 
+const _lastTrack=new Map();
+function trackToolUsage(toolKey,eventType='visit'){
+  if(!toolKey)return;
+  const k=`${toolKey}:${eventType}`;
+  const now=Date.now();
+  if(now-(_lastTrack.get(k)||0)<5*60*1000)return;
+  _lastTrack.set(k,now);
+  fetch('/api/track',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({tool:toolKey,eventType}),
+    keepalive:true,
+  }).catch(()=>{});
+}
+
 function render(){
   const tabsEl=$('#tabs'),viewEl=$('#view');
   if(!tabsEl||!viewEl)return;
   const r=route();
   if(r==='reto21'){window.location.replace('/reto21');return}
+  if(r!=='genychart')trackToolUsage(r,'visit');
   syncUiModeAttr();
   const guided=isGuided();
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
@@ -1427,6 +1443,7 @@ function closeGenyDrawer(immediate=false){
 async function openGenyDrawer(){
   bindDom();
   if(!gd||!gdSc||!gdSh)return go('geny');
+  trackToolUsage('geny','visit');
   renderDrawerChat();
   drawerOpening=true;clearTimeout(drawerOpenTimer);clearTimeout(drawerCloseTimer);
   if(!gd.open)gd.showModal();

@@ -2013,4 +2013,211 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
   margin-top: 3px;
 }
 
+/* ---------- Admin Tool Usage Analytics ---------- */
+.adm-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  padding: 12px 16px;
+}
+.adm-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.adm-filter-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.adm-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.adm-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.adm-seg button:hover {
+  color: var(--fg);
+}
+.adm-seg button.active {
+  background: rgba(140, 255, 46, 0.14);
+  color: var(--lime);
+  font-weight: 600;
+}
+.adm-staff-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  margin-left: auto;
+}
+.adm-staff-toggle input {
+  accent-color: var(--lime);
+}
+
+.adm-tool-list {
+  display: grid;
+  gap: 10px;
+}
+.adm-tool-row {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 12px 14px;
+  display: grid;
+  gap: 9px;
+  cursor: pointer;
+  color: var(--fg);
+  font: inherit;
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.adm-tool-row:hover {
+  border-color: rgba(140, 255, 46, 0.4);
+  background: var(--panel2);
+}
+.adm-tool-row.selected {
+  border-color: var(--lime);
+  background: linear-gradient(180deg, rgba(140, 255, 46, 0.08), rgba(140, 255, 46, 0.02));
+}
+.adm-tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.adm-tool-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  flex: 1;
+}
+.adm-tool-rank {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 28px;
+}
+.adm-tool-row.selected .adm-tool-rank {
+  color: var(--lime);
+}
+.adm-tool-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.adm-cat-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.adm-tool-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.adm-tool-metrics {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.adm-tool-metric {
+  display: grid;
+  text-align: right;
+  line-height: 1.25;
+}
+.adm-tool-metric strong {
+  font-size: 14px;
+  color: var(--fg);
+}
+.adm-tool-metric span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.adm-tool-cta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lime);
+  white-space: nowrap;
+}
+.adm-tool-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.adm-tool-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width .25s ease;
+}
+.adm-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+}
+.adm-search-box input {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  min-width: 170px;
+}
+.adm-select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+@media (max-width: 720px) {
+  .adm-staff-toggle {
+    margin-left: 0;
+  }
+  .adm-tool-metric {
+    text-align: left;
+  }
+  .adm-tool-last {
+    display: none;
+  }
+}
+
 

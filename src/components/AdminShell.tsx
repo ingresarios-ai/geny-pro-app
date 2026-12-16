@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { SignOutButton } from '@/components/SignOutButton';
 import {
   ArrowLeft,
+  BarChart3,
   Bot,
   CandlestickChart,
   CreditCard,
@@ -43,6 +44,12 @@ function AdminSidebarNav({
       label: 'Alumnos y Membresías',
       icon: Users,
       active: pathname === '/admin/alumnos' || pathname.startsWith('/admin/alumnos/'),
+    },
+    {
+      href: '/admin/estadisticas',
+      label: 'Uso de Herramientas',
+      icon: BarChart3,
+      active: pathname === '/admin/estadisticas',
     },
   ];
 
