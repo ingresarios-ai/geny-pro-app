@@ -28,7 +28,21 @@ import {
   XCircle,
   Save,
   ExternalLink,
+  Mail,
+  KeyRound,
+  Copy,
 } from 'lucide-react';
+
+function generateTempPassword(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789abcdefghjkmnpqrstuvwxyz';
+  const bytes = new Uint8Array(7);
+  crypto.getRandomValues(bytes);
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i++) {
+    suffix += alphabet[bytes[i] % alphabet.length];
+  }
+  return `Geny-${suffix}`;
+}
 
 const DIAG_LABELS: Record<string, [string, string[]]> = {
   registro: ['Registro de gastos', ['Nunca', 'A veces', 'Siempre']],
@@ -98,6 +112,9 @@ export function StudentDossierClient({
     membership?.expires_at ? membership.expires_at.slice(0, 10) : ''
   );
   const [newPassword, setNewPassword] = useState('');
+  const [resendBusy, setResendBusy] = useState(false);
+  const [tempPwdBusy, setTempPwdBusy] = useState(false);
+  const [tempAccessMsg, setTempAccessMsg] = useState('');
 
   // Mentor notes state
   const [notes, setNotes] = useState<MentorNoteRow[]>(initialNotes);
@@ -189,6 +206,103 @@ export function StudentDossierClient({
       setErrorMsg('Error de conexión.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResendAccessEmail() {
+    setResendBusy(true);
+    setFeedback('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/users/resend-access', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          userId: profile.id,
+          email: profile.email,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'No se pudo reenviar el correo de acceso.');
+      } else {
+        const sentTo = data.email || profile.email;
+        setFeedback(
+          data.mode === 'invite'
+            ? `Invitación de bienvenida reenviada a ${sentTo}.`
+            : `Correo para crear/restablecer contraseña enviado a ${sentTo}.`
+        );
+        router.refresh();
+      }
+    } catch {
+      setErrorMsg('Error de red al reenviar el correo.');
+    } finally {
+      setResendBusy(false);
+    }
+  }
+
+  function handleGenerateTempPassword() {
+    setErrorMsg('');
+    setNewPassword(generateTempPassword());
+  }
+
+  async function copyTempAccessMessage(text: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setFeedback('Mensaje de acceso copiado al portapapeles.');
+        return;
+      }
+    } catch {
+      // Clipboard may be blocked on non-HTTPS/unfocused contexts
+    }
+    setFeedback('Contraseña temporal asignada. Copia el mensaje del recuadro verde abajo.');
+  }
+
+  async function handleApplyTempPasswordAndCopy() {
+    const trimmed = newPassword.trim();
+    if (trimmed.length > 0 && trimmed.length < 8) {
+      setErrorMsg(
+        'La contraseña debe tener al menos 8 caracteres, o déjala vacía para generar una automática.'
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `¿Asignar una nueva contraseña temporal a ${profile.email}? Esto reemplazará cualquier contraseña anterior del usuario.`
+    );
+    if (!confirmed) return;
+
+    const pwd = trimmed.length >= 8 ? trimmed : generateTempPassword();
+    setNewPassword(pwd);
+    setTempPwdBusy(true);
+    setFeedback('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          userId: profile.id,
+          newPassword: pwd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'No se pudo asignar la contraseña temporal.');
+        return;
+      }
+
+      const loginUrl = `${window.location.origin}/login`;
+      const msg = `Hola ${profile.full_name}, ya tienes listo tu acceso a Geny Lab:\n\nAcceso: ${loginUrl}\nCorreo: ${profile.email}\nContraseña temporal: ${pwd}\n\nDespués de entrar podrás cambiarla si lo deseas.`;
+      setTempAccessMsg(msg);
+      setNewPassword('');
+      await copyTempAccessMessage(msg);
+      router.refresh();
+    } catch {
+      setErrorMsg('Error de conexión al asignar la contraseña temporal.');
+    } finally {
+      setTempPwdBusy(false);
     }
   }
 
@@ -518,9 +632,38 @@ export function StudentDossierClient({
                 />
               </label>
 
-              <label>
-                Asignar nueva contraseña (opcional)
+              <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <label htmlFor="dossier-new-password">Asignar nueva contraseña (opcional)</label>
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={handleGenerateTempPassword}
+                      disabled={busy || resendBusy || tempPwdBusy}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        color: 'var(--lime)',
+                        fontSize: 12,
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      Generar temporal
+                    </button>
+                  ) : null}
+                </div>
                 <input
+                  id="dossier-new-password"
                   type="text"
                   minLength={8}
                   value={newPassword}
@@ -528,11 +671,108 @@ export function StudentDossierClient({
                   placeholder="Solo si deseas cambiarla"
                   disabled={!isAdmin}
                 />
-              </label>
+              </div>
             </div>
 
             {isAdmin ? (
-              <button type="submit" className="btn sm" disabled={busy} style={{ justifySelf: 'start' }}>
+              <div
+                style={{
+                  border: '1px solid var(--line)',
+                  borderRadius: 10,
+                  padding: 12,
+                  background: 'rgba(255,255,255,0.015)',
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
+                  Soporte rápido de acceso
+                </div>
+                <div className="inline" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={handleResendAccessEmail}
+                    disabled={busy || resendBusy || tempPwdBusy}
+                  >
+                    <Mail size={14} />
+                    {resendBusy ? 'Enviando correo…' : 'Reenviar correo de acceso'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={handleApplyTempPasswordAndCopy}
+                    disabled={busy || resendBusy || tempPwdBusy}
+                    style={{ borderColor: 'rgba(140,255,46,.45)', color: 'var(--lime)' }}
+                  >
+                    <KeyRound size={14} />
+                    {tempPwdBusy
+                      ? 'Generando y guardando…'
+                      : 'Asignar clave temporal y copiar mensaje'}
+                  </button>
+                </div>
+
+                {tempAccessMsg ? (
+                  <div
+                    style={{
+                      background: 'rgba(140,255,46,0.07)',
+                      border: '1px solid rgba(140,255,46,0.3)',
+                      borderRadius: 8,
+                      padding: 10,
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <pre
+                      style={{
+                        margin: 0,
+                        whiteSpace: 'pre-wrap',
+                        fontFamily: 'inherit',
+                        fontSize: 12.5,
+                        color: 'var(--fg)',
+                      }}
+                    >
+                      {tempAccessMsg}
+                    </pre>
+                    <div className="inline" style={{ gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => copyTempAccessMessage(tempAccessMsg)}
+                      >
+                        <Copy size={13} /> Copiar mensaje
+                      </button>
+                      {cleanWhatsapp ? (
+                        <a
+                          href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(tempAccessMsg)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn sm ghost"
+                          style={{ borderColor: 'rgba(0,255,148,.45)', color: 'var(--profit)' }}
+                        >
+                          <MessageCircle size={13} /> Enviar por WhatsApp
+                        </a>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="btn sm ghost"
+                        onClick={() => setTempAccessMsg('')}
+                      >
+                        Ocultar
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {isAdmin ? (
+              <button
+                type="submit"
+                className="btn sm"
+                disabled={busy || resendBusy || tempPwdBusy}
+                style={{ justifySelf: 'start' }}
+              >
                 <Save size={15} /> Guardar cambios
               </button>
             ) : null}

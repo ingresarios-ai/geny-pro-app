@@ -253,7 +253,7 @@ export async function PATCH(request: Request) {
 
   const { data: curProf } = await db
     .from('profiles')
-    .select('email')
+    .select('email, stage')
     .eq('id', body.userId)
     .maybeSingle();
 
@@ -321,6 +321,16 @@ export async function PATCH(request: Request) {
     );
     if (authErr) {
       return NextResponse.json({ error: authErr.message }, { status: 400 });
+    }
+    if (wantsPwdChange) {
+      await db.from('user_events').insert({
+        user_id: body.userId,
+        email: normalizedNewEmail || curProf?.email || '',
+        event_name: 'clave_asignada_por_admin',
+        stage: curProf?.stage || 'Registrado',
+        module: 'membresia',
+        payload: { updated_by: auth.user.id },
+      });
     }
   }
 
