@@ -43,10 +43,10 @@ export default async function Reto21Page() {
         .select('*')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
-      supabase.from('user_app_state').select('state').eq('user_id', user.id).maybeSingle(),
+      supabase.from('user_app_state').select('ui_mode:state->>uiMode').eq('user_id', user.id).maybeSingle(),
     ]);
 
-  const rawUiMode = (appState?.state as Record<string, unknown> | null)?.uiMode;
+  const rawUiMode = (appState as { ui_mode?: unknown } | null)?.ui_mode;
   const initialUiMode: 'classic' | 'guided' | 'v3' | undefined =
     rawUiMode === 'classic' || rawUiMode === 'guided' || rawUiMode === 'v3'
       ? rawUiMode

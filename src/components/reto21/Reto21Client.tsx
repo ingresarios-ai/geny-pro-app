@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   ArrowLeft,
   Trophy,
@@ -35,7 +36,17 @@ import {
   type RankedTrader,
   type Reto21EntryDTO,
 } from '@/lib/reto21';
-import { Reto21Charts } from '@/components/reto21/Reto21Charts';
+const Reto21Charts = dynamic(
+  () => import('@/components/reto21/Reto21Charts').then((m) => m.Reto21Charts),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="empty" style={{ padding: 36 }}>
+        Cargando gráficas…
+      </div>
+    ),
+  }
+);
 import { Reto21RankingTable } from '@/components/reto21/Reto21RankingTable';
 import { Reto21ReportModal } from '@/components/reto21/Reto21ReportModal';
 import { Reto21DailyForm } from '@/components/reto21/Reto21DailyForm';

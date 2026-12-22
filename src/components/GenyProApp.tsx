@@ -326,15 +326,7 @@ export function GenyProApp({
       <div className="toast" id="toast" role="status" hidden />
 
       <Script
-        src="/vendor/lightweight-charts.js"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/vendor/xlsx.full.min.js"
-        strategy="afterInteractive"
-      />
-      <Script
-        src="/geny-engine.js?v=20261222p"
+        src="/geny-engine.js?v=20261222q"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {

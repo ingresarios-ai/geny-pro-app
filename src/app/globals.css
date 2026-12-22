@@ -4483,7 +4483,7 @@ html[data-ui="v3"] {
   --amber: #fbbf24;
   --rose: #fb7185;
   --blue: #60a5fa;
-  --v3-glass-blur: blur(22px) saturate(185%);
+  --v3-glass-blur: blur(14px) saturate(160%);
   --v3-glow: 0 18px 48px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --v3-sidebar-bg: rgba(11, 17, 34, 0.66);
   --v3-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -4537,7 +4537,7 @@ html[data-ui="v3"] body {
 html[data-ui="v3"] body::before {
   content: '';
   position: fixed;
-  inset: -18vh -18vw;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
@@ -4546,8 +4546,6 @@ html[data-ui="v3"] body::before {
     radial-gradient(34vw 34vw at 74% 82%, rgba(140, 255, 46, 0.16), transparent 62%),
     radial-gradient(36vw 36vw at 22% 86%, rgba(244, 63, 94, 0.16), transparent 62%),
     radial-gradient(28vw 28vw at 50% 48%, rgba(251, 191, 36, 0.08), transparent 65%);
-  filter: blur(42px);
-  animation: v3AuroraDrift 22s ease-in-out infinite alternate;
 }
 html[data-ui="v3"][data-v3-theme="light"] body::before {
   background:

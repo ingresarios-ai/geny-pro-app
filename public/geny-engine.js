@@ -2557,8 +2557,32 @@ function autoMap(head){
     if(i>-1){map[k]=i;used.add(i)}}
   return map}
 function detectHeader(rows){let best=0,score=-1;rows.slice(0,25).forEach((r,i)=>{const m=Object.keys(autoMap(r.map(String))).length;if(m>score){score=m;best=i}});return best}
+const _vendorPromises={};
+function ensureVendorScript(src,readyFn){
+  if(readyFn())return Promise.resolve();
+  if(_vendorPromises[src])return _vendorPromises[src];
+  _vendorPromises[src]=new Promise((resolve,reject)=>{
+    const existing=document.querySelector(`script[src="${src}"]`);
+    if(existing){
+      if(readyFn()){resolve();return}
+      existing.addEventListener('load',()=>readyFn()?resolve():reject(new Error('load failed')),{once:true});
+      existing.addEventListener('error',()=>{delete _vendorPromises[src];reject(new Error('script error'));},{once:true});
+      return;
+    }
+    const s=document.createElement('script');
+    s.src=src;s.async=true;
+    s.onload=()=>readyFn()?resolve():reject(new Error('load failed'));
+    s.onerror=()=>{delete _vendorPromises[src];reject(new Error('script error'));};
+    document.head.appendChild(s);
+  });
+  return _vendorPromises[src];
+}
 async function leerArchivo(file){
-  if(!window.XLSX){toast('No se pudo cargar el lector de Excel. Recarga la página e intenta de nuevo');return}
+  if(!window.XLSX){
+    toast('Cargando módulo Excel…');
+    try{await ensureVendorScript('/vendor/xlsx.full.min.js',()=>Boolean(window.XLSX));}
+    catch(e){console.error(e);toast('No se pudo cargar el lector de Excel. Recarga la página e intenta de nuevo');return}
+  }
   try{
     const csv=/\.(csv|txt)$/i.test(file.name);
     const wb=csv?XLSX.read(await file.text(),{type:'string',raw:true}):XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array',cellDates:true});
@@ -2647,16 +2671,24 @@ const filaExcel=t=>({Fecha:t.fecha,Hora:t.hora||'','Tipo de inversión':t.tipo||
   'Precio de entrada':t.entrada??'','Precio de salida':t.salida??'',Cantidad:t.cantidad,Multiplicador:+t.mult||1,Stop:t.stop??'',Comisión:t.comision??'',
   'P&L':+pnl(t).toFixed(2),R:rMult(t)==null?'':+rMult(t).toFixed(2),Setup:t.setup||'','¿Siguió el plan?':t.plan?'Sí':'No',Emoción:t.emo||'',Nota:t.nota||''});
 function libro(hojas){const wb=XLSX.utils.book_new();hojas.forEach(([n,rows,anchos])=>{const ws=XLSX.utils.json_to_sheet(rows);if(anchos)ws['!cols']=anchos.map(w=>({wch:w}));XLSX.utils.book_append_sheet(wb,ws,n)});return XLSX.write(wb,{type:'array',bookType:'xlsx'})}
-function exportarReto(){
-  if(!window.XLSX){toast('No se pudo cargar el generador de Excel. Recarga la página');return}
+async function exportarReto(){
+  if(!window.XLSX){
+    toast('Cargando módulo Excel…');
+    try{await ensureVendorScript('/vendor/xlsx.full.min.js',()=>Boolean(window.XLSX));}
+    catch(e){console.error(e);toast('No se pudo cargar el generador de Excel. Recarga la página');return}
+  }
   const st=r21Stats();
   const dias=st.dias.filter(x=>x.d.fecha||x.ops).map(x=>{const p=x.d.plan||{},r=x.d.rev||{};return{Día:x.n,Fecha:x.d.fecha||r21Fecha(x.n),Misión:MISIONES[x.n-1],Sesgo:p.sesgo||'',Setup:p.setup||'','Niveles clave':p.niveles||'','Riesgo máx. ($)':p.riesgoMax??'','Máx. operaciones':p.maxOps??'',Intención:p.intencion||'',
     Operaciones:x.ops,'P&L':+x.pnl.toFixed(2),R:+x.R.toFixed(2),'¿Siguió el plan?':r.siguio||'','Reglas rotas':(r.reglas||[]).map(k=>REGLAS.find(z=>z[0]===k)?.[1]).join(', '),Emoción:r.emo||'',Disciplina:r.disciplina??'','Qué hice bien':r.bien||'','Error principal':r.error||'',Lección:r.leccion||'',Estado:x.d.cerrado?'Cerrado':'Abierto'}});
   const resumen=[['Días cerrados',`${st.cerrados}/21`],['Operaciones',st.n],['P&L del reto',+st.total.toFixed(2)],['Acierto',`${(st.wr*100).toFixed(0)}%`],['Profit factor',st.pf===Infinity?'∞':+st.pf.toFixed(2)],['Expectativa (R)',st.expR==null?'':+st.expR.toFixed(2)],['Drawdown máximo',+st.dd.toFixed(2)],['Disciplina media',st.dis?+st.dis.toFixed(1):''],['Riesgo por operación (1R)',r21().riesgoR||'']].map(([a,b])=>({Indicador:a,Valor:b}));
   guardarArchivo(`bitacora-reto21-${today()}.xlsx`,libro([['Resumen',resumen,[28,16]],['Días del reto',dias,[6,12,40,10,14,24,14,14,30,12,10,8,14,30,12,10,30,30,30,10]],['Operaciones del reto',st.ts.map(filaExcel)],['Bitácora completa',S.trades.map(filaExcel)]]));
 }
-function plantilla(){
-  if(!window.XLSX){toast('No se pudo cargar el generador de Excel. Recarga la página');return}
+async function plantilla(){
+  if(!window.XLSX){
+    toast('Cargando módulo Excel…');
+    try{await ensureVendorScript('/vendor/xlsx.full.min.js',()=>Boolean(window.XLSX));}
+    catch(e){console.error(e);toast('No se pudo cargar el generador de Excel. Recarga la página');return}
+  }
   const ej=[{Fecha:today(),Hora:'09:45','Tipo de inversión':'Acciones',Activo:'SPY',Estrategia:'',Dirección:'Compra','Precio de entrada':512.4,'Precio de salida':515.1,Cantidad:10,Multiplicador:1,Stop:510.9,Comisión:1,'P&L':'',Setup:'Geny Trend','¿Siguió el plan?':'Sí',Emoción:'Calma',Nota:'Retroceso al VWAP'},
    {Fecha:today(),Hora:'10:20','Tipo de inversión':'Futuros',Activo:'MES',Estrategia:'',Dirección:'Venta','Precio de entrada':5131.5,'Precio de salida':5126,Cantidad:2,Multiplicador:5,Stop:5135,Comisión:2.5,'P&L':'',Setup:'Reditum Sniper','¿Siguió el plan?':'Sí',Emoción:'Confianza',Nota:'Rechazo en VAH'},
    {Fecha:today(),Hora:'11:05','Tipo de inversión':'Opciones',Activo:'SPY',Estrategia:'Bull put spread',Dirección:'Crédito','Precio de entrada':1.35,'Precio de salida':0.4,Cantidad:2,Multiplicador:100,Stop:'',Comisión:2.6,'P&L':'',Setup:'Geny Trend','¿Siguió el plan?':'Sí',Emoción:'Calma',Nota:'Strikes 495/490'}];
@@ -3258,7 +3290,14 @@ function mountReplay(retry=0){
   if(!R.bars.length)setBars(sampleBars(),'DEMO','Datos simulados (velas de 5 min)',900);
   if(CH){try{CH.chart.remove()}catch(e){}CH=null}
   const box=$('#chart');if(!box)return;
-  if(!window.LightweightCharts){const msg=$('#chartMsg');if(msg){msg.hidden=false;msg.textContent=retry<25?'Cargando graficador…':'No se pudo cargar el graficador. Recarga la página.'}if(retry<25)setTimeout(()=>{if(route()==='replay')mountReplay(retry+1)},200);return}
+  if(!window.LightweightCharts){
+    const msg=$('#chartMsg');
+    if(msg){msg.hidden=false;msg.textContent='Cargando graficador…'}
+    ensureVendorScript('/vendor/lightweight-charts.js',()=>Boolean(window.LightweightCharts))
+      .then(()=>{if(route()==='replay')mountReplay();})
+      .catch(()=>{const m=$('#chartMsg');if(m){m.hidden=false;m.textContent='No se pudo cargar el graficador. Recarga la página.'}});
+    return;
+  }
   const msg=$('#chartMsg');if(msg)msg.hidden=true;
   const chart=LightweightCharts.createChart(box,{autoSize:true,layout:{background:{type:'solid',color:'#0A0F15'},textColor:'#8395A8',fontFamily:'DM Mono, monospace'},
     grid:{vertLines:{color:'#121B25'},horzLines:{color:'#121B25'}},crosshair:{mode:0},rightPriceScale:{borderColor:'#1E2B38'},
