@@ -931,6 +931,7 @@ function render(){
   syncUiModeAttr();
   const guided=isGuided();
   const v3=isV3();
+  if(r!=='ruta'||!v3)syncRmModalPortal('');
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
   const v3Sb=$('#v3Sidebar'),v3Bd=$('#v3Backdrop'),v3Btn=$('#v3MobBtn'),v3Crumb=$('#v3Crumb');
   if(v3){
@@ -1264,8 +1265,20 @@ function rmEmbedHtml(url){
   if(/\.(mp4|webm|ogg)(\?|$)/i.test(clean))return `<video class="v3-video-frame" src="${esc(clean)}" controls preload="metadata"></video>`;
   return `<iframe class="v3-video-frame" src="${esc(clean)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
 }
+function syncRmModalPortal(html){
+  let root=document.getElementById('v3RmModalRoot');
+  if(!root){
+    root=document.createElement('div');
+    root.id='v3RmModalRoot';
+    document.body.appendChild(root);
+  }
+  const next=html||'';
+  if(root.innerHTML!==next)root.innerHTML=next;
+  document.body.classList.toggle('v3-modal-open',Boolean(next));
+}
 function rmView(){
   if(!isV3()){
+    syncRmModalPortal('');
     if(!canUseV3()){
       return `<div class="panel" style="max-width:560px;margin:48px auto;padding:32px;text-align:center">
         <h1 style="margin:0 0 8px;font-size:22px">Mapa de Ruta</h1>
@@ -1280,13 +1293,18 @@ function rmView(){
     </div>`;
   }
   if(RM.loading&&!RM.data){
+    syncRmModalPortal('');
     return `<div class="v3-rm-shell"><div class="v3-rm-stage"><p class="muted" style="margin:0;text-align:center">Cargando tu Mapa de Ruta…</p></div></div>`;
   }
   if(RM.err&&!RM.data){
+    syncRmModalPortal('');
     return `<div class="v3-rm-shell"><div class="v3-rm-stage" style="text-align:center"><p class="down" style="margin:0 0 12px">${esc(RM.err)}</p><button type="button" class="btn sm" data-act="rmReload">Reintentar</button></div></div>`;
   }
   const d=RM.data;
-  if(!d)return `<div class="v3-rm-shell"><div class="v3-rm-stage"><p class="muted" style="margin:0;text-align:center">Preparando tu ruta…</p></div></div>`;
+  if(!d){
+    syncRmModalPortal('');
+    return `<div class="v3-rm-shell"><div class="v3-rm-stage"><p class="muted" style="margin:0;text-align:center">Preparando tu ruta…</p></div></div>`;
+  }
   const mods=d.modules||[];
   const g=d.gamification||{xp:0,level:1,rankTitle:'Explorador',nextRankTitle:'Aprendiz Disciplinado',xpToNextLevel:250,levelPct:0,badges:[]};
   const allLessons=mods.flatMap(m=>m.lessons.map(l=>({...l,mod:m})));
@@ -1588,12 +1606,10 @@ function rmView(){
     </div>`;
   }
 
+  syncRmModalPortal(lessonModalHtml||avatarModalHtml||badgesModalHtml);
   return `<div class="v3-rm-shell">
     ${topBarHtml}
     ${roadBoardHtml}
-    ${lessonModalHtml}
-    ${avatarModalHtml}
-    ${badgesModalHtml}
   </div>`;
 }
 

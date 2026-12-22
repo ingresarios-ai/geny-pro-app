@@ -4245,21 +4245,33 @@ html[data-ui="v3"] .v3-road-summit-lbl {
 /* Lesson & Avatar Modals (V3 Mapa de Ruta) */
 html[data-ui="v3"] .v3-modal-backdrop {
   position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 20px;
   background: rgba(3, 6, 3, 0.78);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html[data-ui="v3"] body.v3-modal-open {
+  overflow: hidden;
 }
 html[data-ui="v3"][data-v3-theme="light"] .v3-modal-backdrop {
   background: rgba(15, 23, 15, 0.45);
 }
 html[data-ui="v3"] .v3-lesson-modal {
   width: min(820px, 100%);
-  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  margin: auto;
   overflow-y: auto;
   display: grid;
   gap: 14px;
@@ -4378,7 +4390,7 @@ html[data-ui="v3"] .v3-avatar-opt small {
 
 @media (max-width: 640px) {
   html[data-ui="v3"] .v3-modal-backdrop { padding: 10px; }
-  html[data-ui="v3"] .v3-lesson-modal { padding: 16px; border-radius: 16px; max-height: calc(100vh - 20px); }
+  html[data-ui="v3"] .v3-lesson-modal { padding: 16px; border-radius: 16px; max-height: calc(100dvh - 20px); }
   html[data-ui="v3"] .v3-avatar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 html[data-ui="v3"] .v3-xp-chips {
@@ -4567,6 +4579,9 @@ html[data-ui="v3"] .v3-guide {
 /* Fluid Entrances */
 html[data-ui="v3"] #view > * {
   animation: v3FadeUp 0.42s var(--v3-ease) both;
+}
+html[data-ui="v3"] #view > .v3-rm-shell {
+  animation: none;
 }
 html[data-ui="v3"] .v3-lesson-modal {
   animation: v3ModalPop 0.34s var(--v3-ease) both;
