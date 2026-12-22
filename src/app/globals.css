@@ -5025,6 +5025,17 @@ html[data-ui="v3"] .v3-road-orb.is-here {
   border-color: #889331;
   box-shadow: 0 0 0 5px rgba(203, 237, 0, 0.35);
 }
+html[data-ui="v3"] .v3-road-node.is-locked :is(.v3-road-orb, .v3-road-lbl) {
+  cursor: not-allowed;
+}
+html[data-ui="v3"] .v3-road-node.is-locked .v3-road-orb:hover {
+  transform: none;
+  border-color: var(--line);
+}
+html[data-ui="v3"] .v3-road-node.is-locked:hover .v3-road-lbl {
+  color: inherit;
+  border-color: transparent;
+}
 html[data-ui="v3"] .v3-stone-pin {
   background: var(--lime-fill);
   color: #11110e;

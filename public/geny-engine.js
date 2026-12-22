@@ -1316,14 +1316,15 @@ function rmView(){
   const mods=d.modules||[];
   const g=d.gamification||{xp:0,level:1,rankTitle:'Explorador',nextRankTitle:'Aprendiz Disciplinado',xpToNextLevel:250,levelPct:0,badges:[]};
   const allLessons=mods.flatMap(m=>m.lessons.map(l=>({...l,mod:m})));
-  const hereLessonId=d.resumeLessonId||(allLessons.find(x=>!x.mod.lockedByPlan&&!x.mod.lockedByOrder&&x.progress?.status!=='completed')?.id)||allLessons[0]?.id||null;
+  const isEntryLocked=x=>Boolean(x?.mod?.lockedByPlan||x?.mod?.lockedByOrder||x?.lockedByPlan||x?.lockedByOrder);
+  const hereLessonId=(allLessons.find(x=>!isEntryLocked(x)&&x.progress?.status!=='completed')?.id)||d.resumeLessonId||allLessons[0]?.id||null;
   const hereEntry=allLessons.find(x=>x.id===hereLessonId)||allLessons[0]||null;
   const activeEntry=allLessons.find(x=>x.id===RM.selectedLessonId)||hereEntry||null;
   const nextEntry=(()=>{
     if(!activeEntry)return null;
     const idx=allLessons.findIndex(x=>x.id===activeEntry.id);
     if(idx<0)return null;
-    return allLessons.slice(idx+1).find(x=>!x.mod.lockedByPlan&&!x.mod.lockedByOrder)||null;
+    return allLessons.slice(idx+1).find(x=>!isEntryLocked(x))||null;
   })();
   const shortModTitle=t=>String(t||'').replace(/^M[óo]dulo\s*\d+\s*[·:\-–—]\s*/i,'').trim()||String(t||'');
   const av=v3AvatarObj(S.avatar);
@@ -1383,7 +1384,8 @@ function rmView(){
       modLessons.forEach(l=>{
         const xPct=SWAY[lessonIdx%SWAY.length];
         const done=l.progress?.status==='completed';
-        const isHere=hereLessonId===l.id&&!d.isGraduated&&!modLocked;
+        const lessonLocked=Boolean(modLocked||l.lockedByPlan||l.lockedByOrder);
+        const isHere=hereLessonId===l.id&&!d.isGraduated&&!lessonLocked;
         const pt={
           kind:'node',
           xPct,
@@ -1392,6 +1394,7 @@ function rmView(){
           done,
           isHere,
           modLocked,
+          lessonLocked,
           stepNum:lessonIdx+1,
           lesson:l,
           mod:m,
@@ -1410,7 +1413,7 @@ function rmView(){
     for(let i=0;i<pathPts.length-1;i++){
       const a=pathPts[i],c=pathPts[i+1],my=(a.y+c.y)/2;
       const dStr=`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${a.x.toFixed(1)} ${my.toFixed(1)}, ${c.x.toFixed(1)} ${my.toFixed(1)}, ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
-      const segDone=Boolean(nodes[i]&&nodes[i].done&&!nodes[i].modLocked);
+      const segDone=Boolean(nodes[i]&&nodes[i].done&&!nodes[i].lessonLocked);
       segs.push({dStr,segDone});
     }
 
@@ -1440,11 +1443,14 @@ function rmView(){
           </div>
         </div>`;
       }
-      const cls=['v3-road-node',it.done?'is-done':'',it.modLocked?'is-locked':''].filter(Boolean).join(' ');
-      const orb=it.done?'✓':it.modLocked?'🔒':String(it.stepNum);
+      const cls=['v3-road-node',it.done?'is-done':'',it.lessonLocked?'is-locked':''].filter(Boolean).join(' ');
+      const orb=it.done?'✓':it.lessonLocked?'🔒':String(it.stepNum);
+      const lockedAttr=it.lessonLocked?' aria-disabled="true"':'';
+      const lockedByPlan=Boolean(it.mod.lockedByPlan||l.lockedByPlan);
+      const lockedLabel=it.lessonLocked?(lockedByPlan?`Paso ${it.stepNum} bloqueado — requiere plan superior: ${esc(l.title)}`:`Paso ${it.stepNum} bloqueado — completa el paso anterior: ${esc(l.title)}`):`Abrir paso ${it.stepNum}: ${esc(l.title)}`;
       return `<div class="${cls}" style="left:${it.xPct}%;top:${it.y}px">
-        <button type="button" class="v3-road-orb" data-act="rmOpenLesson" data-id="${esc(l.id)}" aria-label="Abrir paso ${it.stepNum}: ${esc(l.title)}">${orb}</button>
-        <button type="button" class="v3-road-lbl ${sideCls}" data-act="rmOpenLesson" data-id="${esc(l.id)}">Paso ${it.stepNum} · ${esc(l.title)}</button>
+        <button type="button" class="v3-road-orb" data-act="rmOpenLesson" data-id="${esc(l.id)}"${lockedAttr} aria-label="${lockedLabel}">${orb}</button>
+        <button type="button" class="v3-road-lbl ${sideCls}" data-act="rmOpenLesson" data-id="${esc(l.id)}"${lockedAttr}>Paso ${it.stepNum} · ${esc(l.title)}</button>
       </div>`;
     }).join('');
 
@@ -1468,7 +1474,7 @@ function rmView(){
   if(RM.modalOpen&&activeEntry){
     const l=activeEntry,m=activeEntry.mod;
     const cfg=l.simulatorConfig||{};
-    const isLocked=m.lockedByPlan||m.lockedByOrder;
+    const isLocked=Boolean(m.lockedByPlan||m.lockedByOrder||l.lockedByPlan||l.lockedByOrder);
     const videoDone=l.progress?.videoWatched||l.progress?.status==='completed';
     const simDone=l.progress?.simulatorPassed||l.progress?.status==='completed';
     const rewardHtml=RM.lastReward&&RM.lastReward.lessonId===l.id?`<div class="v3-xp-reward">${esc(RM.lastReward.text)}</div>`:'';
@@ -1530,7 +1536,7 @@ function rmView(){
         ${simHtml}
         <div class="v3-lesson-modal-foot">
           <button type="button" class="btn sm ghost" data-act="rmCloseLesson">← Volver al Mapa</button>
-          ${simDone&&nextEntry?`<button type="button" class="btn sm" data-act="rmOpenLesson" data-id="${esc(nextEntry.id)}">Siguiente misión: ${esc(nextEntry.title)} →</button>`:''}
+          ${simDone&&nextEntry&&!isEntryLocked(nextEntry)?`<button type="button" class="btn sm" data-act="rmOpenLesson" data-id="${esc(nextEntry.id)}">Siguiente misión: ${esc(nextEntry.title)} →</button>`:''}
         </div>
       </div>
     </div>`;
@@ -2831,6 +2837,21 @@ document.addEventListener('click',e=>{
    rmGoHere(){A.rmScrollHere()},
    rmOpenLesson(){
      const id=b.dataset.id||RM.selectedLessonId;if(!id)return;
+     const mods=RM.data?.modules||[];
+     let targetMod=null,targetLesson=null;
+     for(const m of mods){
+       const found=(m.lessons||[]).find(x=>x.id===id);
+       if(found){targetMod=m;targetLesson=found;break}
+     }
+     if(!targetMod||!targetLesson)return;
+     if(targetMod.lockedByPlan||targetLesson.lockedByPlan){
+       openProModal('ruta');
+       return;
+     }
+     if(targetMod.lockedByOrder||targetLesson.lockedByOrder){
+       toast('Completa el paso anterior para desbloquear esta lección.');
+       return;
+     }
      RM.selectedLessonId=id;
      RM.simChoice=null;RM.simFeedback=null;RM.lastReward=null;
      RM.modalOpen=true;RM.avatarModalOpen=false;RM.badgesModalOpen=false;

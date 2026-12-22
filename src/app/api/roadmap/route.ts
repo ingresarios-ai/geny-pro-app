@@ -54,7 +54,7 @@ async function loadRoadmapState(userId: string) {
     lessonsByMod.set(l.module_id, arr);
   }
 
-  let prevAccessibleCompleted = true;
+  let prevLessonCompleted = true;
   let totalAccessibleCount = 0;
   let completedAccessibleCount = 0;
   let videosWatchedCount = 0;
@@ -70,20 +70,22 @@ async function loadRoadmapState(userId: string) {
       !mod.allowed_plan_slugs.includes(resolvedPlan.slug);
 
     const modLessonsRaw = lessonsByMod.get(mod.id) || [];
-    const lockedByOrder = !isStaff && !planRestricted && !prevAccessibleCompleted;
+    const lockedByOrder = !planRestricted && !prevLessonCompleted;
 
     const modLessons = modLessonsRaw.map((l) => {
       const prog = progressMap.get(l.id) || null;
       const isCompleted = prog?.status === 'completed';
       const isWatched = Boolean(prog?.video_watched || isCompleted);
-      if (l.id === profile?.last_roadmap_lesson_id) lastLessonValid = true;
+      const lessonLockedByOrder = !planRestricted && !prevLessonCompleted;
+      if (!planRestricted && !lessonLockedByOrder && l.id === profile?.last_roadmap_lesson_id) lastLessonValid = true;
       if (!planRestricted) {
         totalAccessibleCount++;
         if (isWatched) videosWatchedCount++;
         if (isCompleted) completedAccessibleCount++;
-        if (!isCompleted && !lockedByOrder && !firstIncompleteUnlockedId) {
+        if (!isCompleted && !lessonLockedByOrder && !firstIncompleteUnlockedId) {
           firstIncompleteUnlockedId = l.id;
         }
+        prevLessonCompleted = prevLessonCompleted && isCompleted;
       }
       return {
         id: l.id,
@@ -96,6 +98,8 @@ async function loadRoadmapState(userId: string) {
         simulatorType: l.simulator_type,
         simulatorConfig: l.simulator_config,
         sortOrder: l.sort_order,
+        lockedByPlan: planRestricted,
+        lockedByOrder: lessonLockedByOrder,
         progress: prog
           ? {
               status: prog.status,
@@ -119,7 +123,6 @@ async function loadRoadmapState(userId: string) {
 
     if (!planRestricted && modLessons.length > 0) {
       if (allCompleted) modulesCompletedCount++;
-      prevAccessibleCompleted = prevAccessibleCompleted && allCompleted;
     }
 
     return {
@@ -139,7 +142,7 @@ async function loadRoadmapState(userId: string) {
   });
 
   const resumeLessonId =
-    (lastLessonValid && profile?.last_roadmap_lesson_id) || firstIncompleteUnlockedId || null;
+    firstIncompleteUnlockedId || (lastLessonValid && profile?.last_roadmap_lesson_id) || null;
 
   let resumeLessonTitle = '';
   let resumeModuleTitle = '';
@@ -320,15 +323,16 @@ export async function POST(req: Request) {
   }
 
   const targetMod = prevState.modules.find((m) => m.lessons.some((l) => l.id === lessonId));
-  if (!targetMod) {
+  const targetLesson = targetMod?.lessons.find((l) => l.id === lessonId);
+  if (!targetMod || !targetLesson) {
     return NextResponse.json({ error: 'Lección no encontrada' }, { status: 404 });
   }
-  if (targetMod.lockedByPlan) {
+  if (targetMod.lockedByPlan || targetLesson.lockedByPlan) {
     return NextResponse.json({ error: 'Este módulo pertenece a un plan superior.' }, { status: 403 });
   }
-  if (targetMod.lockedByOrder) {
+  if (targetMod.lockedByOrder || targetLesson.lockedByOrder) {
     return NextResponse.json(
-      { error: 'Completa el módulo anterior para desbloquear esta lección.' },
+      { error: 'Completa la lección anterior para desbloquear este paso.' },
       { status: 403 }
     );
   }
