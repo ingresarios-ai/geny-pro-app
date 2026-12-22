@@ -279,7 +279,7 @@ export function V3RetoShell({
         <div className="v3-side-foot">
           {isStaff ? (
             <a href="/admin" className="v3-admin-link">
-              Panel Admin
+              Cambiar a vista Admin
             </a>
           ) : null}
           <div className="v3-user-card">

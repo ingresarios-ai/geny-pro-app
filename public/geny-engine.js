@@ -912,7 +912,7 @@ function renderV3Sidebar(active){
       <p>Disciplina hoy.<br>Libertad mañana.<br>Consistencia siempre.</p>
     </div>
     <div class="v3-side-foot">
-      ${isStaff?`<a href="/admin" class="v3-admin-link">Panel Admin</a>`:''}
+      ${isStaff?`<a href="/admin" class="v3-admin-link">Cambiar a vista Admin</a>`:''}
       <div class="v3-user-card">
         <div class="v3-user-av" aria-hidden="true">${v3AvatarSvg(S.avatar)}</div>
         <div class="v3-user-meta">

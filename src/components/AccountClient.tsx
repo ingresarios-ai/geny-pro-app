@@ -370,7 +370,7 @@ export function AccountClient(props: AccountClientProps) {
             ) : null}
             {isStaff ? (
               <a href="/admin" className="btn sm ghost">
-                <ShieldCheck size={15} /> Panel Admin
+                <ShieldCheck size={15} /> Cambiar a vista Admin
               </a>
             ) : null}
           </div>
