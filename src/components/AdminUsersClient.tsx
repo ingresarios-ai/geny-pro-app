@@ -89,9 +89,31 @@ function parseCsvDateOnly(raw: string): string | null {
   return clean;
 }
 
-function resolveBulkPlanName(raw: string, fallback: string): string {
+interface PlanChoice {
+  value: string;
+  slug: string;
+  label: string;
+  summary: string;
+}
+
+export interface AdminPlanOption {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+}
+
+function resolveBulkPlanName(raw: string, fallback: string, choices: PlanChoice[]): string {
   const clean = raw.trim();
   if (!clean) return fallback;
+  const lower = clean.toLowerCase();
+  const exact = choices.find(
+    (c) =>
+      c.label.trim().toLowerCase() === lower ||
+      c.value.trim().toLowerCase() === lower ||
+      c.slug.trim().toLowerCase() === lower
+  );
+  if (exact) return exact.value;
   if (/\bcore\b/i.test(clean)) return PLAN_NAMES.core;
   if (/^(pro|geny\s*lab\s*pro|geny\s*pro)$/i.test(clean)) return PLAN_NAMES.pro;
   return clean.slice(0, 80);
@@ -132,7 +154,11 @@ const HEADER_ALIASES: Record<string, keyof Pick<ParsedBulkUser, 'fullName' | 'em
   expires_at: 'expiresAt',
 };
 
-function parseBulkCsvText(rawText: string, defaultPlanName: string): ParsedBulkResult {
+function parseBulkCsvText(
+  rawText: string,
+  defaultPlanName: string,
+  choices: PlanChoice[]
+): ParsedBulkResult {
   const cleaned = rawText.replace(/^\uFEFF/, '');
   const rawLines = cleaned.split(/\r?\n/);
   const entries = rawLines
@@ -238,7 +264,7 @@ function parseBulkCsvText(rawText: string, defaultPlanName: string): ParsedBulkR
       fullName: fullName.trim(),
       phone: phone.trim(),
       country: country.trim(),
-      planName: resolveBulkPlanName(rawPlan, defaultPlanName),
+      planName: resolveBulkPlanName(rawPlan, defaultPlanName, choices),
       startsAt,
       expiresAt,
     });
@@ -298,12 +324,35 @@ export function AdminUsersClient({
   initialRecords,
   isAdmin,
   initialStatusFilter = 'all',
+  plans = [],
 }: {
   initialRecords: AdminUserRecord[];
   isAdmin: boolean;
   initialStatusFilter?: string;
+  plans?: AdminPlanOption[];
 }) {
   const router = useRouter();
+  const planChoices = useMemo<PlanChoice[]>(() => {
+    if (plans.length > 0) {
+      return plans.map((p) => ({
+        value: p.name,
+        slug: p.slug,
+        label: p.name,
+        summary: p.description || '',
+      }));
+    }
+    return PLAN_OPTIONS.map((opt) => ({
+      value: opt.value,
+      slug: opt.tier,
+      label: opt.label,
+      summary: opt.summary,
+    }));
+  }, [plans]);
+  const defaultPlanValue =
+    planChoices.find((p) => p.slug === 'pro')?.value ||
+    planChoices[0]?.value ||
+    PLAN_NAMES.pro;
+
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter || 'all');
   const [sourceFilter, setSourceFilter] = useState('all');
@@ -324,8 +373,8 @@ export function AdminUsersClient({
   const [newCountry, setNewCountry] = useState('');
   const [newRole, setNewRole] = useState<'student' | 'mentor' | 'admin'>('student');
   const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop' | 'ghl'>('manual');
-  const [newPlanName, setNewPlanName] = useState<string>(PLAN_NAMES.pro);
-  const [bulkPlanName, setBulkPlanName] = useState<string>(PLAN_NAMES.pro);
+  const [newPlanName, setNewPlanName] = useState<string>(defaultPlanValue);
+  const [bulkPlanName, setBulkPlanName] = useState<string>(defaultPlanValue);
   const [bulkSendInvite, setBulkSendInvite] = useState(false);
   const [bulkFileName, setBulkFileName] = useState('');
   const [bulkError, setBulkError] = useState('');
@@ -369,13 +418,23 @@ export function AdminUsersClient({
 
       if (sourceFilter !== 'all' && r.source !== sourceFilter) return false;
       if (stageFilter !== 'all' && r.stage !== stageFilter) return false;
-      if (planFilter !== 'all' && resolvePlanTier(r.planName, r.role) !== planFilter) {
-        return false;
+      if (planFilter !== 'all') {
+        const wanted = planFilter.trim().toLowerCase();
+        const actual = (r.planName || '').trim().toLowerCase();
+        if (actual !== wanted) {
+          const matchesOtherExplicit =
+            actual.length > 0 &&
+            planChoices.some((c) => c.value.trim().toLowerCase() === actual);
+          if (matchesOtherExplicit) return false;
+          const choice = planChoices.find((c) => c.value.trim().toLowerCase() === wanted);
+          const fallbackTier = resolvePlanTier(r.planName, r.role);
+          if (!choice || choice.slug !== fallbackTier) return false;
+        }
       }
 
       return true;
     });
-  }, [initialRecords, query, statusFilter, sourceFilter, stageFilter, planFilter]);
+  }, [initialRecords, query, statusFilter, sourceFilter, stageFilter, planFilter, planChoices]);
 
   async function handleCreateUser(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -436,17 +495,29 @@ export function AdminUsersClient({
   }
 
   const parsedBulk = useMemo(
-    () => parseBulkCsvText(csvText, bulkPlanName),
-    [csvText, bulkPlanName]
+    () => parseBulkCsvText(csvText, bulkPlanName, planChoices),
+    [csvText, bulkPlanName, planChoices]
   );
 
   function downloadBulkTemplate() {
     const today = todayDateInput();
     const nextYear = addOneYearDateInput(today);
+    const csvCell = (val: string) =>
+      /[",\n\r]/.test(val) ? `"${val.replace(/"/g, '""')}"` : val;
+    const samplePeople: Array<[string, string, string, string]> = [
+      ['Ana Gómez', 'ana@ejemplo.com', '+573101234567', 'Colombia'],
+      ['Luis Pérez', 'luis@ejemplo.com', '+525512345678', 'México'],
+      ['Sofía Ruiz', 'sofia@ejemplo.com', '+34612345678', 'España'],
+    ];
+    const sampleCount = Math.min(Math.max(planChoices.length, 2), 3);
+    const sampleRows = Array.from({ length: sampleCount }, (_, idx) => {
+      const [name, email, phone, country] = samplePeople[idx];
+      const planLabel = planChoices[idx]?.label || planChoices[0]?.label || PLAN_NAMES.pro;
+      return [name, email, phone, country, planLabel, today, nextYear].map(csvCell).join(',');
+    });
     const content = [
       'nombre,email,telefono,pais,plan,fecha_alta,fecha_baja',
-      `Ana Gómez,ana@ejemplo.com,+573101234567,Colombia,Geny Lab Pro,${today},${nextYear}`,
-      `Luis Pérez,luis@ejemplo.com,+525512345678,México,Geny Lab Core,${today},${nextYear}`,
+      ...sampleRows,
     ].join('\n');
     const blob = new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), content], {
       type: 'text/csv;charset=utf-8;',
@@ -667,7 +738,7 @@ export function AdminUsersClient({
         r.phone,
         r.country,
         r.role,
-        PLAN_NAMES[resolvePlanTier(r.planName, r.role)],
+        r.planName || PLAN_NAMES[resolvePlanTier(r.planName, r.role)],
         resolveEffectiveMembershipStatus(r.status, r.role, r.expiresAt),
         r.source,
         (r.startsAt || r.createdAt).slice(0, 10),
@@ -803,8 +874,11 @@ export function AdminUsersClient({
             Perfil / Plan
             <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)}>
               <option value="all">Todos los planes</option>
-              <option value="pro">Geny Lab Pro</option>
-              <option value="core">Geny Lab Core</option>
+              {planChoices.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -856,7 +930,9 @@ export function AdminUsersClient({
                         return (
                           <>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                              <span className={`plan-pill ${tier}`}>{PLAN_NAMES[tier]}</span>
+                              <span className={`plan-pill ${tier}`}>
+                                {r.planName || PLAN_NAMES[tier]}
+                              </span>
                               <span className={`badge ${effStatus}`}>
                                 {STATUS_LABELS[effStatus] || effStatus}
                               </span>
@@ -1081,9 +1157,9 @@ export function AdminUsersClient({
               value={newPlanName}
               onChange={(e) => setNewPlanName(e.target.value)}
             >
-              {PLAN_OPTIONS.map((opt) => (
+              {planChoices.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label} ({opt.summary})
+                  {opt.label}{opt.summary ? ` (${opt.summary})` : ''}
                 </option>
               ))}
             </select>
@@ -1249,7 +1325,15 @@ export function AdminUsersClient({
                   <tr>
                     <td><code>plan</code></td>
                     <td><span className="muted">Opcional</span></td>
-                    <td><code>Geny Lab Pro</code> o <code>Geny Lab Core</code> (si queda vacío usa el selector de abajo)</td>
+                    <td>
+                      {planChoices.map((p, idx) => (
+                        <span key={p.value}>
+                          {idx > 0 ? ', ' : ''}
+                          <code>{p.label}</code>
+                        </span>
+                      ))}{' '}
+                      (si queda vacío usa el selector de abajo)
+                    </td>
                   </tr>
                   <tr>
                     <td><code>fecha_alta</code></td>
@@ -1289,9 +1373,9 @@ export function AdminUsersClient({
                 value={bulkPlanName}
                 onChange={(e) => setBulkPlanName(e.target.value)}
               >
-                {PLAN_OPTIONS.map((opt) => (
+                {planChoices.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label} ({opt.summary})
+                    {opt.label}{opt.summary ? ` (${opt.summary})` : ''}
                   </option>
                 ))}
               </select>

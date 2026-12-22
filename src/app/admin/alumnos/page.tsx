@@ -25,6 +25,7 @@ export default async function AdminAlumnosPage({
     { data: memberships },
     { data: states },
     { data: pending },
+    { data: plans },
   ] = await Promise.all([
     supabase.from('profiles').select('role').eq('id', user?.id || '').maybeSingle(),
     supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -35,6 +36,11 @@ export default async function AdminAlumnosPage({
       .select('*')
       .is('claimed_by', null)
       .order('created_at', { ascending: false }),
+    supabase
+      .from('membership_plans')
+      .select('id, slug, name, description')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
   ]);
 
   const memMap = new Map((memberships || []).map((m) => [m.user_id, m]));
@@ -109,6 +115,7 @@ export default async function AdminAlumnosPage({
       initialRecords={records}
       isAdmin={viewerProfile?.role === 'admin'}
       initialStatusFilter={initialFilter}
+      plans={plans || []}
     />
   );
 }

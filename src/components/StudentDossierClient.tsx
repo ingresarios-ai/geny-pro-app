@@ -76,6 +76,7 @@ export function StudentDossierClient({
   initialNotes,
   aiCountRecent,
   reto21Entries = [],
+  plans = [],
 }: {
   isAdmin: boolean;
   profile: ProfileRow;
@@ -85,8 +86,34 @@ export function StudentDossierClient({
   initialNotes: MentorNoteRow[];
   aiCountRecent: number;
   reto21Entries?: Reto21EntryRow[];
+  plans?: Array<{ id: string; slug: string; name: string; description: string }>;
 }) {
   const router = useRouter();
+  const rawPlanName =
+    membership?.plan_name?.trim() ||
+    PLAN_NAMES[resolvePlanTier(membership?.plan_name, profile.role)];
+  const planChoices = plans.length > 0
+    ? plans.map((p) => ({
+        value: p.name,
+        label: p.name,
+        summary: p.description || '',
+      }))
+    : PLAN_OPTIONS.map((opt) => ({
+        value: opt.value as string,
+        label: opt.label as string,
+        summary: opt.summary as string,
+      }));
+  const matchedChoice = planChoices.find(
+    (c) => c.value.trim().toLowerCase() === rawPlanName.toLowerCase()
+  );
+  const initialPlanName = matchedChoice ? matchedChoice.value : rawPlanName;
+  if (!matchedChoice && initialPlanName) {
+    planChoices.push({
+      value: initialPlanName,
+      label: initialPlanName,
+      summary: 'Plan actual',
+    });
+  }
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -102,9 +129,7 @@ export function StudentDossierClient({
   );
   const [status, setStatus] = useState(membership?.status || 'inactive');
   const [source, setSource] = useState(membership?.source || 'manual');
-  const [planName, setPlanName] = useState<string>(
-    PLAN_NAMES[resolvePlanTier(membership?.plan_name, profile.role)]
-  );
+  const [planName, setPlanName] = useState<string>(initialPlanName);
   const [startsAt, setStartsAt] = useState(
     (membership?.starts_at || profile.created_at).slice(0, 10)
   );
@@ -408,7 +433,7 @@ export function StudentDossierClient({
           <span className="lbl">Membresía</span>
           <span className="val" style={{ fontSize: 19, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <span className={`plan-pill ${resolvePlanTier(planName, role)}`}>
-              {PLAN_NAMES[resolvePlanTier(planName, role)]}
+              {planName || PLAN_NAMES[resolvePlanTier(planName, role)]}
             </span>
             <span className={`badge ${effectiveStatus}`}>
               {STATUS_LABELS[effectiveStatus] || effectiveStatus}
@@ -609,9 +634,9 @@ export function StudentDossierClient({
                   onChange={(e) => setPlanName(e.target.value)}
                   disabled={!isAdmin}
                 >
-                  {PLAN_OPTIONS.map((opt) => (
+                  {planChoices.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label} ({opt.summary})
+                      {opt.label}{opt.summary ? ` (${opt.summary})` : ''}
                     </option>
                   ))}
                 </select>

@@ -58,6 +58,10 @@ export default async function Reto21Page() {
   }
 
   const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, profile?.role);
+  const displayPlanLabel =
+    profile?.role === 'admin' || profile?.role === 'mentor'
+      ? access.planLabel
+      : resolvedPlan.name || access.planLabel;
 
   const fullName = profile?.full_name || user.email?.split('@')[0] || 'Trader';
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
@@ -79,7 +83,7 @@ export default async function Reto21Page() {
       firstName={firstName}
       email={profile?.email || user.email || ''}
       role={profile?.role || 'student'}
-      planLabel={access.planLabel}
+      planLabel={displayPlanLabel}
       planTier={access.tier}
       allowedTools={resolvedPlan.allowedTools}
       rankingAlias={profile?.ranking_alias || ''}
@@ -93,7 +97,7 @@ export default async function Reto21Page() {
             expiresAt={access.expiresAt}
             daysUntilExpiry={access.daysUntilExpiry}
             planTier={access.tier}
-            planLabel={access.planLabel}
+            planLabel={displayPlanLabel}
             supportUrl={portalLinks?.support_whatsapp_url || ''}
             renewalUrl={renewLink}
           />
@@ -105,7 +109,7 @@ export default async function Reto21Page() {
         firstName={firstName}
         role={profile?.role || 'student'}
         planTier={access.tier}
-        planLabel={access.planLabel}
+        planLabel={displayPlanLabel}
         initialActiveCycle={
           access.tier === 'core'
             ? 1

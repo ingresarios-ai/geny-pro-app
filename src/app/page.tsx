@@ -36,6 +36,10 @@ export default async function HomePage() {
   }
 
   const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, profile?.role);
+  const displayPlanLabel =
+    profile?.role === 'admin' || profile?.role === 'mentor'
+      ? access.planLabel
+      : resolvedPlan.name || access.planLabel;
   const fullName = profile?.full_name || user.email?.split('@')[0] || 'Trader';
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
   const membershipLabel =
@@ -43,7 +47,7 @@ export default async function HomePage() {
       ? 'Super Admin'
       : profile?.role === 'mentor'
         ? 'Mentor'
-        : `${access.planLabel} · ${access.statusLabel}`;
+        : `${displayPlanLabel} · ${access.statusLabel}`;
   const upgradeUrl =
     portalLinks?.support_whatsapp_url ||
     portalLinks?.renewal_url_whop ||
@@ -71,7 +75,7 @@ export default async function HomePage() {
       role={profile?.role || 'student'}
       membershipLabel={membershipLabel}
       planTier={access.tier}
-      planLabel={access.planLabel}
+      planLabel={displayPlanLabel}
       planSlug={resolvedPlan.slug}
       allowedTools={resolvedPlan.allowedTools}
       allowedRadarUniverses={resolvedPlan.radarUniverses}
