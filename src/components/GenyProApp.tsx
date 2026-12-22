@@ -72,6 +72,7 @@ export function GenyProApp({
       try {
         localStorage.removeItem('genyUiLastMode');
         localStorage.removeItem('genyV3LastTheme');
+        sessionStorage.removeItem(`genyAdminUiPick:${userId}`);
       } catch {
         // ignore storage errors
       }

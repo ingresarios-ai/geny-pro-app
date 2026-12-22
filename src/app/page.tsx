@@ -83,32 +83,40 @@ export default async function HomePage() {
       ? profile.learning_path
       : null;
 
+  const adminV3BootScript =
+    profile?.role === 'admin'
+      ? `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyAdminUiPick:'+id);if(p==='classic'||p==='guided')return;document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`
+      : null;
+
   return (
-    <GenyProApp
-      userId={user.id}
-      email={profile?.email || user.email || ''}
-      firstName={firstName}
-      role={profile?.role || 'student'}
-      membershipLabel={membershipLabel}
-      planTier={access.tier}
-      planLabel={displayPlanLabel}
-      planSlug={resolvedPlan.slug}
-      allowedTools={resolvedPlan.allowedTools}
-      allowedRadarUniverses={resolvedPlan.radarUniverses}
-      learningPath={learningPath}
-      rankingAlias={profile?.ranking_alias || ''}
-      avatarId={profile?.avatar_id || 'estratega'}
-      upgradeUrl={upgradeUrl}
-      retoDays={Number(appState?.reto21_closed_days || 0)}
-      isGracePeriod={access.isGracePeriod}
-      graceEndsAt={access.graceEndsAt}
-      isExpiringSoon={access.isExpiringSoon}
-      expiresAt={access.expiresAt}
-      daysUntilExpiry={access.daysUntilExpiry}
-      supportWhatsappUrl={portalLinks?.support_whatsapp_url || ''}
-      renewalUrlWhop={portalLinks?.renewal_url_whop || ''}
-      renewalUrlHotmart={portalLinks?.renewal_url_hotmart || ''}
-      initialState={initialState}
-    />
+    <>
+      {adminV3BootScript ? <script dangerouslySetInnerHTML={{ __html: adminV3BootScript }} /> : null}
+      <GenyProApp
+        userId={user.id}
+        email={profile?.email || user.email || ''}
+        firstName={firstName}
+        role={profile?.role || 'student'}
+        membershipLabel={membershipLabel}
+        planTier={access.tier}
+        planLabel={displayPlanLabel}
+        planSlug={resolvedPlan.slug}
+        allowedTools={resolvedPlan.allowedTools}
+        allowedRadarUniverses={resolvedPlan.radarUniverses}
+        learningPath={learningPath}
+        rankingAlias={profile?.ranking_alias || ''}
+        avatarId={profile?.avatar_id || 'estratega'}
+        upgradeUrl={upgradeUrl}
+        retoDays={Number(appState?.reto21_closed_days || 0)}
+        isGracePeriod={access.isGracePeriod}
+        graceEndsAt={access.graceEndsAt}
+        isExpiringSoon={access.isExpiringSoon}
+        expiresAt={access.expiresAt}
+        daysUntilExpiry={access.daysUntilExpiry}
+        supportWhatsappUrl={portalLinks?.support_whatsapp_url || ''}
+        renewalUrlWhop={portalLinks?.renewal_url_whop || ''}
+        renewalUrlHotmart={portalLinks?.renewal_url_hotmart || ''}
+        initialState={initialState}
+      />
+    </>
   );
 }

@@ -80,24 +80,31 @@ export function V3RetoShell({
   initialUiMode,
   children,
 }: V3RetoShellProps) {
-  const isStaff = role === 'admin' || role === 'mentor';
-  const [isV3, setIsV3] = useState<boolean>(isStaff && initialUiMode === 'v3');
+  const isAdmin = role === 'admin';
+  const isStaff = isAdmin || role === 'mentor';
+  const adminPickKey = `genyAdminUiPick:${userId}`;
+  const [isV3, setIsV3] = useState<boolean>(isAdmin ? true : isStaff && initialUiMode === 'v3');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     let localMode: string | null = null;
+    let adminPick: string | null = null;
     let storedTheme: 'light' | 'dark' = 'light';
     try {
       localMode = localStorage.getItem(`genyUiMode:${userId}`);
+      if (isAdmin) adminPick = sessionStorage.getItem(adminPickKey);
       const t = localStorage.getItem(`genyV3Theme:${userId}`);
       if (t === 'dark' || t === 'light') storedTheme = t;
     } catch {
       // ignore storage errors
     }
 
-    const effectiveMode =
-      localMode === 'classic' || localMode === 'guided' || localMode === 'v3'
+    const effectiveMode = isAdmin
+      ? adminPick === 'classic' || adminPick === 'guided' || adminPick === 'v3'
+        ? adminPick
+        : 'v3'
+      : localMode === 'classic' || localMode === 'guided' || localMode === 'v3'
         ? localMode
         : initialUiMode || 'guided';
 
@@ -125,7 +132,7 @@ export function V3RetoShell({
         }
       }
     }
-  }, [userId, isStaff, initialUiMode]);
+  }, [userId, isAdmin, isStaff, adminPickKey, initialUiMode]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -152,6 +159,7 @@ export function V3RetoShell({
     try {
       localStorage.setItem(`genyUiMode:${userId}`, mode);
       localStorage.setItem('genyUiLastMode', mode);
+      if (isAdmin) sessionStorage.setItem(adminPickKey, mode);
     } catch {
       // ignore
     }
@@ -164,6 +172,7 @@ export function V3RetoShell({
     try {
       localStorage.removeItem('genyUiLastMode');
       localStorage.removeItem('genyV3LastTheme');
+      sessionStorage.removeItem(adminPickKey);
     } catch {
       // ignore
     }

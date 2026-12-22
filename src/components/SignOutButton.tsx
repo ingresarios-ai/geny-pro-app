@@ -11,6 +11,18 @@ export function SignOutButton({ className = 'btn sm ghost' }: { className?: stri
 
   async function handleSignOut() {
     setBusy(true);
+    try {
+      localStorage.removeItem('genyUiLastMode');
+      localStorage.removeItem('genyV3LastTheme');
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key && key.startsWith('genyAdminUiPick:')) {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push('/login');
