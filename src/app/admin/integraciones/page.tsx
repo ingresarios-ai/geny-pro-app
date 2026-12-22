@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient, hasServiceRole } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import { IntegrationsClient, type IntegrationsTab } from '@/components/IntegrationsClient';
 import { resolvePublicAppUrl } from '@/lib/app-url';
 
@@ -18,20 +19,13 @@ export default async function AdminIntegracionesPage({
   const initialTab: IntegrationsTab = VALID_TABS.includes(sp.tab as IntegrationsTab)
     ? (sp.tab as IntegrationsTab)
     : 'ghl';
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { data: viewer } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user?.id || '')
-    .maybeSingle();
+  const { profile: viewer } = await getServerViewer();
 
   if (viewer?.role !== 'admin') {
     redirect('/admin');
   }
+
+  const supabase = await createClient();
 
   const hdrs = await headers();
   const host = hdrs.get('x-forwarded-host') || hdrs.get('host') || 'localhost:3000';

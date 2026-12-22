@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Script from 'next/script';
 import { createClient } from '@/lib/supabase/client';
 import { ExpiringSoonBanner } from '@/components/ExpiringSoonBanner';
+import { GENY_ENGINE_SRC } from '@/lib/engine-version';
 import { ShieldCheck } from 'lucide-react';
 
 declare global {
@@ -326,7 +327,7 @@ export function GenyProApp({
       <div className="toast" id="toast" role="status" hidden />
 
       <Script
-        src="/geny-engine.js?v=20261222q"
+        src={GENY_ENGINE_SRC}
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {

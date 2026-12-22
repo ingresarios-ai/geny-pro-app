@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import { computeRoadmapGamification } from '@/lib/gamification';
 import { resolvePlanForUser } from '@/lib/plans';
 import { AdminRoadmapClient } from '@/components/AdminRoadmapClient';
@@ -7,21 +8,14 @@ import { AdminRoadmapClient } from '@/components/AdminRoadmapClient';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminRutaPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, profile: viewer } = await getServerViewer();
   if (!user) redirect('/login?next=/admin/ruta');
-
-  const { data: viewer } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
 
   if (!viewer || !['admin', 'mentor'].includes(viewer.role)) {
     redirect('/');
   }
+
+  const supabase = await createClient();
 
   const [
     { data: modules },

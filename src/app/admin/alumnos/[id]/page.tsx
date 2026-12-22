@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import { StudentDossierClient } from '@/components/StudentDossierClient';
 
 export const dynamic = 'force-dynamic';
@@ -11,12 +12,9 @@ export default async function StudentDossierPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   const [
-    { data: viewerProfile },
+    { profile: viewerProfile },
     { data: profile },
     { data: membership },
     { data: appState },
@@ -26,7 +24,7 @@ export default async function StudentDossierPage({
     { data: reto21Entries },
     { data: plans },
   ] = await Promise.all([
-    supabase.from('profiles').select('role').eq('id', user?.id || '').maybeSingle(),
+    getServerViewer(),
     supabase.from('profiles').select('*').eq('id', id).maybeSingle(),
     supabase.from('memberships').select('*').eq('user_id', id).maybeSingle(),
     supabase.from('user_app_state').select('*').eq('user_id', id).maybeSingle(),

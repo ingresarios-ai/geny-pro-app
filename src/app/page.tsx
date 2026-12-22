@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
+import { preload } from 'react-dom';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
 import { resolvePlanForUser } from '@/lib/plans';
+import { GENY_ENGINE_SRC } from '@/lib/engine-version';
 import { GenyProApp } from '@/components/GenyProApp';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +25,22 @@ export default async function HomePage() {
     { data: portalLinks },
     { data: plans },
   ] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-    supabase.from('memberships').select('*').eq('user_id', user.id).maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('full_name, email, role, learning_path, ranking_alias, avatar_id')
+      .eq('id', user.id)
+      .maybeSingle(),
+    supabase
+      .from('memberships')
+      .select('status, source, plan_name, expires_at, grace_until')
+      .eq('user_id', user.id)
+      .maybeSingle(),
     supabase.from('user_app_state').select('state, reto21_closed_days').eq('user_id', user.id).maybeSingle(),
-    supabase.from('portal_links').select('*').eq('id', 1).maybeSingle(),
+    supabase
+      .from('portal_links')
+      .select('support_whatsapp_url, renewal_url_whop, renewal_url_hotmart')
+      .eq('id', 1)
+      .maybeSingle(),
     supabase.from('membership_plans').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
   ]);
 
@@ -34,6 +48,8 @@ export default async function HomePage() {
   if (!access.allowed) {
     redirect('/renovar');
   }
+
+  preload(GENY_ENGINE_SRC, { as: 'script' });
 
   const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, profile?.role);
   const displayPlanLabel =

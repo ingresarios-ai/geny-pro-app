@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import { evaluateMembershipAccess, STATE_SUMMARY_COLS } from '@/lib/membership';
+import { evaluateMembershipAccess } from '@/lib/membership';
 import {
   Users,
   AlertTriangle,
@@ -39,11 +39,20 @@ export default async function AdminDashboardPage() {
     { data: aiLogs },
     { data: settings },
   ] = await Promise.all([
-    supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-    supabase.from('memberships').select('*'),
-    supabase.from('user_app_state').select(STATE_SUMMARY_COLS),
-    supabase.from('pending_memberships').select('*').is('claimed_by', null),
-    supabase.from('user_events').select('*').order('created_at', { ascending: false }).limit(20),
+    supabase
+      .from('profiles')
+      .select('id, full_name, email, phone, role, stage, last_active_at, created_at')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('memberships')
+      .select('user_id, status, source, plan_name, expires_at, grace_until'),
+    supabase.from('user_app_state').select('user_id, reto21_closed_days'),
+    supabase.from('pending_memberships').select('status').is('claimed_by', null),
+    supabase
+      .from('user_events')
+      .select('id, user_id, email, event_name, stage, ghl_sent, ghl_error, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20),
     supabase.from('ai_usage_logs').select('usage_date, input_tokens, output_tokens').gte('usage_date', thirtyDaysAgoIso),
     supabase.from('app_settings').select('ghl_enabled, ghl_webhook_url').eq('id', 1).maybeSingle(),
   ]);

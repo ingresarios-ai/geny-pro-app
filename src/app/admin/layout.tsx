@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import { AdminShell } from '@/components/AdminShell';
 
 export const dynamic = 'force-dynamic';
@@ -9,20 +9,11 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, profile } = await getServerViewer();
 
   if (!user) {
     redirect('/login?next=/admin');
   }
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role')
-    .eq('id', user.id)
-    .maybeSingle();
 
   if (!profile || !['admin', 'mentor'].includes(profile.role)) {
     redirect('/');

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import { STATE_SUMMARY_COLS } from '@/lib/membership';
 import { AdminUsersClient, type AdminUserRecord } from '@/components/AdminUsersClient';
 
@@ -15,25 +16,26 @@ export default async function AdminAlumnosPage({
   const initialFilter = sp.filter && VALID_FILTERS.includes(sp.filter) ? sp.filter : 'all';
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const [
-    { data: viewerProfile },
+    { profile: viewerProfile },
     { data: profiles },
     { data: memberships },
     { data: states },
     { data: pending },
     { data: plans },
   ] = await Promise.all([
-    supabase.from('profiles').select('role').eq('id', user?.id || '').maybeSingle(),
-    supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-    supabase.from('memberships').select('*'),
+    getServerViewer(),
+    supabase
+      .from('profiles')
+      .select('id, email, full_name, phone, country, role, stage, active_days_count, last_active_at, last_module, created_at')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('memberships')
+      .select('user_id, status, source, plan_name, starts_at, expires_at, grace_until'),
     supabase.from('user_app_state').select(STATE_SUMMARY_COLS),
     supabase
       .from('pending_memberships')
-      .select('*')
+      .select('id, email, full_name, phone, country, role, status, source, plan_name, starts_at, expires_at, grace_until, created_at')
       .is('claimed_by', null)
       .order('created_at', { ascending: false }),
     supabase

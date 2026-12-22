@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { getServerViewer } from '@/lib/auth-server';
 import {
   normalizePlanName,
   resolveEffectiveMembershipStatus,
@@ -47,24 +48,17 @@ async function fetchAllPages<T>(
 }
 
 export default async function AdminEstadisticasPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, profile: viewer } = await getServerViewer();
 
   if (!user) {
     redirect('/login?next=/admin/estadisticas');
   }
 
-  const { data: viewer } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
-
   if (!viewer || !['admin', 'mentor'].includes(viewer.role)) {
     redirect('/');
   }
+
+  const supabase = await createClient();
 
   const [profiles, memberships, states, toolEvents, aiLogs, retoEntries, userEvents] =
     await Promise.all([
@@ -89,28 +83,32 @@ export default async function AdminEstadisticasPage() {
           .from('tool_usage_events')
           .select('user_id, tool_key, event_type, created_at')
           .order('created_at', { ascending: false })
-          .range(from, to)
+          .range(from, to),
+        5
       ),
       fetchAllPages((from, to) =>
         supabase
           .from('ai_usage_logs')
           .select('user_id, created_at')
           .order('created_at', { ascending: false })
-          .range(from, to)
+          .range(from, to),
+        5
       ),
       fetchAllPages((from, to) =>
         supabase
           .from('reto21_entries')
           .select('user_id, created_at')
           .order('created_at', { ascending: false })
-          .range(from, to)
+          .range(from, to),
+        5
       ),
       fetchAllPages((from, to) =>
         supabase
           .from('user_events')
           .select('user_id, module, event_name, created_at')
           .order('created_at', { ascending: false })
-          .range(from, to)
+          .range(from, to),
+        5
       ),
     ]);
 
