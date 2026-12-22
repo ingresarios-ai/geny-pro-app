@@ -29,7 +29,7 @@ export default async function Reto21Page() {
     await Promise.all([
       supabase
         .from('profiles')
-        .select('full_name, email, role, reto21_active_cycle')
+        .select('full_name, email, role, ranking_alias, avatar_id, reto21_active_cycle')
         .eq('id', user.id)
         .maybeSingle(),
       supabase
@@ -75,6 +75,8 @@ export default async function Reto21Page() {
       planLabel={access.planLabel}
       planTier={access.tier}
       allowedTools={resolvedPlan.allowedTools}
+      rankingAlias={profile?.ranking_alias || ''}
+      avatarId={profile?.avatar_id || 'estratega'}
     >
       {showExpiringBanner && access.expiresAt && access.daysUntilExpiry != null ? (
         <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 22px 0' }}>

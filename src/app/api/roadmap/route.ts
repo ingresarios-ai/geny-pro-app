@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
 import { resolvePlanForUser } from '@/lib/plans';
 import { computeRoadmapGamification } from '@/lib/gamification';
+import { VALID_AVATAR_IDS, sanitizeAlias } from '@/lib/avatars';
 
 async function loadRoadmapState(userId: string) {
   const supabase = await createClient();
@@ -16,7 +17,7 @@ async function loadRoadmapState(userId: string) {
   ] = await Promise.all([
     supabase
       .from('profiles')
-      .select('role, learning_path, last_roadmap_lesson_id, roadmap_completed_at')
+      .select('role, learning_path, last_roadmap_lesson_id, roadmap_completed_at, ranking_alias, avatar_id')
       .eq('id', userId)
       .maybeSingle(),
     supabase
@@ -169,6 +170,8 @@ async function loadRoadmapState(userId: string) {
   return {
     accessAllowed: access.allowed,
     learningPath: profile?.learning_path || null,
+    rankingAlias: profile?.ranking_alias || '',
+    avatarId: profile?.avatar_id || 'estratega',
     roadmapCompletedAt: profile?.roadmap_completed_at || null,
     planSlug: resolvedPlan.slug,
     planName: resolvedPlan.name,
@@ -209,12 +212,94 @@ export async function POST(req: Request) {
     action?: string;
     learningPath?: string;
     lessonId?: string;
+    alias?: string;
+    avatarId?: string;
   };
   const now = new Date().toISOString();
 
   const prevState = await loadRoadmapState(user.id);
   if (!prevState.accessAllowed) {
     return NextResponse.json({ error: 'Membresía inactiva' }, { status: 403 });
+  }
+
+  if (body.action === 'reset_preview') {
+    const { data: caller, error: callerErr } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (callerErr) return NextResponse.json({ error: callerErr.message }, { status: 500 });
+    if (!caller || !['admin', 'mentor'].includes(caller.role)) {
+      return NextResponse.json({ error: 'Solo administradores o mentores' }, { status: 403 });
+    }
+
+    const { error: resetProfileErr } = await supabase
+      .from('profiles')
+      .update({
+        learning_path: null,
+        last_roadmap_lesson_id: null,
+        roadmap_completed_at: null,
+        ranking_alias: '',
+        updated_at: now,
+      })
+      .eq('id', user.id);
+
+    if (resetProfileErr) {
+      return NextResponse.json({ error: resetProfileErr.message }, { status: 500 });
+    }
+
+    const { error: resetProgErr } = await supabase
+      .from('user_roadmap_progress')
+      .update({
+        status: 'not_started',
+        video_watched: false,
+        video_watched_at: null,
+        simulator_passed: false,
+        simulator_passed_at: null,
+        completed_at: null,
+        last_accessed_at: now,
+      })
+      .eq('user_id', user.id);
+
+    if (resetProgErr) {
+      return NextResponse.json({ error: resetProgErr.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, redirectUrl: '/?preview=v3#inicio' });
+  }
+
+  if (body.action === 'set_identity') {
+    const updates: { ranking_alias?: string; avatar_id?: string; updated_at: string } = {
+      updated_at: now,
+    };
+    if (body.alias !== undefined) {
+      const cleanAlias = sanitizeAlias(body.alias);
+      if (cleanAlias.length < 2) {
+        return NextResponse.json(
+          { error: 'Escribe un seudónimo de 2 a 24 caracteres.' },
+          { status: 400 }
+        );
+      }
+      updates.ranking_alias = cleanAlias;
+    }
+    if (body.avatarId !== undefined) {
+      const cleanAvatar = String(body.avatarId || '').trim();
+      if (!VALID_AVATAR_IDS.has(cleanAvatar)) {
+        return NextResponse.json({ error: 'Avatar no válido.' }, { status: 400 });
+      }
+      updates.avatar_id = cleanAvatar;
+    }
+    if (updates.ranking_alias === undefined && updates.avatar_id === undefined) {
+      return NextResponse.json({ error: 'Nada que actualizar.' }, { status: 400 });
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', user.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const { accessAllowed: _a, ...data } = await loadRoadmapState(user.id);
+    return NextResponse.json({ ok: true, ...data });
   }
 
   if (body.action === 'set_profile') {

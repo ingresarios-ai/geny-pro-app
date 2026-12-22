@@ -7,6 +7,7 @@ import {
   BookOpen,
   ExternalLink,
   Plus,
+  RotateCcw,
   Save,
   Search,
   Trash2,
@@ -125,8 +126,32 @@ export function AdminRoadmapClient({
     is_published: boolean;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [msg, setMsg] = useState<string>('');
   const [search, setSearch] = useState('');
+
+  async function handleSimulateStudent() {
+    if (simulating) return;
+    setSimulating(true);
+    setMsg('');
+    try {
+      const res = await fetch('/api/roadmap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_preview' }),
+      });
+      if (!res.ok) {
+        const errJ = (await res.json().catch(() => ({}))) as { error?: string };
+        setMsg(errJ.error || 'No se pudo reiniciar la vista de prueba.');
+        setSimulating(false);
+        return;
+      }
+      window.location.href = '/?preview=v3#inicio';
+    } catch {
+      setMsg('Error de conexión al preparar la simulación.');
+      setSimulating(false);
+    }
+  }
 
   const totalPublishedLessons = lessons.filter((l) => l.is_published).length;
 
@@ -273,6 +298,16 @@ export function AdminRoadmapClient({
             onClick={() => setTab('tracking')}
           >
             <Users size={14} /> Progreso de Alumnos
+          </button>
+          <button
+            type="button"
+            className="btn sm ghost"
+            style={{ borderColor: 'rgba(140,255,46,0.45)', color: 'var(--lime)' }}
+            onClick={handleSimulateStudent}
+            disabled={simulating}
+            title="Reinicia solo tu vista de prueba (no afecta a alumnos) para simular la elección de Novato vs Avanzado"
+          >
+            <RotateCcw size={14} /> {simulating ? 'Preparando…' : 'Simular alumno nuevo'}
           </button>
         </div>
       </div>

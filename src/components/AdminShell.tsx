@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Map as MapIcon,
   Menu,
+  RotateCcw,
   ScrollText,
   SlidersHorizontal,
   Users,
@@ -161,7 +162,30 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const initial = (userName || userEmail || 'A').trim().charAt(0).toUpperCase() || 'A';
+
+  async function handleSimulateStudent() {
+    if (simulating) return;
+    setSimulating(true);
+    try {
+      const res = await fetch('/api/roadmap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_preview' }),
+      });
+      if (!res.ok) {
+        const errJ = (await res.json().catch(() => ({}))) as { error?: string };
+        window.alert(errJ.error || 'No se pudo reiniciar la vista de prueba.');
+        setSimulating(false);
+        return;
+      }
+      window.location.href = '/?preview=v3#inicio';
+    } catch {
+      window.alert('Error de conexión al preparar la simulación.');
+      setSimulating(false);
+    }
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -231,6 +255,17 @@ export function AdminShell({
           <a href="/" className="btn sm ghost" style={{ width: '100%' }}>
             <ArrowLeft size={15} /> Ir a App Alumno
           </a>
+
+          <button
+            type="button"
+            className="btn sm ghost"
+            style={{ width: '100%', borderColor: 'rgba(140,255,46,0.35)', color: 'var(--lime)' }}
+            onClick={handleSimulateStudent}
+            disabled={simulating}
+            title="Reinicia solo tu perfil de prueba (sin afectar alumnos) para volver a elegir Novato o Avanzado"
+          >
+            <RotateCcw size={15} /> {simulating ? 'Preparando vista…' : 'Simular alumno nuevo'}
+          </button>
 
           <SignOutButton className="btn sm ghost adm-signout" />
         </div>

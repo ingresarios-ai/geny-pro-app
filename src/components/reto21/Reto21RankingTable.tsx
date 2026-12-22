@@ -1,5 +1,6 @@
 'use client';
 
+import { getAvatarSvg } from '@/lib/avatars';
 import {
   AccountType,
   formatCurrencyUsd,
@@ -107,15 +108,27 @@ export function Reto21RankingTable({
                 </td>
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="r21v2-avatar">{getEmailInitial(trader.email)}</span>
+                    {trader.avatarId ? (
+                      <span
+                        className="r21v2-avatar r21v2-avatar-svg"
+                        aria-hidden="true"
+                        dangerouslySetInnerHTML={{ __html: getAvatarSvg(trader.avatarId) }}
+                      />
+                    ) : (
+                      <span className="r21v2-avatar">{getEmailInitial(trader.email)}</span>
+                    )}
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                        <span>{shownEmail}</span>
+                        <span>{trader.rankingAlias || shownEmail}</span>
                         {trader.isCurrentUser ? (
                           <span className="plan-pill pro">Tú</span>
                         ) : null}
                       </div>
-                      {trader.isCurrentUser && trader.displayName ? (
+                      {viewMode === 'admin' && isStaff && trader.rankingAlias ? (
+                        <div className="muted" style={{ fontSize: 11.5 }}>
+                          {trader.email}
+                        </div>
+                      ) : trader.isCurrentUser && trader.displayName && !trader.rankingAlias ? (
                         <div className="muted" style={{ fontSize: 11.5 }}>
                           {trader.displayName}
                         </div>

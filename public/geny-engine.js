@@ -181,16 +181,148 @@ const canUseV3=()=>BOOT.role==='admin'||BOOT.role==='mentor';
 let uiMode=S.uiMode||(()=>{try{return localStorage.getItem(UI_KEY)}catch(e){return null}})()||'guided';
 if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='guided';
 if(uiMode==='v3'&&!canUseV3())uiMode='guided';
+let previewForceSave=false;
+if(canUseV3()){
+  try{
+    const qs=new URLSearchParams(location.search);
+    if(qs.get('preview')==='v3'){
+      uiMode='v3';
+      localStorage.setItem(UI_KEY,'v3');
+      S.uiMode='v3';
+      localStorage.setItem(LS_KEY,JSON.stringify(S));
+      previewForceSave=true;
+      qs.delete('preview');
+      const nextSearch=qs.toString();
+      history.replaceState(null,'',location.pathname+(nextSearch?'?'+nextSearch:'')+(location.hash||'#inicio'));
+    }
+  }catch(e){}
+}
+if(BOOT.avatarId)S.avatar=BOOT.avatarId;
+else if(!S.avatar)S.avatar='estratega';
+if(typeof BOOT.rankingAlias==='string')S.alias=BOOT.rankingAlias;
 let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return null}})()||'dark';
 if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='dark';
 let v3CalYear=new Date().getFullYear();
 let v3CalMonth=new Date().getMonth();
-let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false,didAutoScroll:false};
+let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false,didAutoScroll:false,onboardStep:(BOOT.rankingAlias?2:1),avatarCat:'all',draftAvatar:null,draftAlias:null,savingIdentity:false};
 
 const V3_AVATARS=[
+  // ---- 7 Femeninos ----
+  {
+    id:'mentora',
+    name:'Mentora',
+    cat:'femenino',
+    trait:'Claridad, paciencia y visión larga',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A1311"/>
+      <circle cx="32" cy="29" r="19" stroke="#34D399" stroke-opacity="0.26" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M15 55c2-10 8.5-15 17-15s15 5 17 15" fill="#122620" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.4"/>
+      <path d="M27 40l5 12 5-12" fill="#0A1311"/>
+      <path d="M21 28c0-9 4.5-15 11-15s11 6 11 15v8c-2.5 2-4.8 3-7 3h-8c-2.2 0-4.5-1-7-3v-8Z" fill="#0F201B"/>
+      <path d="M23.5 26.5c0-5.8 3.8-10 8.5-10s8.5 4.2 8.5 10c0 5-3.6 9-8.5 9s-8.5-4-8.5-9Z" fill="#1E3830" stroke="#8CFF2E" stroke-opacity="0.72" stroke-width="1.4"/>
+      <path d="M22.5 21.5c3-3.6 6.8-5.4 10-5.4 3.4 0 6.8 1.5 9 4.8" stroke="#34D399" stroke-width="2" stroke-linecap="round"/>
+      <path d="M28 27c1.6 1.2 6.4 1.2 8 0" stroke="#8CFF2E" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'directora',
+    name:'Directora',
+    cat:'femenino',
+    trait:'Decisión ejecutiva y temple firme',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B1110"/>
+      <circle cx="32" cy="32" r="24" stroke="#8CFF2E" stroke-opacity="0.2" stroke-width="1.5"/>
+      <path d="M14 55c2.2-10 8.8-15 18-15s15.8 5 18 15" fill="#17231E" stroke="#8CFF2E" stroke-opacity="0.45" stroke-width="1.4"/>
+      <path d="M25 40l7 10 7-10" fill="#0B1110" stroke="#8CFF2E" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M20 27c0-9 5-14 12-14s12 5 12 14c0 6-2 10-4 12h-16c-2-2-4-6-4-12Z" fill="#0F1815"/>
+      <path d="M23.5 25.5c0-5.2 3.8-9 8.5-9s8.5 3.8 8.5 9c0 5.1-3.8 9.2-8.5 9.2s-8.5-4.1-8.5-9.2Z" fill="#21312A" stroke="#8CFF2E" stroke-opacity="0.65" stroke-width="1.4"/>
+      <path d="M21 22c3-5 11-7 19-2" stroke="#8CFF2E" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round"/>
+      <path d="M26 26h12" stroke="#8CFF2E" stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'visionaria',
+    name:'Visionaria',
+    cat:'femenino',
+    trait:'Lectura adelantada de tendencias',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A1214"/>
+      <circle cx="32" cy="24" r="16" stroke="#2DD4BF" stroke-opacity="0.24" stroke-width="1.5"/>
+      <path d="M16 55c2-10 8-14.5 16-14.5S46 45 48 55" fill="#112428" stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="1.4"/>
+      <circle cx="32" cy="14" r="5" fill="#0D2024" stroke="#8CFF2E" stroke-opacity="0.65" stroke-width="1.4"/>
+      <path d="M22.5 27c0-6.5 4.2-11 9.5-11s9.5 4.5 9.5 11v8H22.5v-8Z" fill="#0F1F24"/>
+      <path d="M24 26.5c0-4.8 3.6-8.8 8-8.8s8 4 8 8.8c0 4.8-3.6 8.6-8 8.6s-8-3.8-8-8.6Z" fill="#1A353B" stroke="#2DD4BF" stroke-width="1.4"/>
+      <path d="M27.5 26.5h9" stroke="#8CFF2E" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M27 41l5 6 5-6" stroke="#8CFF2E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`
+  },
+  {
+    id:'analista',
+    name:'Analista',
+    cat:'femenino',
+    trait:'Datos limpios antes que emociones',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0C130E"/>
+      <path d="M15 55c2-10 8-15 17-15s15 5 17 15" fill="#152418" stroke="#8CFF2E" stroke-opacity="0.45" stroke-width="1.4"/>
+      <path d="M21 25c0-7.5 4.8-13 11-13s11 5.5 11 13c0 7-1.5 12-3 14H24c-1.5-2-3-7-3-14Z" fill="#101C12"/>
+      <circle cx="32" cy="26" r="8.8" fill="#1F3423" stroke="#34D399" stroke-width="1.4"/>
+      <rect x="24.5" y="23.5" width="6.5" height="4.5" rx="1.6" stroke="#8CFF2E" stroke-width="1.6"/>
+      <rect x="33" y="23.5" width="6.5" height="4.5" rx="1.6" stroke="#8CFF2E" stroke-width="1.6"/>
+      <path d="M31 25.5h2" stroke="#8CFF2E" stroke-width="1.6"/>
+      <path d="M26 42h12" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'valkiria',
+    name:'Valkiria',
+    cat:'femenino',
+    trait:'Determinación y riesgo calculado',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B1113"/>
+      <polygon points="32,8 52,20 48,46 32,56 16,46 12,20" fill="#111C20" stroke="#8CFF2E" stroke-opacity="0.24" stroke-width="1.4"/>
+      <path d="M16 54c2-9 8-13.5 16-13.5s14 4.5 16 13.5" fill="#16282B" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.3"/>
+      <path d="M20 27c1-8 5.5-13 12-13s11 5 12 13l-2 10H22l-2-10Z" fill="#0E1A1E"/>
+      <path d="M23.5 26c0-5 3.8-8.8 8.5-8.8s8.5 3.8 8.5 8.8c0 5-3.6 9-8.5 9s-8.5-4-8.5-9Z" fill="#1C343A" stroke="#8CFF2E" stroke-width="1.5"/>
+      <path d="M24 22l8-4 8 4" stroke="#8CFF2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M28.5 28h7" stroke="#D9FFAE" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'aurora',
+    name:'Aurora',
+    cat:'femenino',
+    trait:'Enfoque sereno en cada apertura',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#091412"/>
+      <path d="M12 34c8-16 32-16 40 0" stroke="#34D399" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round"/>
+      <path d="M16 38c6.5-12 25.5-12 32 0" stroke="#8CFF2E" stroke-opacity="0.28" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M15 55c2.2-10 8.5-15 17-15s14.8 5 17 15" fill="#122822" stroke="#8CFF2E" stroke-opacity="0.45" stroke-width="1.4"/>
+      <path d="M21.5 29c0-7.5 4.8-13 10.5-13s10.5 5.5 10.5 13c0 4-1.2 7.5-3 9.5H24.5c-1.8-2-3-5.5-3-9.5Z" fill="#0E201B"/>
+      <circle cx="32" cy="27" r="8.5" fill="#1D3A31" stroke="#8CFF2E" stroke-opacity="0.72" stroke-width="1.4"/>
+      <path d="M28.5 27.5c1.5 1.4 5.5 1.4 7 0" stroke="#8CFF2E" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="32" cy="14" r="2.2" fill="#8CFF2E"/>
+    </svg>`
+  },
+  {
+    id:'nova',
+    name:'Nova',
+    cat:'femenino',
+    trait:'Energía moderna y proceso sólido',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B1014"/>
+      <circle cx="32" cy="32" r="23" stroke="#8CFF2E" stroke-opacity="0.22" stroke-width="1.4" stroke-dasharray="2 4"/>
+      <path d="M15 55c2-10 8.2-15 17-15s15 5 17 15" fill="#14212B" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.4"/>
+      <path d="M22 28c0-8 4.4-14 10-14 3.5 0 6.5 1.8 8.3 4.8C42.5 22.5 43 27 42 33c-.5 2.5-1.5 4.5-2.5 6h-15c-1.5-2-2.5-6-2.5-11Z" fill="#0F1922"/>
+      <path d="M24 26.5c0-5 3.6-8.8 8-8.8s8 3.8 8 8.8-3.6 8.8-8 8.8-8-3.8-8-8.8Z" fill="#1C2E3C" stroke="#8CFF2E" stroke-opacity="0.78" stroke-width="1.4"/>
+      <path d="M26 25.5h12" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>
+      <path d="M32 41l4 6-4 5-4-5 4-6Z" fill="#8CFF2E" fill-opacity="0.85"/>
+    </svg>`
+  },
+  // ---- 7 Masculinos ----
   {
     id:'estratega',
     name:'Estratega',
+    cat:'masculino',
     trait:'Metódico, sereno y fiel al plan',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#0B120C"/>
@@ -203,22 +335,97 @@ const V3_AVATARS=[
     </svg>`
   },
   {
-    id:'mentora',
-    name:'Mentora',
-    trait:'Claridad, paciencia y visión larga',
+    id:'arquitecto',
+    name:'Arquitecto',
+    cat:'masculino',
+    trait:'Estructura precisa en cada trade',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill="#0A1311"/>
-      <circle cx="32" cy="29" r="19" stroke="#34D399" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="4 3"/>
-      <path d="M15 54c2-10 8.5-15 17-15s15 5 17 15" fill="#122620" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.4"/>
-      <path d="M27 40l5 12 5-12" fill="#0A1311"/>
-      <path d="M23 26c0-6 4-10.5 9-10.5s9 4.5 9 10.5c0 5-3.8 9-9 9s-9-4-9-9Z" fill="#1A332B" stroke="#8CFF2E" stroke-opacity="0.75" stroke-width="1.5"/>
-      <path d="M21 20c3-4.5 7-7 11-7s8 2.5 11 7" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M28 26.5c1.5 1.3 6.5 1.3 8 0" stroke="#8CFF2E" stroke-width="1.8" stroke-linecap="round"/>
+      <rect width="64" height="64" rx="16" fill="#0A1012"/>
+      <rect x="10" y="10" width="44" height="44" rx="10" stroke="#8CFF2E" stroke-opacity="0.2" stroke-width="1.4"/>
+      <path d="M15 55c2-10 8-14.5 17-14.5S47 45 49 55" fill="#142126" stroke="#8CFF2E" stroke-opacity="0.4" stroke-width="1.4"/>
+      <rect x="23" y="15" width="18" height="20" rx="7" fill="#1D2F36" stroke="#8CFF2E" stroke-opacity="0.75" stroke-width="1.4"/>
+      <rect x="25" y="21.5" width="6" height="4.2" rx="1.2" stroke="#8CFF2E" stroke-width="1.5"/>
+      <rect x="33" y="21.5" width="6" height="4.2" rx="1.2" stroke="#8CFF2E" stroke-width="1.5"/>
+      <path d="M23 19c3-4 15-4 18 0" stroke="#34D399" stroke-width="2" stroke-linecap="round"/>
+      <path d="M27 42l5 8 5-8" stroke="#34D399" stroke-width="1.6" stroke-linejoin="round"/>
     </svg>`
   },
   {
+    id:'capitan',
+    name:'Capitán',
+    cat:'masculino',
+    trait:'Liderazgo y control bajo presión',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0C110F"/>
+      <path d="M14 55c2-10 8.5-15 18-15s16 5 18 15" fill="#15231C" stroke="#8CFF2E" stroke-opacity="0.5" stroke-width="1.4"/>
+      <path d="M22 41h20M26 46h12" stroke="#8CFF2E" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M23 20c0-5 4-8 9-8s9 3 9 8v6c0 5-4 9-9 9s-9-4-9-9v-6Z" fill="#1C2E24" stroke="#8CFF2E" stroke-opacity="0.72" stroke-width="1.5"/>
+      <path d="M21 20h22l-2-5H23l-2 5Z" fill="#0E1913" stroke="#8CFF2E" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M27 27h10" stroke="#D9FFAE" stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'cuantico',
+    name:'Cuántico',
+    cat:'masculino',
+    trait:'Lógica probabilística y calma',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#091114"/>
+      <circle cx="32" cy="26" r="18" stroke="#2DD4BF" stroke-opacity="0.22" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <path d="M16 55c2-10 8-14.5 16-14.5S46 45 48 55" fill="#11222A" stroke="#2DD4BF" stroke-opacity="0.5" stroke-width="1.4"/>
+      <polygon points="32,14 41,19 41,30 32,35 23,30 23,19" fill="#17303A" stroke="#8CFF2E" stroke-width="1.5"/>
+      <path d="M26 24.5h12" stroke="#8CFF2E" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="32" cy="46" r="2.6" fill="#2DD4BF"/>
+      <path d="M32 39v4" stroke="#2DD4BF" stroke-width="1.6"/>
+    </svg>`
+  },
+  {
+    id:'maestro',
+    name:'Maestro',
+    cat:'masculino',
+    trait:'Experiencia y disciplina diaria',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0D110C"/>
+      <circle cx="32" cy="32" r="23" stroke="#8CFF2E" stroke-opacity="0.18" stroke-width="1.5"/>
+      <path d="M15 55c2.2-10 8.5-15 17-15s14.8 5 17 15" fill="#192418" stroke="#8CFF2E" stroke-opacity="0.45" stroke-width="1.4"/>
+      <circle cx="32" cy="24" r="9.5" fill="#202E1E" stroke="#8CFF2E" stroke-opacity="0.65" stroke-width="1.4"/>
+      <path d="M23 28c0 5 4 9 9 9s9-4 9-9l-2 1c-2.5 3.5-11.5 3.5-14 0l-2-1Z" fill="#0E150D"/>
+      <path d="M27.5 23.5h9" stroke="#8CFF2E" stroke-width="2" stroke-linecap="round"/>
+      <path d="M26 42l6 6 6-6" stroke="#8CFF2E" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>`
+  },
+  {
+    id:'pionero',
+    name:'Pionero',
+    cat:'masculino',
+    trait:'Visión de largo plazo y constancia',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B1310"/>
+      <path d="M12 46L26 32l8 8 18-20" stroke="#8CFF2E" stroke-opacity="0.24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16 55c2-9.5 8-14 16-14s14 4.5 16 14" fill="#14261E" stroke="#34D399" stroke-opacity="0.5" stroke-width="1.4"/>
+      <circle cx="32" cy="25" r="9.2" fill="#1A3327" stroke="#8CFF2E" stroke-width="1.5"/>
+      <path d="M23.5 21c4-4 13-4 17 0" stroke="#8CFF2E" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M28 26.5h8" stroke="#D9FFAE" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'guardian',
+    name:'Guardián',
+    cat:'masculino',
+    trait:'Protección del capital primero',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A110E"/>
+      <path d="M32 9l18 7v15c0 12-8 20-18 24-10-4-18-12-18-24V16l18-7Z" fill="#12211A" stroke="#8CFF2E" stroke-opacity="0.34" stroke-width="1.5"/>
+      <path d="M22 48c1.6-6.2 5.4-9.5 10-9.5s8.4 3.3 10 9.5" fill="#1A3126" stroke="#34D399" stroke-opacity="0.5" stroke-width="1.3"/>
+      <circle cx="32" cy="26" r="8" fill="#1C3428" stroke="#8CFF2E" stroke-width="1.5"/>
+      <path d="M26.5 25.5h11" stroke="#8CFF2E" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>`
+  },
+  // ---- 6 Emblemas ----
+  {
     id:'halcon',
     name:'Halcón',
+    cat:'emblema',
     trait:'Precisión y paciencia para esperar',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#0C1110"/>
@@ -232,6 +439,7 @@ const V3_AVATARS=[
   {
     id:'toro',
     name:'Toro',
+    cat:'emblema',
     trait:'Convicción firme con riesgo definido',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#0D110A"/>
@@ -245,6 +453,7 @@ const V3_AVATARS=[
   {
     id:'zen',
     name:'Zen',
+    cat:'emblema',
     trait:'Calma absoluta ante la volatilidad',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#0A1110"/>
@@ -257,6 +466,7 @@ const V3_AVATARS=[
   {
     id:'geny',
     name:'Geny',
+    cat:'emblema',
     trait:'Mentalidad cuantitativa y de datos',
     svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#0A0F0A"/>
@@ -266,15 +476,48 @@ const V3_AVATARS=[
       <path d="M32 30L40 45H24L32 30Z" fill="#2F6E08"/>
       <circle cx="32" cy="13" r="2.5" fill="#D9FFAE"/>
     </svg>`
+  },
+  {
+    id:'lobo',
+    name:'Lobo',
+    cat:'emblema',
+    trait:'Instinto frío y disciplina táctica',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B0F10"/>
+      <polygon points="18,14 27,24 37,24 46,14 48,34 32,52 16,34" fill="#172226" stroke="#8CFF2E" stroke-opacity="0.65" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="32,36 39,43 32,51 25,43" fill="#0B0F10" stroke="#34D399" stroke-width="1.3"/>
+      <path d="M23 31l5 2M41 31l-5 2" stroke="#8CFF2E" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="32" cy="40" r="2" fill="#8CFF2E"/>
+    </svg>`
+  },
+  {
+    id:'fenix',
+    name:'Fénix',
+    cat:'emblema',
+    trait:'Resiliencia tras cada operación',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A120E"/>
+      <circle cx="32" cy="32" r="23" stroke="#8CFF2E" stroke-opacity="0.2" stroke-width="1.5"/>
+      <path d="M12 24c8 1 14 5 20 13 6-8 12-12 20-13-4 10-10 17-20 22-10-5-16-12-20-22Z" fill="#162B20" stroke="#8CFF2E" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M32 13l5 12-5 15-5-15 5-12Z" fill="#8CFF2E"/>
+      <circle cx="32" cy="23" r="2.2" fill="#0A120E"/>
+    </svg>`
   }
 ];
-function v3AvatarObj(id){return V3_AVATARS.find(a=>a.id===id)||V3_AVATARS[0]}
+function v3AvatarObj(id){return V3_AVATARS.find(a=>a.id===id)||V3_AVATARS.find(a=>a.id==='estratega')||V3_AVATARS[0]}
 function v3AvatarSvg(id){return v3AvatarObj(id).svg}
+function v3AvatarTabsHtml(cur){
+  const cats=[['all','Todos (20)'],['femenino','Femeninos (7)'],['masculino','Masculinos (7)'],['emblema','Emblemas (6)']];
+  return `<div class="v3-av-tabs" role="tablist" aria-label="Filtrar avatares">${cats.map(([k,lbl])=>`<button type="button" role="tab" aria-selected="${cur===k?'true':'false'}" class="${cur===k?'on':''}" data-act="rmAvatarCat" data-cat="${k}">${lbl}</button>`).join('')}</div>`;
+}
+function v3SanitizeAlias(raw){
+  return String(raw??'').replace(/[<>&"'`]/g,'').replace(/[\u0000-\u001F\u007F]/g,'').replace(/\s+/g,' ').trim().slice(0,24);
+}
 const isGuided=()=>uiMode==='guided';
 const isV3=()=>uiMode==='v3';
 const isModern=()=>uiMode==='guided'||uiMode==='v3';
 
-let lastSentJson=BOOT.initialState&&BOOT.initialState.v?JSON.stringify(BOOT.initialState):'';
+let lastSentJson=!previewForceSave&&BOOT.initialState&&BOOT.initialState.v?JSON.stringify(BOOT.initialState):'';
 let lastSentMod='';
 let lastModAt=0;
 
@@ -301,7 +544,7 @@ async function flush(){
   }catch(e){console.warn('sync',e)}
   store.busy=false;if(store.again){store.again=false;flush()}
 }
-if(!BOOT.initialState||!BOOT.initialState.v){setTimeout(flush,800)}
+if(!BOOT.initialState||!BOOT.initialState.v||previewForceSave){setTimeout(flush,800)}
 
 /* ---------- métricas ---------- */
 const pnl=t=>(t.pnlManual!=null&&!(t.entrada>0&&t.salida>0)?+t.pnlManual:(t.salida-t.entrada)*t.cantidad*(+t.mult||1)*(t.dir==='short'?-1:1))-(+t.comision||0);
@@ -544,7 +787,7 @@ function renderV3Sidebar(active){
       <div class="v3-user-card">
         <div class="v3-user-av" aria-hidden="true">${v3AvatarSvg(S.avatar)}</div>
         <div class="v3-user-meta">
-          <div class="v3-user-name">${esc(S.nombre||BOOT.firstName||'Alumno')}</div>
+          <div class="v3-user-name">${esc(S.alias||S.nombre||BOOT.firstName||'Alumno')}</div>
           <div class="v3-user-email">${esc(BOOT.email||'')}</div>
         </div>
       </div>
@@ -857,10 +1100,13 @@ async function rmMaybeLoad(force){
     const json=await res.json();
     RM.data=json;RM.loaded=true;
     if(json.learningPath)RM.profileChoice=json.learningPath;
+    if(json.avatarId){BOOT.avatarId=json.avatarId;S.avatar=json.avatarId;}
+    if(typeof json.rankingAlias==='string'){BOOT.rankingAlias=json.rankingAlias;S.alias=json.rankingAlias;}
     if(!RM.selectedLessonId&&json.resumeLessonId)RM.selectedLessonId=json.resumeLessonId;
   }catch(e){RM.err=e?.message||'Error de conexión';}
   RM.loading=false;
-  if(route()==='ruta'||(isV3()&&route()==='inicio'))render();
+  const onOnboarding=route()==='inicio'&&!BOOT.learningPath&&!RM.profileChoice;
+  if(route()==='ruta'||(isV3()&&route()==='inicio'&&!onOnboarding))render();
 }
 async function rmPost(payload){
   const res=await fetch('/api/roadmap',{
@@ -876,6 +1122,8 @@ async function rmPost(payload){
   const json=await res.json();
   RM.data=json;RM.loaded=true;
   if(json.learningPath)RM.profileChoice=json.learningPath;
+  if(json.avatarId){BOOT.avatarId=json.avatarId;S.avatar=json.avatarId;}
+  if(typeof json.rankingAlias==='string'){BOOT.rankingAlias=json.rankingAlias;S.alias=json.rankingAlias;}
   if(json.graduated&&payload.action==='complete_simulator')RM.gradModal=true;
   return json;
 }
@@ -1140,26 +1388,45 @@ function rmView(){
 
   let avatarModalHtml='';
   if(RM.avatarModalOpen){
-    avatarModalHtml=`<div class="v3-modal-backdrop" data-act="rmBackdrop" role="dialog" aria-modal="true" aria-label="Elegir avatar">
+    const curAvId=RM.draftAvatar||av.id;
+    const curAv=v3AvatarObj(curAvId);
+    const curAlias=RM.draftAlias!==null?RM.draftAlias:(S.alias||BOOT.rankingAlias||'');
+    const filteredAvs=RM.avatarCat==='all'?V3_AVATARS:V3_AVATARS.filter(x=>x.cat===RM.avatarCat);
+    avatarModalHtml=`<div class="v3-modal-backdrop" data-act="rmBackdrop" role="dialog" aria-modal="true" aria-label="Elegir avatar y seudónimo">
       <div class="v3-lesson-modal v3-avatar-modal">
         <div class="v3-lesson-modal-top">
           <div>
-            <span class="v3-eyebrow">Personalización · Geny Lab</span>
-            <h2 style="margin:2px 0 0;font-size:20px">Elige tu avatar de ruta</h2>
+            <span class="v3-eyebrow">Identidad de Trader · Geny Lab</span>
+            <h2 style="margin:2px 0 0;font-size:20px">Avatar y seudónimo</h2>
           </div>
           <button type="button" class="x" data-act="rmCloseAvatar" aria-label="Cerrar selector de avatar">✕</button>
         </div>
-        <p class="muted" style="margin:0;font-size:13px">Tu avatar te acompañará en el Mapa de Ruta y en el menú principal.</p>
-        <div class="v3-avatar-grid">
-          ${V3_AVATARS.map(item=>{
-            const sel=item.id===av.id;
+        <div class="v3-ob-preview">
+          <span class="v3-ob-prev-av">${curAv.svg}</span>
+          <div>
+            <strong id="v3ModalPreviewName">${esc(curAlias||'Tu seudónimo')}</strong>
+            <small>Así te verán en el Ranking del Reto y en tu Mapa de Ruta. Tu correo real siempre queda privado.</small>
+          </div>
+        </div>
+        <label class="v3-ob-field">
+          <span>Seudónimo de Trader</span>
+          <input type="text" id="v3ModalAlias" value="${esc(curAlias)}" maxlength="24" placeholder="Ej. AlphaBull, VegaSniper, LunaFX" autocomplete="off"/>
+        </label>
+        ${v3AvatarTabsHtml(RM.avatarCat)}
+        <div class="v3-avatar-grid is-20">
+          ${filteredAvs.map(item=>{
+            const sel=item.id===curAvId;
             return `<button type="button" class="v3-avatar-opt${sel?' selected':''}" data-act="rmPickAvatar" data-avatar="${esc(item.id)}">
-              ${sel?'<span class="v3-avatar-opt-check">✓ Activo</span>':''}
+              ${sel?'<span class="v3-avatar-opt-check">✓</span>':''}
               <span class="v3-avatar-opt-art">${item.svg}</span>
               <strong>${esc(item.name)}</strong>
               <small>${esc(item.trait)}</small>
             </button>`;
           }).join('')}
+        </div>
+        <div class="v3-lesson-modal-foot">
+          <button type="button" class="btn sm ghost" data-act="rmCloseAvatar">Cancelar</button>
+          <button type="button" class="btn sm" data-act="rmSaveIdentityModal" ${RM.savingIdentity?'disabled':''}>${RM.savingIdentity?'Guardando…':'Guardar perfil'}</button>
         </div>
       </div>
     </div>`;
@@ -1207,9 +1474,65 @@ function rmView(){
 }
 
 function v3OnboardingHtml(){
+  const curAvId=RM.draftAvatar||S.avatar||BOOT.avatarId||'estratega';
+  const curAv=v3AvatarObj(curAvId);
+  const curAlias=RM.draftAlias!==null?RM.draftAlias:(S.alias||BOOT.rankingAlias||'');
+  const filteredAvs=RM.avatarCat==='all'?V3_AVATARS:V3_AVATARS.filter(x=>x.cat===RM.avatarCat);
+  const step=RM.onboardStep===2?2:1;
+
+  if(step===1){
+    return `<div class="v3-onboard-wrap">
+      <div class="v3-onboard is-wide">
+        <div class="v3-ob-steps">
+          <span class="on">1 · Identidad de Trader</span>
+          <i></i>
+          <span>2 · Tu experiencia</span>
+        </div>
+        <span class="v3-eyebrow">Bienvenido a Geny Lab · Paso 1 de 2</span>
+        <h1>Elige tu avatar y seudónimo</h1>
+        <p>Así aparecerás en el <strong>Ranking del Reto</strong> y en tu <strong>Mapa de Ruta</strong>. Tu correo real siempre permanece privado.</p>
+        <div class="v3-ob-preview">
+          <span class="v3-ob-prev-av">${curAv.svg}</span>
+          <div>
+            <strong id="v3ObPreviewName">${esc(curAlias||'Tu seudónimo')}</strong>
+            <small>${esc(curAv.name)} · ${esc(curAv.trait)}</small>
+          </div>
+        </div>
+        <label class="v3-ob-field">
+          <span>Tu seudónimo (2 a 24 caracteres)</span>
+          <input type="text" id="v3OnboardAlias" value="${esc(curAlias)}" maxlength="24" placeholder="Ej. AlphaBull, VegaSniper, LunaFX" autocomplete="off"/>
+        </label>
+        ${v3AvatarTabsHtml(RM.avatarCat)}
+        <div class="v3-avatar-grid is-20">
+          ${filteredAvs.map(item=>{
+            const sel=item.id===curAvId;
+            return `<button type="button" class="v3-avatar-opt${sel?' selected':''}" data-act="rmObPickAvatar" data-avatar="${esc(item.id)}">
+              ${sel?'<span class="v3-avatar-opt-check">✓</span>':''}
+              <span class="v3-avatar-opt-art">${item.svg}</span>
+              <strong>${esc(item.name)}</strong>
+              <small>${esc(item.trait)}</small>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="v3-ob-actions">
+          <button type="button" class="btn" data-act="rmObSaveIdentity" ${RM.savingIdentity?'disabled':''}>${RM.savingIdentity?'Guardando…':'Continuar al Paso 2 →'}</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   return `<div class="v3-onboard-wrap">
     <div class="v3-onboard">
-      <span class="v3-eyebrow">Bienvenido a Geny Lab · Personaliza tu experiencia</span>
+      <div class="v3-ob-steps">
+        <span class="done">✓ 1 · Identidad lista</span>
+        <i class="done"></i>
+        <span class="on">2 · Tu experiencia</span>
+      </div>
+      <div class="v3-ob-identity-badge">
+        <span class="v3-ob-mini-av">${curAv.svg}</span>
+        <span>Hola, <strong>${esc(curAlias||S.nombre||'Trader')}</strong></span>
+      </div>
+      <span class="v3-eyebrow">Bienvenido a Geny Lab · Paso 2 de 2</span>
       <h1>¿Cuál es tu perfil hoy?</h1>
       <p>Elige tu punto de partida. Siempre podrás cambiar entre el Mapa de Ruta y la Interfaz Avanzada sin perder tu avance.</p>
       <div class="v3-onboard-grid">
@@ -1225,6 +1548,9 @@ function v3OnboardingHtml(){
           <p>Accede de inmediato a la <strong>Interfaz Avanzada de Geny Lab</strong> con tu dashboard, bitácora, radar, simulador y Reto 1K - 10K.</p>
           <span class="v3-ob-cta">Ir al Dashboard →</span>
         </button>
+      </div>
+      <div class="v3-ob-backrow">
+        <button type="button" class="btn sm ghost" data-act="rmObBack">← Cambiar avatar o seudónimo</button>
       </div>
     </div>
   </div>`;
@@ -1751,7 +2077,12 @@ function syncTradeForm(){
     :'Estrategia de débito: la entrada es la prima neta que pagaste y la salida lo que recibiste al cerrar (0 si expiró sin valor). Se multiplica × 100 por contrato.';
 }
 document.addEventListener('change',e=>{const t=e.target instanceof Element?e.target:null;if(t?.closest('#tradeForm'))syncTradeForm()});
-document.addEventListener('input',e=>{if(e.target.id==='t-activo')syncTradeForm();if(e.target.id==='t-mult')e.target.dataset.auto=''});
+document.addEventListener('input',e=>{
+  if(e.target.id==='t-activo')syncTradeForm();
+  if(e.target.id==='t-mult')e.target.dataset.auto='';
+  if(e.target.id==='v3OnboardAlias'){RM.draftAlias=e.target.value;const el=document.getElementById('v3ObPreviewName');if(el)el.textContent=v3SanitizeAlias(e.target.value)||'Tu seudónimo';}
+  if(e.target.id==='v3ModalAlias'){RM.draftAlias=e.target.value;const el=document.getElementById('v3ModalPreviewName');if(el)el.textContent=v3SanitizeAlias(e.target.value)||'Tu seudónimo';}
+});
 const DQ=[
  {t:'Mis finanzas personales',a:['finanzas'],qs:[['registro','¿Llevas registro de tus gastos?',['Nunca','A veces','Siempre']],['ahorro','¿Qué parte de tus ingresos ahorras?',['Nada','Menos del 10 %','10 a 20 %','Más del 20 %']],['fondo','¿Tienes fondo de emergencia?',['No','1 a 3 meses','Más de 3 meses']]]},
  {t:'Mis inversiones y mi trading',a:['inversiones','trading'],qs:[['exp','¿Cuánta experiencia tienes operando?',['Ninguna','Menos de 1 año','1 a 3 años','Más de 3 años']],['plan','¿Tienes un plan de trading escrito?',['No','Lo tengo en la cabeza','Sí, escrito']],['bit','¿Registras tus operaciones en una bitácora?',['No','A veces','Siempre']]]},
@@ -2328,12 +2659,45 @@ document.addEventListener('click',e=>{
    },
    rmSelectLesson(){A.rmOpenLesson()},
    rmCloseLesson(){RM.modalOpen=false;render()},
-   rmOpenAvatar(){RM.avatarModalOpen=true;RM.modalOpen=false;RM.badgesModalOpen=false;render()},
-   rmCloseAvatar(){RM.avatarModalOpen=false;render()},
+   rmOpenAvatar(){RM.draftAvatar=S.avatar||BOOT.avatarId||'estratega';RM.draftAlias=S.alias||BOOT.rankingAlias||'';RM.avatarCat='all';RM.avatarModalOpen=true;RM.modalOpen=false;RM.badgesModalOpen=false;render()},
+   rmCloseAvatar(){RM.avatarModalOpen=false;RM.draftAvatar=null;RM.draftAlias=null;render()},
    rmOpenBadges(){RM.badgesModalOpen=true;RM.modalOpen=false;RM.avatarModalOpen=false;render()},
    rmCloseBadges(){RM.badgesModalOpen=false;render()},
-   rmBackdrop(){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;render()},
-   rmPickAvatar(){const av=v3AvatarObj(b.dataset.avatar);S.avatar=av.id;save();RM.avatarModalOpen=false;toast('Avatar actualizado: '+av.name);render()},
+   rmBackdrop(){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;RM.draftAvatar=null;RM.draftAlias=null;render()},
+   rmAvatarCat(){RM.avatarCat=b.dataset.cat||'all';render()},
+   rmObPickAvatar(){RM.draftAvatar=v3AvatarObj(b.dataset.avatar).id;const inp=document.getElementById('v3OnboardAlias');if(inp)RM.draftAlias=inp.value;render()},
+   rmObBack(){RM.onboardStep=1;RM.draftAvatar=S.avatar||BOOT.avatarId||'estratega';RM.draftAlias=S.alias||BOOT.rankingAlias||'';render()},
+   rmObSaveIdentity(){
+     if(RM.savingIdentity)return;
+     const inp=document.getElementById('v3OnboardAlias');
+     const cleanAlias=v3SanitizeAlias(inp?inp.value:(RM.draftAlias??S.alias??''));
+     if(cleanAlias.length<2){toast('Escribe un seudónimo de 2 a 24 caracteres');if(inp)inp.focus();return}
+     const avId=v3AvatarObj(RM.draftAvatar||S.avatar||BOOT.avatarId).id;
+     RM.savingIdentity=true;render();
+     rmPost({action:'set_identity',alias:cleanAlias,avatarId:avId}).then(res=>{
+       RM.savingIdentity=false;
+       if(!res){render();return}
+       S.avatar=avId;S.alias=cleanAlias;BOOT.avatarId=avId;BOOT.rankingAlias=cleanAlias;
+       RM.draftAvatar=avId;RM.draftAlias=cleanAlias;RM.onboardStep=2;
+       save();render();
+     });
+   },
+   rmPickAvatar(){RM.draftAvatar=v3AvatarObj(b.dataset.avatar).id;const inp=document.getElementById('v3ModalAlias');if(inp)RM.draftAlias=inp.value;render()},
+   rmSaveIdentityModal(){
+     if(RM.savingIdentity)return;
+     const inp=document.getElementById('v3ModalAlias');
+     const cleanAlias=v3SanitizeAlias(inp?inp.value:(RM.draftAlias??S.alias??''));
+     if(cleanAlias.length<2){toast('Escribe un seudónimo de 2 a 24 caracteres');if(inp)inp.focus();return}
+     const avId=v3AvatarObj(RM.draftAvatar||S.avatar||BOOT.avatarId).id;
+     RM.savingIdentity=true;render();
+     rmPost({action:'set_identity',alias:cleanAlias,avatarId:avId}).then(res=>{
+       RM.savingIdentity=false;
+       if(!res){render();return}
+       S.avatar=avId;S.alias=cleanAlias;BOOT.avatarId=avId;BOOT.rankingAlias=cleanAlias;
+       RM.avatarModalOpen=false;RM.draftAvatar=null;RM.draftAlias=null;
+       save();toast('Perfil actualizado: '+cleanAlias);render();
+     });
+   },
    rmMarkVideo(){
      const id=b.dataset.id;if(!id)return;
      rmPost({action:'complete_video',lessonId:id}).then(res=>{
@@ -2422,7 +2786,9 @@ document.addEventListener('submit',e=>{
   }
   save();render();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closePop();if(RM.modalOpen||RM.avatarModalOpen||RM.badgesModalOpen){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;render()}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closePop();if(RM.modalOpen||RM.avatarModalOpen||RM.badgesModalOpen){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;RM.draftAvatar=null;RM.draftAlias=null;render()}}
+  if(e.target.id==='v3OnboardAlias'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act="rmObSaveIdentity"]')?.click();return}
+  if(e.target.id==='v3ModalAlias'&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act="rmSaveIdentityModal"]')?.click();return}
   if(e.target.id==='q'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(false)}
   if(e.target.id==='dQ'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(true)}});
 document.addEventListener('click',e=>{const t=e.target instanceof Element?e.target:null;if(!t||!t.closest('.icons'))closePop()});

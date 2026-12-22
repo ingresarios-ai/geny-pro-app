@@ -137,6 +137,8 @@ export interface Reto21EntryDTO {
 export interface TraderStats {
   userId?: string;
   displayName?: string;
+  rankingAlias?: string;
+  avatarId?: string;
   cycleNumber?: number;
   email: string;
   maskedEmail?: string;
@@ -188,6 +190,8 @@ export interface ProcessedReto21Data {
 export interface Reto21DbRowWithProfile extends Reto21EntryRow {
   profileEmail?: string;
   profileName?: string;
+  profileAlias?: string;
+  profileAvatarId?: string;
 }
 
 export function isPositiveProfitFactor(
@@ -447,6 +451,8 @@ export function computeSingleTraderStats(
     userId?: string;
     email: string;
     displayName?: string;
+    rankingAlias?: string;
+    avatarId?: string;
     cycleNumber?: number;
     isCurrentUser?: boolean;
   }
@@ -520,6 +526,8 @@ export function computeSingleTraderStats(
   return {
     userId: meta.userId,
     displayName: meta.displayName,
+    rankingAlias: meta.rankingAlias,
+    avatarId: meta.avatarId,
     cycleNumber: meta.cycleNumber ?? latest.cycleNumber,
     email: meta.email,
     maskedEmail: maskEmail(meta.email),
@@ -548,7 +556,13 @@ export function buildProcessedDataFromDbEntries(
 ): ProcessedReto21Data {
   const byUser = new Map<
     string,
-    { email: string; displayName: string; entries: Reto21EntryDTO[] }
+    {
+      email: string;
+      displayName: string;
+      rankingAlias?: string;
+      avatarId?: string;
+      entries: Reto21EntryDTO[];
+    }
   >();
 
   for (const row of rows) {
@@ -556,7 +570,13 @@ export function buildProcessedDataFromDbEntries(
     const displayName = row.profileName || email.split('@')[0] || 'Trader';
     let bucket = byUser.get(row.user_id);
     if (!bucket) {
-      bucket = { email, displayName, entries: [] };
+      bucket = {
+        email,
+        displayName,
+        rankingAlias: row.profileAlias || '',
+        avatarId: row.profileAvatarId || '',
+        entries: [],
+      };
       byUser.set(row.user_id, bucket);
     }
     bucket.entries.push(dbRowToEntryDto(row));
@@ -568,6 +588,8 @@ export function buildProcessedDataFromDbEntries(
       userId: uid,
       email: group.email,
       displayName: group.displayName,
+      rankingAlias: group.rankingAlias,
+      avatarId: group.avatarId,
       isCurrentUser: uid === currentUserId,
     });
     if (stats) traderStatsList.push(stats);

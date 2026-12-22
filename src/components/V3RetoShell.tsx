@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getAvatarSvg } from '@/lib/avatars';
 
 interface V3RetoShellProps {
   userId: string;
@@ -31,6 +32,8 @@ interface V3RetoShellProps {
   planLabel: string;
   planTier: 'core' | 'pro';
   allowedTools?: string[];
+  rankingAlias?: string;
+  avatarId?: string;
   children: React.ReactNode;
 }
 
@@ -72,6 +75,8 @@ export function V3RetoShell({
   planLabel,
   planTier,
   allowedTools,
+  rankingAlias,
+  avatarId,
   children,
 }: V3RetoShellProps) {
   const isStaff = role === 'admin' || role === 'mentor';
@@ -245,11 +250,19 @@ export function V3RetoShell({
             </a>
           ) : null}
           <div className="v3-user-card">
-            <div className="v3-user-av" aria-hidden="true">
-              {initial}
-            </div>
+            {avatarId ? (
+              <div
+                className="v3-user-av"
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: getAvatarSvg(avatarId) }}
+              />
+            ) : (
+              <div className="v3-user-av" aria-hidden="true">
+                {initial}
+              </div>
+            )}
             <div className="v3-user-meta">
-              <div className="v3-user-name">{firstName || 'Alumno'}</div>
+              <div className="v3-user-name">{rankingAlias || firstName || 'Alumno'}</div>
               <div className="v3-user-email">{email}</div>
             </div>
           </div>

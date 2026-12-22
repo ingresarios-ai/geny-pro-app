@@ -362,6 +362,20 @@
   flex: none;
 }
 
+.r21v2-avatar-svg {
+  border-radius: 10px;
+  background: #0a100a;
+  border: 1px solid rgba(140, 255, 46, 0.35);
+  overflow: hidden;
+  padding: 0;
+}
+
+.r21v2-avatar-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .r21v2-tr-me {
   background: rgba(140, 255, 46, 0.06);
 }

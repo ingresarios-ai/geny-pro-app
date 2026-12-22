@@ -87,7 +87,7 @@ export async function GET() {
       .order('entry_date', { ascending: true }),
     db
       .from('profiles')
-      .select('id, email, full_name, reto21_active_cycle'),
+      .select('id, email, full_name, ranking_alias, avatar_id, reto21_active_cycle'),
   ]);
 
   if (entErr) {
@@ -100,6 +100,8 @@ export async function GET() {
       {
         email: p.email,
         fullName: p.full_name,
+        rankingAlias: p.ranking_alias || '',
+        avatarId: p.avatar_id || '',
         activeCycle: Math.max(1, Number(p.reto21_active_cycle || 1)),
       },
     ])
@@ -134,6 +136,8 @@ export async function GET() {
       ...row,
       profileEmail: prof?.email,
       profileName: prof?.fullName,
+      profileAlias: prof?.rankingAlias,
+      profileAvatarId: prof?.avatarId,
     });
   }
 

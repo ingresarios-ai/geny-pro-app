@@ -76,6 +76,8 @@ export default async function HomePage() {
       allowedTools={resolvedPlan.allowedTools}
       allowedRadarUniverses={resolvedPlan.radarUniverses}
       learningPath={learningPath}
+      rankingAlias={profile?.ranking_alias || ''}
+      avatarId={profile?.avatar_id || 'estratega'}
       upgradeUrl={upgradeUrl}
       retoDays={Number(appState?.reto21_closed_days || 0)}
       isGracePeriod={access.isGracePeriod}

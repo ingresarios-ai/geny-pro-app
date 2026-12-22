@@ -25,6 +25,8 @@ export interface GenyProAppProps {
   allowedTools?: string[];
   allowedRadarUniverses?: string[];
   learningPath?: 'roadmap' | 'advanced' | null;
+  rankingAlias?: string;
+  avatarId?: string;
   upgradeUrl: string;
   retoDays: number;
   isGracePeriod: boolean;
@@ -50,6 +52,8 @@ export function GenyProApp({
   allowedTools,
   allowedRadarUniverses,
   learningPath,
+  rankingAlias,
+  avatarId,
   upgradeUrl,
   retoDays,
   isGracePeriod,
@@ -82,12 +86,14 @@ export function GenyProApp({
         allowedTools,
         allowedRadarUniverses,
         learningPath,
+        rankingAlias,
+        avatarId,
         upgradeUrl,
         retoDays,
         initialState,
       });
     }
-  }, [userId, email, firstName, role, membershipLabel, planTier, planLabel, planSlug, allowedTools, allowedRadarUniverses, learningPath, upgradeUrl, retoDays, initialState]);
+  }, [userId, email, firstName, role, membershipLabel, planTier, planLabel, planSlug, allowedTools, allowedRadarUniverses, learningPath, rankingAlias, avatarId, upgradeUrl, retoDays, initialState]);
 
   const isStaff = role === 'admin' || role === 'mentor';
   const renewLink = renewalUrlWhop || renewalUrlHotmart;
@@ -322,7 +328,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261222h"
+        src="/geny-engine.js?v=20261222k"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {
@@ -338,6 +344,8 @@ export function GenyProApp({
               allowedTools,
               allowedRadarUniverses,
               learningPath,
+              rankingAlias,
+              avatarId,
               upgradeUrl,
               retoDays,
               initialState,
