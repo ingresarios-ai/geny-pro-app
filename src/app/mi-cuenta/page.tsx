@@ -1,7 +1,9 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
 import { resolvePlanForUser } from '@/lib/plans';
+import { findCountryByIso2 } from '@/lib/countries';
 import { AccountClient } from '@/components/AccountClient';
 import './account.css';
 
@@ -92,6 +94,16 @@ export default async function MiCuentaPage() {
     safeHttpUrl(portalLinks?.renewal_url_hotmart) ||
     supportWhatsappUrl;
 
+  const reqHeaders = await headers();
+  const rawGeoCountry = (
+    reqHeaders.get('x-vercel-ip-country') ||
+    reqHeaders.get('cf-ipcountry') ||
+    ''
+  )
+    .trim()
+    .toUpperCase();
+  const detectedCountryIso2 = findCountryByIso2(rawGeoCountry)?.iso2 || null;
+
   const adminV3BootScript =
     role === 'admin'
       ? `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyAdminUiPick:'+id);if(p==='classic'||p==='guided')return;document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`
@@ -130,6 +142,7 @@ export default async function MiCuentaPage() {
         }
         supportWhatsappUrl={supportWhatsappUrl}
         renewUrl={renewUrl}
+        detectedCountryIso2={detectedCountryIso2}
         initialProfile={{
           fullName: profile?.full_name || '',
           rankingAlias: profile?.ranking_alias || '',

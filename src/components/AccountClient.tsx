@@ -14,6 +14,16 @@ import {
   Sun,
 } from 'lucide-react';
 import { AVATARS, type AvatarCategory, getAvatarById } from '@/lib/avatars';
+import {
+  DIAL_CODE_OPTIONS,
+  FEATURED_COUNTRIES,
+  OTHER_COUNTRIES,
+  detectIso2FromLocale,
+  detectIso2FromTimezone,
+  findCountryByIso2,
+  resolveCountry,
+  splitNormalizedPhone,
+} from '@/lib/countries';
 import { GENY_TOOLS } from '@/lib/tools';
 import { RADAR_UNIVERSE_OPTIONS } from '@/lib/plans';
 import { SignOutButton } from '@/components/SignOutButton';
@@ -46,6 +56,7 @@ export interface AccountClientProps {
   generalScore: number | null;
   supportWhatsappUrl: string;
   renewUrl: string;
+  detectedCountryIso2: string | null;
   initialProfile: {
     fullName: string;
     rankingAlias: string;
@@ -111,16 +122,29 @@ export function AccountClient(props: AccountClientProps) {
     generalScore,
     supportWhatsappUrl,
     renewUrl,
+    detectedCountryIso2,
     initialProfile,
   } = props;
 
   const isStaff = role === 'admin' || role === 'mentor';
 
+  const savedCountryMatch = resolveCountry(initialProfile.country);
+  const geoCountryMatch = findCountryByIso2(detectedCountryIso2);
+  const initialCountryName = savedCountryMatch?.name || geoCountryMatch?.name || '';
+  const initialPhoneParts = splitNormalizedPhone(
+    initialProfile.phone,
+    savedCountryMatch?.dialCode || geoCountryMatch?.dialCode || ''
+  );
+
   const [fullName, setFullName] = useState(initialProfile.fullName);
   const [rankingAlias, setRankingAlias] = useState(initialProfile.rankingAlias);
   const [avatarId, setAvatarId] = useState(initialProfile.avatarId || 'estratega');
-  const [phone, setPhone] = useState(initialProfile.phone);
-  const [country, setCountry] = useState(initialProfile.country);
+  const [country, setCountry] = useState(initialCountryName);
+  const [dialCode, setDialCode] = useState(initialPhoneParts.dialCode);
+  const [phoneLocal, setPhoneLocal] = useState(initialPhoneParts.localNumber);
+  const [autoDetectedDial, setAutoDetectedDial] = useState<boolean>(
+    !initialProfile.phone.trim() && !savedCountryMatch && Boolean(geoCountryMatch?.dialCode)
+  );
   const [rankingOptIn, setRankingOptIn] = useState(initialProfile.rankingOptIn);
   const [learningPath, setLearningPath] = useState<'roadmap' | 'advanced' | null>(
     initialProfile.learningPath
@@ -146,6 +170,52 @@ export function AccountClient(props: AccountClientProps) {
       setV3Theme(t === 'dark' ? 'dark' : 'light');
     }
   }, [isStaff]);
+
+  useEffect(() => {
+    // Fallback client-side location detection (timezone → browser locale) when server geo header is unavailable (e.g. localhost)
+    if (country && dialCode) return;
+    let detectedIso: string | null = null;
+    try {
+      detectedIso = detectIso2FromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    } catch {
+      detectedIso = null;
+    }
+    if (!detectedIso && typeof navigator !== 'undefined') {
+      detectedIso = detectIso2FromLocale(navigator.language);
+    }
+    const detected = findCountryByIso2(detectedIso);
+    if (!detected) return;
+    if (!country) setCountry(detected.name);
+    if (!dialCode) {
+      setDialCode(detected.dialCode);
+      setAutoDetectedDial(true);
+    }
+    // Run only once on mount to avoid overwriting manual clearing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleCountryChange(nextCountryName: string) {
+    const prevCountry = resolveCountry(country);
+    const nextCountry = resolveCountry(nextCountryName);
+    setCountry(nextCountryName);
+    if (nextCountry && (!dialCode || !phoneLocal || dialCode === prevCountry?.dialCode)) {
+      setDialCode(nextCountry.dialCode);
+      setAutoDetectedDial(false);
+    }
+  }
+
+  function handlePhoneInput(raw: string) {
+    if (raw.trim().startsWith('+') || raw.trim().startsWith('00')) {
+      const parsed = splitNormalizedPhone(raw, dialCode);
+      if (parsed.dialCode) {
+        setDialCode(parsed.dialCode);
+        setAutoDetectedDial(false);
+      }
+      setPhoneLocal(parsed.localNumber.slice(0, 15));
+      return;
+    }
+    setPhoneLocal(raw.replace(/\D/g, '').slice(0, 15));
+  }
 
   function toggleTheme() {
     const next: 'light' | 'dark' = v3Theme === 'dark' ? 'light' : 'dark';
@@ -188,7 +258,8 @@ export function AccountClient(props: AccountClientProps) {
         fullName,
         rankingAlias,
         avatarId,
-        phone,
+        phoneDialCode: dialCode,
+        phoneLocal,
         country,
         rankingOptIn,
       };
@@ -221,11 +292,15 @@ export function AccountClient(props: AccountClientProps) {
         return;
       }
 
+      const savedC = resolveCountry(json.profile.country);
+      const nextParts = splitNormalizedPhone(json.profile.phone, savedC?.dialCode || dialCode);
       setFullName(json.profile.fullName);
       setRankingAlias(json.profile.rankingAlias);
       setAvatarId(json.profile.avatarId);
-      setPhone(json.profile.phone);
-      setCountry(json.profile.country);
+      setCountry(savedC?.name || json.profile.country || '');
+      setDialCode(nextParts.dialCode);
+      setPhoneLocal(nextParts.localNumber);
+      setAutoDetectedDial(false);
       setRankingOptIn(json.profile.rankingOptIn);
       setLearningPath(json.profile.learningPath);
 
@@ -416,26 +491,70 @@ export function AccountClient(props: AccountClientProps) {
                 </label>
 
                 <label className="acc-field">
-                  Teléfono / WhatsApp
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    maxLength={30}
-                    placeholder="+52 55 1234 5678"
-                  />
+                  País
+                  <select
+                    value={country}
+                    onChange={(e) => handleCountryChange(e.target.value)}
+                    autoComplete="country-name"
+                  >
+                    <option value="">Selecciona tu país…</option>
+                    <optgroup label="Países principales">
+                      {FEATURED_COUNTRIES.map((c) => (
+                        <option key={c.iso2} value={c.name}>
+                          {c.flag} {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Otros países">
+                      {OTHER_COUNTRIES.map((c) => (
+                        <option key={c.iso2} value={c.name}>
+                          {c.flag} {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
                 </label>
 
-                <label className="acc-field">
-                  País
-                  <input
-                    type="text"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    maxLength={60}
-                    placeholder="Ej. México"
-                  />
-                </label>
+                <div className="acc-field">
+                  <label htmlFor="acc-phone-local">Teléfono / WhatsApp</label>
+                  <div className="acc-phone-row">
+                    <select
+                      id="acc-phone-dial"
+                      aria-label="Código de área (lada)"
+                      value={dialCode}
+                      onChange={(e) => {
+                        setDialCode(e.target.value);
+                        setAutoDetectedDial(false);
+                      }}
+                    >
+                      <option value="">Lada…</option>
+                      {DIAL_CODE_OPTIONS.map((opt) => (
+                        <option key={opt.dialCode} value={opt.dialCode} title={opt.label}>
+                          {opt.shortLabel}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      id="acc-phone-local"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      value={phoneLocal}
+                      onChange={(e) => handlePhoneInput(e.target.value)}
+                      maxLength={25}
+                      placeholder="Solo tu número (ej. 5512345678)"
+                    />
+                  </div>
+                  <small>
+                    {dialCode && phoneLocal
+                      ? `Formato normalizado: ${dialCode} ${phoneLocal}`
+                      : autoDetectedDial && dialCode
+                        ? `Código ${dialCode} detectado por tu ubicación (puedes cambiarlo).`
+                        : !dialCode
+                          ? 'No se detectó tu código automáticamente; selecciónalo en la lista.'
+                          : 'Escribe únicamente tu número sin el código de país.'}
+                  </small>
+                </div>
 
                 <label className="acc-field span-2">
                   Correo electrónico (solo lectura)

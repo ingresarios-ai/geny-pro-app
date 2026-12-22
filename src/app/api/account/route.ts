@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { VALID_AVATAR_IDS, sanitizeAlias } from '@/lib/avatars';
+import {
+  normalizePhoneNumber,
+  resolveCountry,
+  splitNormalizedPhone,
+} from '@/lib/countries';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +14,8 @@ interface AccountPatchBody {
   rankingAlias?: unknown;
   avatarId?: unknown;
   phone?: unknown;
+  phoneDialCode?: unknown;
+  phoneLocal?: unknown;
   country?: unknown;
   rankingOptIn?: unknown;
   learningPath?: unknown;
@@ -92,13 +99,45 @@ export async function PATCH(req: Request) {
     hasChange = true;
   }
 
-  if (body.phone !== undefined) {
-    updates.phone = cleanText(body.phone, 30);
+  if (body.country !== undefined) {
+    const rawCountry = cleanText(body.country, 60);
+    if (!rawCountry) {
+      updates.country = '';
+    } else {
+      const matched = resolveCountry(rawCountry);
+      if (!matched) {
+        return NextResponse.json(
+          { error: 'Selecciona un país válido de la lista.' },
+          { status: 400 }
+        );
+      }
+      updates.country = matched.name;
+    }
     hasChange = true;
   }
 
-  if (body.country !== undefined) {
-    updates.country = cleanText(body.country, 60);
+  if (body.phoneDialCode !== undefined || body.phoneLocal !== undefined) {
+    const rawDial = String(body.phoneDialCode ?? '').trim();
+    const rawLocal = String(body.phoneLocal ?? '');
+    const normalized = normalizePhoneNumber(rawDial, rawLocal);
+    if (!normalized.ok) {
+      return NextResponse.json({ error: normalized.error }, { status: 400 });
+    }
+    updates.phone = normalized.value;
+    hasChange = true;
+  } else if (body.phone !== undefined) {
+    const rawPhone = cleanText(body.phone, 30);
+    if (!rawPhone) {
+      updates.phone = '';
+    } else {
+      const countryFallback = updates.country ? resolveCountry(updates.country)?.dialCode : '';
+      const parsed = splitNormalizedPhone(rawPhone, countryFallback);
+      const normalized = normalizePhoneNumber(parsed.dialCode, parsed.localNumber);
+      if (!normalized.ok) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      updates.phone = normalized.value;
+    }
     hasChange = true;
   }
 
