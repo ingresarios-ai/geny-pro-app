@@ -706,7 +706,7 @@ export function Reto21DailyForm({
             ? 'Guardando…'
             : existingEntry
               ? 'Actualizar reporte del día'
-              : 'Guardar día en mi Reto 21'}
+              : 'Guardar día en mi Reto 1K - 10K'}
         </button>
       </div>
     </form>

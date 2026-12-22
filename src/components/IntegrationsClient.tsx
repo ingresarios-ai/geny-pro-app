@@ -865,7 +865,7 @@ export function IntegrationsClient({
                   onChange={(e) => setGhlMilestones(e.target.checked)}
                   disabled={!isAdmin}
                 />
-                Enviar hitos de aprendizaje (diagnóstico, Reto 21, bitácora, radar, días activos)
+                Enviar hitos de aprendizaje (diagnóstico, Reto 1K - 10K, bitácora, radar, días activos)
               </label>
 
               <label className="ck">

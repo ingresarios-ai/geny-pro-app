@@ -380,7 +380,7 @@ export function Reto21Client({
 
       doc.setFontSize(18);
       doc.text(
-        `Reporte de Rendimiento - Reto 21 (${effectiveMode === 'tribu' ? 'Modo Tribu' : 'Modo Admin'})`,
+        `Reporte de Rendimiento - Reto 1K - 10K (${effectiveMode === 'tribu' ? 'Modo Tribu' : 'Modo Admin'})`,
         margin,
         yPos
       );
@@ -535,12 +535,12 @@ export function Reto21Client({
     <div className="r21v2-shell">
       <header className="r21v2-top">
         <div className="r21v2-brand">
-          <Link href="/" className="btn sm ghost">
+          <Link href="/" className="btn sm ghost r21v2-back-btn">
             <ArrowLeft size={15} /> Volver a Geny Lab
           </Link>
           <div>
             <div className="inline" style={{ gap: 8 }}>
-              <h1 style={{ fontSize: 22, margin: 0 }}>Reto 21 · Ingresarios</h1>
+              <h1 style={{ fontSize: 22, margin: 0 }}>Reto 1K - 10K · Ingresarios</h1>
               <span className={`plan-pill ${isPro ? 'pro' : 'core'}`}>{planLabel}</span>
               <span className="tag num">
                 {isPro ? `Ciclo #${viewingCycle}` : 'Ciclo 1 de 1 · Core'}
@@ -556,16 +556,9 @@ export function Reto21Client({
           {isPro && cycleSummaries.length > 1 ? (
             <select
               aria-label="Seleccionar ciclo"
+              className="r21v2-cycle-select"
               value={viewingCycle}
               onChange={(e) => setViewingCycle(Number(e.target.value))}
-              style={{
-                background: '#0a1016',
-                border: '1px solid var(--line)',
-                borderRadius: 8,
-                padding: '6px 10px',
-                fontSize: 13,
-                color: 'var(--fg)',
-              }}
             >
               {cycleSummaries.map((c) => (
                 <option key={c.cycleNumber} value={c.cycleNumber}>
@@ -598,7 +591,7 @@ export function Reto21Client({
       </header>
 
       {/* Compact 21-segment horizontal progress strip */}
-      <section className="r21v2-strip" aria-label="Progreso del Reto 21">
+      <section className="r21v2-strip" aria-label="Progreso del Reto 1K - 10K">
         <div className="r21v2-strip-left">
           <div className="r21v2-strip-meta">
             <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--fg)' }}>
@@ -677,8 +670,8 @@ export function Reto21Client({
         <div className="mission" style={{ marginBottom: 18 }}>
           <h3>
             {isPro
-              ? `¡Completaste el Ciclo #${viewingCycle} del Reto 21! 🏆`
-              : '¡Completaste tu Reto 21! 🏆'}
+              ? `¡Completaste el Ciclo #${viewingCycle} del Reto 1K - 10K! 🏆`
+              : '¡Completaste tu Reto 1K - 10K! 🏆'}
           </h3>
           <p>
             {isPro
@@ -708,7 +701,7 @@ export function Reto21Client({
         </div>
       ) : null}
 
-      <div className="r21v2-main-tabs" role="tablist" aria-label="Vistas Reto 21">
+      <div className="r21v2-main-tabs" role="tablist" aria-label="Vistas Reto 1K - 10K">
         <button
           type="button"
           role="tab"
@@ -1001,7 +994,7 @@ export function Reto21Client({
               <label className="r21v2-dropzone" style={{ display: 'block' }}>
                 <FileSpreadsheet size={24} style={{ color: 'var(--lime)', marginBottom: 6 }} />
                 <div style={{ fontWeight: 600 }}>
-                  Selecciona un archivo CSV del formulario Reto 21
+                  Selecciona un archivo CSV del formulario Reto 1K - 10K
                 </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   Procesamiento instantáneo para cohortes históricas sin afectar la base de datos
@@ -1245,7 +1238,7 @@ export function Reto21Client({
               <label className="r21v2-dropzone" style={{ display: 'block' }}>
                 <FileSpreadsheet size={24} style={{ color: 'var(--lime)', marginBottom: 6 }} />
                 <div style={{ fontWeight: 600 }}>
-                  Selecciona un archivo CSV del formulario Reto 21
+                  Selecciona un archivo CSV del formulario Reto 1K - 10K
                 </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   Procesamiento instantáneo para cohortes históricas sin afectar la base de datos
@@ -1384,12 +1377,12 @@ export function Reto21Client({
         >
           <div className="r21v2-modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div className="ph">
-              <h2>¿Iniciar Ciclo #{activeCycle + 1} del Reto 21?</h2>
+              <h2>¿Iniciar Ciclo #{activeCycle + 1} del Reto 1K - 10K?</h2>
               <button type="button" className="x" onClick={() => setNewCycleModalOpen(false)}>
                 <X size={18} />
               </button>
             </div>
-            <p style={{ color: '#D0DAE3', fontSize: 14, lineHeight: 1.5 }}>
+            <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.5 }}>
               Conservaremos todos los reportes del Ciclo #{activeCycle} en tu historial para que puedas compararlos cuando quieras, y empezarás un nuevo ciclo de 21 días en blanco.
             </p>
             <div className="inline" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
@@ -1423,19 +1416,19 @@ export function Reto21Client({
             <div className="ph">
               <div className="pro-modal-head">
                 <span className="g-eyebrow">EXCLUSIVO EN PRO</span>
-                <h2>Ciclos ilimitados del Reto 21</h2>
+                <h2>Ciclos ilimitados del Reto 1K - 10K</h2>
               </div>
               <button type="button" className="x" onClick={() => setProModalOpen(false)}>
                 <X size={18} />
               </button>
             </div>
-            <p style={{ color: '#D0DAE3', fontSize: 14, lineHeight: 1.5 }}>
+            <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.5 }}>
               En <b>Geny Lab Core</b> cuentas con 1 ciclo completo de 21 días. Actualiza a <b>Geny Lab Pro</b> para repetir ciclos todas las veces que necesites y comparar tu progreso entre cohortes.
             </p>
             <ul className="pro-modal-list">
               <li>
                 <span>✓</span>
-                <span><b>Reto 21 ilimitado:</b> abre nuevos ciclos con historial completo en todas tus categorías.</span>
+                <span><b>Reto 1K - 10K ilimitado:</b> abre nuevos ciclos con historial completo en todas tus categorías.</span>
               </li>
               <li>
                 <span>✓</span>

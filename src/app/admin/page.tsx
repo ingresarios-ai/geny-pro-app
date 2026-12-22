@@ -151,7 +151,7 @@ export default async function AdminDashboardPage() {
         <div>
           <h1>Tablero Ejecutivo</h1>
           <p>
-            Vista en tiempo real de membresías, retención, avance del Reto 21 e integraciones con Hotmart, Whop y GHL.
+            Vista en tiempo real de membresías, retención, avance del Reto 1K - 10K e integraciones con Hotmart, Whop y GHL.
           </p>
         </div>
         <div className="inline">
@@ -210,7 +210,7 @@ export default async function AdminDashboardPage() {
 
         <div className="adm-kpi">
           <span className="lbl">
-            Graduados Reto 21 <Award size={16} color="var(--lime)" />
+            Graduados Reto 1K - 10K <Award size={16} color="var(--lime)" />
           </span>
           <span className="val" style={{ color: 'var(--lime)' }}>
             {graduatedCount}
@@ -251,7 +251,7 @@ export default async function AdminDashboardPage() {
               return (
                 <div className="area" key={st}>
                   <div className="lbl">
-                    <span>{st}</span>
+                    <span>{st === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : st}</span>
                     <span className="num">
                       {count} ({pct}%)
                     </span>
@@ -304,7 +304,7 @@ export default async function AdminDashboardPage() {
                         )}
                       </td>
                       <td data-label="Etapa">
-                        {r.stage} · <span className="num">{r.retoDays}/21</span>
+                        {r.stage === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : r.stage} · <span className="num">{r.retoDays}/21</span>
                       </td>
                       <td className="n" data-label="Acción">
                         <Link href={`/admin/alumnos/${r.id}`} className="btn sm ghost">
@@ -370,7 +370,7 @@ export default async function AdminDashboardPage() {
                         {ev.event_name}
                       </span>
                     </td>
-                    <td data-label="Etapa">{ev.stage || '—'}</td>
+                    <td data-label="Etapa">{ev.stage === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : (ev.stage || '—')}</td>
                     <td data-label="GHL">
                       {ev.ghl_sent ? (
                         <span className="inline" style={{ color: 'var(--profit)', fontSize: 12.5 }}>

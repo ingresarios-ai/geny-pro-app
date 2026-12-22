@@ -249,7 +249,7 @@ export async function POST(request: Request) {
   if (access.tier === 'core' && requestedCycle > 1) {
     return NextResponse.json(
       {
-        error: 'Los ciclos adicionales del Reto 21 son exclusivos de Geny Lab Pro.',
+        error: 'Los ciclos adicionales del Reto 1K - 10K son exclusivos de Geny Lab Pro.',
         code: 'pro_required',
       },
       { status: 403 }

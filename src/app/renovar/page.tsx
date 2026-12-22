@@ -54,7 +54,7 @@ export default async function RenovarPage() {
               marginBottom: 18,
             }}
           >
-            <b>Tus datos están a salvo:</b> Tu bitácora de operaciones, avance del Reto 21, metas y estrategias siguen guardados. En cuanto actives o renueves tu membresía volverás exactamente donde te quedaste.
+            <b>Tus datos están a salvo:</b> Tu bitácora de operaciones, avance del Reto 1K - 10K, metas y estrategias siguen guardados. En cuanto actives o renueves tu membresía volverás exactamente donde te quedaste.
           </div>
 
           <div style={{ display: 'grid', gap: 10 }}>

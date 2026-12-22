@@ -10,9 +10,9 @@ import './reto21.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Reto 21 · Geny Lab by INGRESARIOS',
+  title: 'Reto 1K - 10K · Geny Lab by INGRESARIOS',
   description:
-    'Bitácora de disciplina, análisis de rendimiento y Ranking oficial del Reto 21.',
+    'Bitácora de disciplina, análisis de rendimiento y Ranking oficial del Reto 1K - 10K.',
 };
 
 export default async function Reto21Page() {
@@ -25,7 +25,7 @@ export default async function Reto21Page() {
     redirect('/login?next=/reto21');
   }
 
-  const [{ data: profile }, { data: membership }, { data: portalLinks }, { data: plans }] =
+  const [{ data: profile }, { data: membership }, { data: portalLinks }, { data: plans }, { data: appState }] =
     await Promise.all([
       supabase
         .from('profiles')
@@ -43,7 +43,14 @@ export default async function Reto21Page() {
         .select('*')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
+      supabase.from('user_app_state').select('state').eq('user_id', user.id).maybeSingle(),
     ]);
+
+  const rawUiMode = (appState?.state as Record<string, unknown> | null)?.uiMode;
+  const initialUiMode: 'classic' | 'guided' | 'v3' | undefined =
+    rawUiMode === 'classic' || rawUiMode === 'guided' || rawUiMode === 'v3'
+      ? rawUiMode
+      : undefined;
 
   const access = evaluateMembershipAccess(profile, membership);
   if (!access.allowed) {
@@ -77,6 +84,7 @@ export default async function Reto21Page() {
       allowedTools={resolvedPlan.allowedTools}
       rankingAlias={profile?.ranking_alias || ''}
       avatarId={profile?.avatar_id || 'estratega'}
+      initialUiMode={initialUiMode}
     >
       {showExpiringBanner && access.expiresAt && access.daysUntilExpiry != null ? (
         <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 22px 0' }}>

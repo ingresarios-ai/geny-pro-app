@@ -283,7 +283,7 @@ export async function POST(request: Request) {
       .map((o) => `- "${String(o).slice(0, 280)}"`)
       .join('\n') || 'Ninguna registrada';
 
-  const prompt = `Actúa como un coach de trading experimentado y constructivo de INGRESARIOS. Estás analizando el desempeño de un trader en el 'Reto 21'.
+  const prompt = `Actúa como un coach de trading experimentado y constructivo de INGRESARIOS. Estás analizando el desempeño de un trader en el 'Reto 1K - 10K'.
 El objetivo es proporcionar un feedback breve (máximo 3 párrafos cortos), accionable y motivador en español latino.
 
 Aquí están los datos del trader:
@@ -300,7 +300,7 @@ ${observationsText}
 Basado en estos datos, genera un análisis que:
 1. Resalte una fortaleza clave (un aspecto positivo de su operativa).
 2. Identifique una posible área de mejora, conectando las métricas con los sentimientos u observaciones.
-3. Ofrezca una sugerencia práctica y alentadora para sus próximos días del Reto 21.
+3. Ofrezca una sugerencia práctica y alentadora para sus próximos días del Reto 1K - 10K.
 
 El tono debe ser de apoyo, claro y directo, en texto plano sin encabezados markdown.`;
 

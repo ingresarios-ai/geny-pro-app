@@ -33,7 +33,7 @@ export async function POST() {
   if (access.tier !== 'pro') {
     return NextResponse.json(
       {
-        error: 'Los ciclos ilimitados del Reto 21 son exclusivos de Geny Lab Pro.',
+        error: 'Los ciclos ilimitados del Reto 1K - 10K son exclusivos de Geny Lab Pro.',
         code: 'pro_required',
       },
       { status: 403 }

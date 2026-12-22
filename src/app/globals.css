@@ -2566,10 +2566,6 @@ html[data-ui="v3"] .v3-lime { color: var(--lime); }
 /* Light mode text safety for existing VIEWS */
 html[data-ui="v3"][data-v3-theme="light"] .msgs .msg.u { background: #dcfce7; color: #052e16; border-color: #bbf7d0; }
 html[data-ui="v3"][data-v3-theme="light"] .msgs .msg.b { background: #eef3ee; color: #0b140b; border-color: #d6e2d6; }
-html[data-ui="v3"][data-v3-theme="light"] .r21v2-main-tabs { background: #fff; border-color: var(--line); }
-html[data-ui="v3"][data-v3-theme="light"] .r21v2-main-tabs button { color: #334155; }
-html[data-ui="v3"][data-v3-theme="light"] .r21v2-main-tabs button[aria-selected="true"] { background: #0b140b; color: #8cff2e; }
-html[data-ui="v3"][data-v3-theme="light"] .r21v2-chart-card { background: #fff; border-color: var(--line); }
 
 /* Sidebar (always obsidian dark like Sigma reference) */
 html[data-ui="v3"] .v3-sidebar {

@@ -34,6 +34,7 @@ interface V3RetoShellProps {
   allowedTools?: string[];
   rankingAlias?: string;
   avatarId?: string;
+  initialUiMode?: 'classic' | 'guided' | 'v3';
   children: React.ReactNode;
 }
 
@@ -77,38 +78,52 @@ export function V3RetoShell({
   allowedTools,
   rankingAlias,
   avatarId,
+  initialUiMode,
   children,
 }: V3RetoShellProps) {
   const isStaff = role === 'admin' || role === 'mentor';
-  const [isV3, setIsV3] = useState(false);
+  const [isV3, setIsV3] = useState<boolean>(isStaff && initialUiMode === 'v3');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    let storedMode = 'guided';
+    let localMode: string | null = null;
     let storedTheme: 'light' | 'dark' = 'dark';
     try {
-      storedMode = localStorage.getItem(`genyUiMode:${userId}`) || 'guided';
+      localMode = localStorage.getItem(`genyUiMode:${userId}`);
       const t = localStorage.getItem(`genyV3Theme:${userId}`);
       if (t === 'dark' || t === 'light') storedTheme = t;
     } catch {
       // ignore storage errors
     }
 
-    if (isStaff && storedMode === 'v3') {
+    const effectiveMode =
+      localMode === 'classic' || localMode === 'guided' || localMode === 'v3'
+        ? localMode
+        : initialUiMode || 'guided';
+
+    if (isStaff && effectiveMode === 'v3') {
       setIsV3(true);
       setTheme(storedTheme);
       document.documentElement.dataset.ui = 'v3';
       document.documentElement.dataset.v3Theme = storedTheme;
+      try {
+        localStorage.setItem(`genyUiMode:${userId}`, 'v3');
+      } catch {
+        // ignore storage errors
+      }
     } else {
       setIsV3(false);
       delete document.documentElement.dataset.v3Theme;
+      if (effectiveMode === 'classic' || effectiveMode === 'guided') {
+        document.documentElement.dataset.ui = effectiveMode;
+      }
     }
 
     return () => {
       delete document.documentElement.dataset.v3Theme;
     };
-  }, [userId, isStaff]);
+  }, [userId, isStaff, initialUiMode]);
 
   useEffect(() => {
     if (!mobileOpen) return;

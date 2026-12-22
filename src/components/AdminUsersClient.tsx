@@ -344,7 +344,7 @@ export function AdminUsersClient({
       'Dias Activos',
       'Ultima Actividad',
       'Progreso General %',
-      'Reto 21 Dias',
+      'Reto 1K - 10K Dias',
       'Operaciones',
       'PnL Total',
       'Win Rate %',
@@ -478,7 +478,7 @@ export function AdminUsersClient({
               <option value="Activado">Activado</option>
               <option value="Constante">Constante</option>
               <option value="Comprometido">Comprometido</option>
-              <option value="Graduado Reto 21">Graduado Reto 21</option>
+              <option value="Graduado Reto 21">Graduado Reto 1K - 10K</option>
             </select>
           </label>
 
@@ -504,7 +504,7 @@ export function AdminUsersClient({
                   <th>Alumno</th>
                   <th>Membresía</th>
                   <th>Etapa y Avance</th>
-                  <th className="n">Reto 21</th>
+                  <th className="n">Reto 1K - 10K</th>
                   <th className="n">Bitácora</th>
                   <th>Última actividad</th>
                   <th className="n">Acciones</th>
@@ -555,7 +555,7 @@ export function AdminUsersClient({
                     </td>
 
                     <td data-label="Etapa">
-                      <div>{r.stage}</div>
+                      <div>{r.stage === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : r.stage}</div>
                       {!r.isPendingClaim ? (
                         <div className="muted num" style={{ fontSize: 12 }}>
                           Score: {r.generalScore}% {r.isDemo ? '(en modo demo)' : ''}
@@ -563,7 +563,7 @@ export function AdminUsersClient({
                       ) : null}
                     </td>
 
-                    <td className="n" data-label="Reto 21">
+                    <td className="n" data-label="Reto 1K - 10K">
                       {r.isPendingClaim ? '—' : `${r.retoDays}/21`}
                     </td>
 

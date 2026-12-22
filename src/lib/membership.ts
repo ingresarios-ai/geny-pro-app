@@ -15,13 +15,13 @@ export const PLAN_OPTIONS = [
     value: 'Geny Lab Pro',
     tier: 'pro' as const,
     label: 'Geny Lab Pro',
-    summary: 'Acceso total · Reto 21 ilimitado · Radar completo',
+    summary: 'Acceso total · Reto 1K - 10K ilimitado · Radar completo',
   },
   {
     value: 'Geny Lab Core',
     tier: 'core' as const,
     label: 'Geny Lab Core',
-    summary: '1 ciclo Reto 21 · Radar Top 10 y ETF (20)',
+    summary: '1 ciclo Reto 1K - 10K · Radar Top 10 y ETF (20)',
   },
 ] as const;
 

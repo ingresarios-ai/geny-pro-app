@@ -116,11 +116,11 @@ export function Reto21ReportModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Reporte individual Reto 21"
+        aria-label="Reporte individual Reto 1K - 10K"
       >
         <div className="ph" style={{ marginBottom: 14 }}>
           <div>
-            <span className="g-eyebrow">REPORTE INDIVIDUAL · RETO 21</span>
+            <span className="g-eyebrow">REPORTE INDIVIDUAL · RETO 1K - 10K</span>
             <h2 style={{ marginTop: 2 }}>{shownEmail}</h2>
             <div className="inline" style={{ marginTop: 6 }}>
               <span className="tag num" style={{ borderColor: 'rgba(140,255,46,.5)', color: 'var(--lime)' }}>

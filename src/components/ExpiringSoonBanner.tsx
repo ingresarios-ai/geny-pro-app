@@ -46,8 +46,8 @@ export function ExpiringSoonBanner({
     daysUntilExpiry <= 1 ? 'en menos de 24 horas' : `en ${daysUntilExpiry} días`;
   const modulesText =
     planTier === 'core'
-      ? 'tu bitácora, Radar y tu progreso del Reto 21'
-      : 'tu bitácora, Radar, estrategias y tu progreso del Reto 21';
+      ? 'tu bitácora, Radar y tu progreso del Reto 1K - 10K'
+      : 'tu bitácora, Radar, estrategias y tu progreso del Reto 1K - 10K';
 
   return (
     <div

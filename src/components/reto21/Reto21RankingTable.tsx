@@ -63,7 +63,7 @@ export function Reto21RankingTable({
   }
 
   return (
-    <div className="table-wrapper" tabIndex={0} role="region" aria-label="Ranking oficial Reto 21">
+    <div className="table-wrapper" tabIndex={0} role="region" aria-label="Ranking oficial Reto 1K - 10K">
       <table>
         <thead>
           <tr>

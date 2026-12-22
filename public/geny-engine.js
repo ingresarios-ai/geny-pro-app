@@ -178,9 +178,12 @@ let S=BOOT.initialState&&BOOT.initialState.v?BOOT.initialState:null;
 if(!S){try{S=JSON.parse(localStorage.getItem(LS_KEY))}catch(e){}}
 if(!S||!S.v)S=seed();
 const canUseV3=()=>BOOT.role==='admin'||BOOT.role==='mentor';
-let uiMode=S.uiMode||(()=>{try{return localStorage.getItem(UI_KEY)}catch(e){return null}})()||'guided';
+const lsUi=(()=>{try{const v=localStorage.getItem(UI_KEY);return (v==='classic'||v==='guided'||v==='v3')?v:null}catch(e){return null}})();
+let uiMode=lsUi||S.uiMode||'guided';
 if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='guided';
 if(uiMode==='v3'&&!canUseV3())uiMode='guided';
+try{localStorage.setItem(UI_KEY,uiMode)}catch(e){}
+if(S.uiMode!==uiMode)S.uiMode=uiMode;
 let previewForceSave=false;
 if(canUseV3()){
   try{
@@ -695,7 +698,7 @@ function scores(){
 function retoDia(){return Math.min(21,S.reto.hechos.length+(S.reto.hechos.includes(today())?0:1))}
 function avisos(){
   const a=[];
-  if(!S.reto.hechos.includes(today())&&S.reto.hechos.length<21)a.push(`Reto 21: tu misión del día ${retoDia()} está pendiente.`);
+  if(!S.reto.hechos.includes(today())&&S.reto.hechos.length<21)a.push(`Reto 1K - 10K: tu misión del día ${retoDia()} está pendiente.`);
   if(!S.checks[today()])a.push('Aún no haces tu check-in de mentalidad de hoy.');
   if(!S.diag.hecho)a.push('Completa el diagnóstico inicial para personalizar tu plan.');
   const sinNota=S.trades.filter(t=>!t.nota).length;if(sinNota)a.push(`${sinNota} operación(es) en tu bitácora no tienen nota.`);
@@ -703,7 +706,7 @@ function avisos(){
 }
 function avisosRich(){
   const a=[];
-  if(!S.reto.hechos.includes(today())&&S.reto.hechos.length<21)a.push({txt:`Reto 21: tu misión del día ${retoDia()} está pendiente.`,go:'reto21'});
+  if(!S.reto.hechos.includes(today())&&S.reto.hechos.length<21)a.push({txt:`Reto 1K - 10K: tu misión del día ${retoDia()} está pendiente.`,go:'reto21'});
   if(!S.checks[today()])a.push({txt:'Aún no haces tu check-in de mentalidad de hoy.',go:'mentalidad'});
   if(!S.diag.hecho)a.push({txt:'Completa el diagnóstico inicial para personalizar tu plan.',act:'diag'});
   const sinNota=S.trades.filter(t=>!t.nota).length;if(sinNota)a.push({txt:`${sinNota} operación(es) en tu bitácora no tienen nota.`,go:'trading'});
@@ -1880,7 +1883,7 @@ function inicioGuided(){
     steps=[
       {done:d1,ico:'clip',col:'#19D3F3',tag:'PASO 1 · DIAGNÓSTICO',t:'Calibra tu perfil y meta',p:d1?'Perfil calibrado. Puedes repetir tu diagnóstico cuando quieras.':'Responde 4 bloques breves (1 min) para adaptar tu plan y metas.',btn:`<button type="button" class="btn sm ${d1?'ghost':''}" data-act="diag">${ic('clip')}${d1?'Repetir diagnóstico':'Hacer diagnóstico'}</button>`},
       {done:d2,ico:'candles',col:'#2B9AFF',tag:'PASO 2 · PRIMER REGISTRO',t:'Carga finanzas u operación',p:d2?'Ya tienes registros reales en tu cuenta.':'Registra tu capital en Mi Dinero o documenta tu primer trade en bitácora.',btn:`<div class="inline"><button type="button" class="btn sm ${d1&&!d2?'':'ghost'}" data-go="dinero">${ic('wallet')}Finanzas</button><button type="button" class="btn sm ghost" data-act="nuevoTrade">${ic('candles')}+ Operación</button></div>`},
-      {done:d3,ico:'cal',col:'#F7B731',tag:`PASO 3 · RETO 21 · DÍA ${d}/21`,t:`Misión de hoy (Día ${d})`,p:esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${d1&&d2&&!d3?'':'ghost'}" data-go="reto21">${ic('cal')}Abrir Reto 21</button>`}
+      {done:d3,ico:'cal',col:'#F7B731',tag:`PASO 3 · RETO 1K - 10K · DÍA ${d}/21`,t:`Misión de hoy (Día ${d})`,p:esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${d1&&d2&&!d3?'':'ghost'}" data-go="reto21">${ic('cal')}Abrir Reto 1K - 10K</button>`}
     ];
   }else{
     const c1=!!S.checks[hoy],c2=tradesHoy>0||movsHoy>0,c3=S.reto.hechos.includes(hoy);
@@ -1889,7 +1892,7 @@ function inicioGuided(){
     steps=[
       {done:c1,ico:'lotus',col:'#19D3F3',tag:'PASO 1 · PRE-MERCADO',t:'Check-in de mentalidad',p:c1?`Check-in de hoy listo (control emocional ${S.checks[hoy]?.control||'–'}/5).`:'Mide tu ánimo, energía y control en 1 minuto antes de operar.',btn:`<button type="button" class="btn sm ${c1?'ghost':''}" data-go="mentalidad">${ic('lotus')}${c1?'Ver check-in':'Hacer check-in'}</button>`},
       {done:c2,ico:'candles',col:'#2B9AFF',tag:'PASO 2 · EJECUCIÓN',t:'Bitácora y flujo diario',p:c2?`Hoy llevas ${tradesHoy} operaci${tradesHoy===1?'ón':'ones'} y ${movsHoy} movimiento(s).`:'Documenta tus trades con emoción o registra tus movimientos del día.',btn:`<div class="inline"><button type="button" class="btn sm ${c1&&!c2?'':'ghost'}" data-act="nuevoTrade">${ic('candles')}+ Operación</button><button type="button" class="btn sm ghost" data-go="dinero">${ic('wallet')}+ Finanzas</button></div>`},
-      {done:c3,ico:'cal',col:'#F7B731',tag:`PASO 3 · CIERRE · DÍA ${d}/21`,t:`Cierre del Reto 21`,p:c3?'Sesión de hoy auditada y cerrada.':esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${c1&&c2&&!c3?'':'ghost'}" data-go="reto21">${ic('cal')}${c3?'Ver bitácora':'Cerrar día '+d}</button>`}
+      {done:c3,ico:'cal',col:'#F7B731',tag:`PASO 3 · CIERRE · DÍA ${d}/21`,t:`Cierre del Reto 1K - 10K`,p:c3?'Sesión de hoy auditada y cerrada.':esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${c1&&c2&&!c3?'':'ghost'}" data-go="reto21">${ic('cal')}${c3?'Ver bitácora':'Cerrar día '+d}</button>`}
     ];
   }
   const curIdx=steps.findIndex(x=>!x.done);
@@ -1930,7 +1933,7 @@ function inicioGuided(){
         <small class="num">Tasa ahorro ${(f.tasa*100).toFixed(1)}%</small>
       </button>
       <button type="button" class="g-kpi" style="--kc:var(--amber)" data-go="reto21">
-        <div class="g-kpi-head"><span class="g-kpi-ic">${ic('cal')}</span><span class="g-eyebrow">RETO 21 DÍAS</span><span class="g-kpi-go" aria-hidden="true">→</span></div>
+        <div class="g-kpi-head"><span class="g-kpi-ic">${ic('cal')}</span><span class="g-eyebrow">RETO 1K - 10K</span><span class="g-kpi-go" aria-hidden="true">→</span></div>
         <b class="num">Día ${d} / 21</b>
         <small class="num">${rc} de 21 cerrados (${retoPct}%)</small>
         <div class="bar g-kpi-bar"><i style="width:${retoPct}%;background:var(--amber)"></i></div>
@@ -2009,7 +2012,7 @@ inicio(){
   <section class="center">
     <div class="hello">
       <div><h1>¡Hola, ${esc(S.nombre)}!</h1><p>Soy Geny, tu mentora de inteligencia financiera. ¿Qué quieres hacer hoy?</p></div>
-      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 21">${ic('cal','cal')}<span class="rt"><h3>Reto 21</h3><span class="muted" style="color:#C7D3DE">Día ${d} de 21</span><span class="row"><span class="bar"><i style="width:${pr}%;background:var(--lime)"></i></span><b class="num">${pr}%</b></span></span>${ic('chev','',2)}</button>
+      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 1K - 10K">${ic('cal','cal')}<span class="rt"><h3>Reto 1K - 10K</h3><span class="muted" style="color:#C7D3DE">Día ${d} de 21</span><span class="row"><span class="bar"><i style="width:${pr}%;background:var(--lime)"></i></span><b class="num">${pr}%</b></span></span>${ic('chev','',2)}</button>
     </div>
     <div class="actions">
       <button type="button" class="act" style="--c:#6A4BFF" data-go="geny">${ic('chat')}Conversar con Geny</button>
@@ -2144,10 +2147,10 @@ progreso(){
     <p class="muted" style="font-size:13px;margin:14px 0 0">Finanzas: tasa de ahorro y constancia de registro. Trading: disciplina con el plan y bitácora completa. Mentalidad: tus check-ins. Hábitos: hábitos cumplidos en 7 días.</p></div>
    <div class="panel"><div class="ph"><h2>Plan PEDEM de la semana</h2><button type="button" class="btn sm ghost" data-act="pedemReset">Nueva semana</button></div>${pedemList()}</div>
   </div>
-  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 21</h2><span class="num muted">${rc}/21 días</span></div>
+  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 1K - 10K</h2><span class="num muted">${rc}/21 días</span></div>
    <div class="days21">${Array.from({length:21},(_,i)=>`<div class="d21 ${i<rc?'on':i===rc&&!done?'today':''}" title="${esc(MISIONES[i])}">${i+1}</div>`).join('')}</div>
-   ${rc>=21?`<div class="mission"><h3>¡Reto 21 completado! 🏆</h3><p>${isPro()?'Terminaste las 21 sesiones de este ciclo. Puedes revisar tu ranking y abrir un nuevo ciclo directamente en Reto 21.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados.`}</p><button type="button" class="btn sm" data-go="reto21">Ir a Reto 21</button></div>`:
-   `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Día registrado. Consulta tu progreso y ranking en Reto 21.</span>':`<button type="button" class="btn" data-go="reto21">Registrar día ${d} en Reto 21</button>`}</div>`}</div>`;
+   ${rc>=21?`<div class="mission"><h3>¡Reto 1K - 10K completado! 🏆</h3><p>${isPro()?'Terminaste las 21 sesiones de este ciclo. Puedes revisar tu ranking y abrir un nuevo ciclo directamente en Reto 1K - 10K.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados.`}</p><button type="button" class="btn sm" data-go="reto21">Ir a Reto 1K - 10K</button></div>`:
+   `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Día registrado. Consulta tu progreso y ranking en Reto 1K - 10K.</span>':`<button type="button" class="btn" data-go="reto21">Registrar día ${d} en Reto 1K - 10K</button>`}</div>`}</div>`;
 }};
 
 /* ---------- modales ---------- */
@@ -2276,8 +2279,8 @@ function endSesion(completa){
 function openProModal(featureKey='general'){
   const copyMap={
     reto21:{
-      title:'Ciclos ilimitados del Reto 21',
-      desc:'En Geny Lab Core cuentas con 1 ciclo completo del Reto 21 para construir tu base. Con Geny Lab Pro puedes reiniciar nuevos ciclos las veces que necesites y comparar tu evolución en el historial.'
+      title:'Ciclos ilimitados del Reto 1K - 10K',
+      desc:'En Geny Lab Core cuentas con 1 ciclo completo del Reto 1K - 10K para construir tu base. Con Geny Lab Pro puedes reiniciar nuevos ciclos las veces que necesites y comparar tu evolución en el historial.'
     },
     radar_top30:{
       title:'Radar ampliado: Las 30 más líquidas',
@@ -2301,7 +2304,7 @@ function openProModal(featureKey='general'){
   modal(`<div class="ph"><div class="pro-modal-head"><span class="g-eyebrow">EXCLUSIVO EN PRO</span><h2>${esc(info.title)}</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
   <p style="margin:4px 0 14px;color:#D0DAE3;font-size:14px;line-height:1.5">${esc(info.desc)}</p>
   <ul class="pro-modal-list">
-   <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 21 ilimitado:</b> repite ciclos todas las veces que necesites y conserva el historial de cada ciclo.</span></li>
+   <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 1K - 10K ilimitado:</b> repite ciclos todas las veces que necesites y conserva el historial de cada ciclo.</span></li>
    <li>${ic('ok','pro-ok',2.4)}<span><b>Radar completo:</b> acceso a Las 30 y 60 más líquidas además de «Mi lista» personalizada.</span></li>
    <li>${ic('ok','pro-ok',2.4)}<span><b>Acceso total Geny Lab:</b> todas las herramientas avanzadas de la plataforma sin restricciones.</span></li>
   </ul>
@@ -2337,7 +2340,7 @@ function startNewRetoCycle(confirmed=false){
   if(!isPro()){openProModal('reto21');return}
   const R2=r21(),st=r21Stats();
   if(!confirmed&&st.cerrados>0&&st.cerrados<21){
-    modal(`<div class="ph"><h2>¿Iniciar Ciclo #${R2.ciclo+1} del Reto 21?</h2><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
+    modal(`<div class="ph"><h2>¿Iniciar Ciclo #${R2.ciclo+1} del Reto 1K - 10K?</h2><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
     <p style="margin:6px 0 14px;color:#D0DAE3;font-size:14px">Llevas <b>${st.cerrados}/21 días</b> en el Ciclo #${R2.ciclo}. Si abres un nuevo ciclo, guardaremos el resumen actual en tu historial de ciclos y tus operaciones seguirán intactas en tu bitácora.</p>
     <div class="inline" style="justify-content:flex-end">
      <button type="button" class="btn sm ghost" data-act="close">Seguir en Ciclo #${R2.ciclo}</button>
@@ -2351,7 +2354,7 @@ function startNewRetoCycle(confirmed=false){
   R2.ciclo+=1;R2.dias={};R2.sel=1;
   S.reto={inicio:today(),hechos:[]};
   save();closeModal();render();
-  toast(`¡Ciclo #${R2.ciclo} del Reto 21 iniciado!`);
+  toast(`¡Ciclo #${R2.ciclo} del Reto 1K - 10K iniciado!`);
 }
 const r21Cerrados=()=>Object.values(r21().dias).filter(d=>d.cerrado).length;
 const r21Actual=()=>Math.min(21,r21Cerrados()+1);
@@ -2408,10 +2411,10 @@ VIEWS.reto21=function(){
   const futuro=n=>n>act;
   const r21NewBtn=isPro()?`<button class="btn ghost sm" data-act="r21NewCycle">Nuevo ciclo</button>`:`<button class="btn ghost sm is-pro-locked" data-act="openPro" data-feat="reto21" title="Disponible en Geny Lab Pro">Nuevo ciclo ${proPill('Solo en Pro')}</button>`;
   const r21DoneBanner=st.cerrados>=21?(isPro()
-    ?`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste el Ciclo #${R2.ciclo} del Reto 21! 🏆</h3><p>Cerraste los 21 días con disciplina y documentación. Cuando quieras, abre un nuevo ciclo y guarda este en tu historial.</p><button type="button" class="btn sm" data-act="r21NewCycleConfirm">Iniciar Ciclo #${R2.ciclo+1}</button></div>`
-    :`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste tu Reto 21! 🏆</h3><p>Terminaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Conservas todas tus métricas e historial aquí; da el salto a <b>Geny Lab Pro</b> para repetir ciclos ilimitados.</p><button type="button" class="btn sm is-pro-locked" data-act="openPro" data-feat="reto21">Repetir ciclos ilimitados ${proPill('Exclusivo Pro')}</button></div>`):'';
+    ?`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste el Ciclo #${R2.ciclo} del Reto 1K - 10K! 🏆</h3><p>Cerraste los 21 días con disciplina y documentación. Cuando quieras, abre un nuevo ciclo y guarda este en tu historial.</p><button type="button" class="btn sm" data-act="r21NewCycleConfirm">Iniciar Ciclo #${R2.ciclo+1}</button></div>`
+    :`<div class="mission" style="margin-bottom:18px"><h3>¡Completaste tu Reto 1K - 10K! 🏆</h3><p>Terminaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Conservas todas tus métricas e historial aquí; da el salto a <b>Geny Lab Pro</b> para repetir ciclos ilimitados.</p><button type="button" class="btn sm is-pro-locked" data-act="openPro" data-feat="reto21">Repetir ciclos ilimitados ${proPill('Exclusivo Pro')}</button></div>`):'';
   const r21HistPanel=R2.historial.length?`<div class="panel" style="margin-bottom:18px"><div class="ph"><h2>Historial de ciclos completados</h2><span class="tag">${R2.historial.length} ciclo${R2.historial.length===1?'':'s'}</span></div><div class="tbl"><table><thead><tr><th>Ciclo</th><th>Periodo</th><th class="n">Días</th><th class="n">Ops</th><th class="n">Acierto</th><th class="n">Disciplina</th><th class="n">P&amp;L</th></tr></thead><tbody>${[...R2.historial].reverse().map(h=>`<tr><td><b>Ciclo #${h.ciclo}</b></td><td class="num muted">${esc(h.inicio||'')} → ${esc(h.fin||'')}</td><td class="n">${h.cerrados}/21</td><td class="n">${h.n}</td><td class="n">${h.wr}%</td><td class="n">${h.dis?h.dis+'/10':'—'}</td><td class="n ${h.total>=0?'up':'down'}">${money(+Number(h.total||0).toFixed(2))}</td></tr>`).join('')}</tbody></table></div></div>`:'';
-  return `<div class="vhead"><div><div class="inline" style="gap:10px;align-items:center"><h1>Bitácora Reto 21</h1><span class="tag num">${isPro()?`Ciclo #${R2.ciclo}`:'Ciclo 1 de 1 · Core'}</span></div><p>Un día, una misión: planeas antes de abrir, registras cada operación y cierras el día con tu revisión. Así se construye el hábito.</p></div>
+  return `<div class="vhead"><div><div class="inline" style="gap:10px;align-items:center"><h1>Bitácora Reto 1K - 10K</h1><span class="tag num">${isPro()?`Ciclo #${R2.ciclo}`:'Ciclo 1 de 1 · Core'}</span></div><p>Un día, una misión: planeas antes de abrir, registras cada operación y cierras el día con tu revisión. Así se construye el hábito.</p></div>
    <div class="inline">${r21NewBtn}<button class="btn ghost sm" data-act="r21plantilla">Descargar plantilla Excel</button><button class="btn ghost sm" data-act="r21export">Exportar a Excel</button><button class="btn sm" data-act="r21import">Importar Excel o CSV</button></div></div>
   <div class="stats">
    <div class="stat"><div class="k">Días cerrados</div><div class="v">${st.cerrados}/21</div></div>
@@ -2597,7 +2600,7 @@ function impModal(){
    <div class="tbl" style="margin-top:12px;max-height:240px;overflow:auto"><table><thead><tr><th>Fila</th><th>Fecha</th><th>Activo</th><th>Tipo</th><th>Dir.</th><th class="n">Entrada</th><th class="n">Salida</th><th class="n">Cant.</th><th class="n">P&amp;L</th><th>Estado</th></tr></thead><tbody>
     ${res.slice(0,12).map((x,i)=>x.t?`<tr><td class="num">${IMP.hr+2+i}</td><td class="num">${x.t.fecha}${x.t.hora?' '+x.t.hora:''}</td><td>${esc(x.t.activo)}</td><td>${esc(tipoLbl(x.t))}</td><td>${x.t.dir==='long'?'Compra':'Venta'}</td><td class="n">${x.t.entrada??'—'}</td><td class="n">${x.t.salida??'—'}</td><td class="n">${x.t.cantidad}</td><td class="n ${pnl(x.t)>=0?'up':'down'}">${money(+pnl(x.t).toFixed(2))}</td><td>${existing.has(dupKey(x.t))?'<span class="muted">Ya existe</span>':'<span class="up">Lista</span>'}</td></tr>`:`<tr><td class="num">${IMP.hr+2+i}</td><td colspan="8" class="muted">${esc(String(data[i].slice(0,5).join(' · ')).slice(0,80))}</td><td class="down">${esc(x.err)}</td></tr>`).join('')}
    </tbody></table></div>
-   <p class="hint" style="margin-top:8px">${ok.length} filas válidas · ${res.length-ok.length} con errores · ${enReto} caen en días de tu Reto 21. ${res.length>12?'Se muestran las primeras 12.':''}</p>
+   <p class="hint" style="margin-top:8px">${ok.length} filas válidas · ${res.length-ok.length} con errores · ${enReto} caen en días de tu Reto 1K - 10K. ${res.length>12?'Se muestran las primeras 12.':''}</p>
    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost sm" data-act="close">Cancelar</button><button class="btn" data-act="impOk" ${nuevos&&!faltan.length?'':'disabled'}>Importar ${nuevos} operaci${nuevos===1?'ón':'ones'}</button></div>`);
   $('#modalRoot .panel').classList.add('wide');
 }
@@ -2668,7 +2671,7 @@ function rkPanel(){
   const en=RK.yo?RK.yo.enRanking!==false:true,al=RK.yo?.alias||'';
   return `<div class="panel" id="rkPanel" style="margin-bottom:18px"><div class="ph"><h2>Clasificación de la tribu</h2>
     <div class="tfs" role="group" aria-label="Ordenar por">${RK_ORD.map(([k,l])=>`<button type="button" data-act="rkOrden" data-o="${k}" aria-pressed="${RK.orden===k}">${l}</button>`).join('')}</div></div>
-   <p class="hint" style="margin-bottom:10px">Resultados del Reto 21. Todos aparecen con un alias cómico, nadie ve tu nombre ni tu correo. El resultado se mide en R (lo que ganas por cada unidad de riesgo), así una cuenta pequeña compite igual que una grande.</p>
+   <p class="hint" style="margin-bottom:10px">Resultados del Reto 1K - 10K. Todos aparecen con un alias cómico, nadie ve tu nombre ni tu correo. El resultado se mide en R (lo que ganas por cada unidad de riesgo), así una cuenta pequeña compite igual que una grande.</p>
    ${rkTabla()}
    <div class="inline rkme">${en?`<span>Tu alias: <b>${esc(al||'…')}</b></span><button class="btn sm ghost" data-act="rkAlias">Darme otro alias</button><button class="btn sm ghost" data-act="rkSalir">Salir de la clasificación</button>`:`<span class="muted">No apareces en la clasificación.</span><button class="btn sm ghost" data-act="rkEntrar">Entrar con un alias</button>`}</div>
   </div>`;
@@ -2741,7 +2744,7 @@ document.addEventListener('click',e=>{
    impOk(){if(!IMP?.listos?.length)return;const n=IMP.listos.length;S.trades.push(...IMP.listos);if(!S.pedem.documentar)S.pedem.documentar=true;IMP=null;closeModal();save();render();toast(`${n} operaci${n===1?'ón importada':'ones importadas'} a tu bitácora`)},
    r21export(){exportarReto()},r21plantilla(){plantilla()},
    r21R(){const v=+$('#r21-R').value;if(!(v>0)){toast('Escribe un monto mayor que cero');return}r21().riesgoR=v;save();render();toast('Riesgo por operación guardado')},
-   r21geny(){go('geny');setTimeout(()=>{const q=$('#q');if(q){q.value='Analiza mi Reto 21: las reglas que más rompo, mis mejores y peores días y qué debo cambiar en los próximos días.';q.focus()}},60)},
+   r21geny(){go('geny');setTimeout(()=>{const q=$('#q');if(q){q.value='Analiza mi Reto 1K - 10K: las reglas que más rompo, mis mejores y peores días y qué debo cambiar en los próximos días.';q.focus()}},60)},
    r21NewCycle(){startNewRetoCycle(false)},
    r21NewCycleConfirm(){startNewRetoCycle(true)},
    openPro(){openProModal(b.dataset.feat||'general')},
@@ -2924,7 +2927,7 @@ function drawerChipsFor(r){
     trading:['¿Qué patrón ves en mi bitácora?','¿Cómo voy con mi disciplina?','Analiza mis errores por emoción'],
     dinero:['¿Cómo va mi tasa de ahorro?','¿Dónde puedo recortar gastos?','Registra un gasto de $35 en comida'],
     metas:['¿Cómo acelero mi meta principal?','Crea una meta de ahorro a 6 meses'],
-    reto21:['¿Cómo voy en el Reto 21?','Ayúdame con la misión de hoy','¿Qué regla rompo más?'],
+    reto21:['¿Cómo voy en el Reto 1K - 10K?','Ayúdame con la misión de hoy','¿Qué regla rompo más?'],
     mentalidad:['Dame un reset rápido tras una pérdida','¿Cómo mejoro mi rutina pre-mercado?']
   }[r])||['¿Por dónde empiezo hoy?','¿Qué patrón ves en mi bitácora?','¿Cómo va mi tasa de ahorro?','Registra un gasto de $45 en comida'];
 }
@@ -3002,7 +3005,7 @@ function contexto(){
   const s=scores(),f=finanzas(),t=tstats();
   return `DATOS ACTUALES DEL USUARIO (${today()}):
 Nombre: ${S.nombre}. Progreso: general ${s.gen}%, finanzas ${s.fin}%, trading ${s.tra}%, mentalidad ${s.men}%, hábitos ${s.hab}%.
-Reto 21: ${S.reto.hechos.length}/21 misiones. Misión actual: ${MISIONES[retoDia()-1]}
+Reto 1K - 10K: ${S.reto.hechos.length}/21 misiones. Misión actual: ${MISIONES[retoDia()-1]}
 PEDEM semana: ${PEDEM.map(([k,l])=>l+(S.pedem[k]?' ✓':' pendiente')).join(', ')}.
 Finanzas: ingresos ${f.ing}, gastos ${f.gas}, ahorro ${f.aho}, tasa ahorro ${(f.tasa*100).toFixed(1)}%.
 Movimientos recientes: ${S.movs.slice(-15).map(m=>`${m.fecha} ${m.tipo} ${m.cat} ${m.monto}`).join('; ')||'ninguno'}.
@@ -3011,7 +3014,7 @@ Bitácora reciente: ${S.trades.slice(-15).map(x=>`${x.fecha} ${x.activo} ${x.dir
 Metas: ${S.metas.map(m=>`${m.titulo} ${m.actual}/${m.objetivo} para ${m.fecha}`).join('; ')||'ninguna'}.
 Check-ins 7 días: ${lastDays(7).map(d=>S.checks[d]?`${d} ánimo ${S.checks[d].animo} control ${S.checks[d].control}`:null).filter(Boolean).join('; ')||'ninguno'}.
 Diagnóstico: ${S.diag.hecho?JSON.stringify(S.diag.resp):'sin completar'}.
-Bitácora Reto 21: ${Object.entries(r21().dias).filter(([,x])=>x.cerrado).map(([n,x])=>`día ${n} (${x.fecha}) disciplina ${x.rev?.disciplina??'-'}, siguió plan ${x.rev?.siguio||'-'}, reglas rotas: ${(x.rev?.reglas||[]).join('/')||'ninguna'}, lección: ${x.rev?.leccion||'-'}`).join(' | ')||'sin días cerrados'}.`;
+Bitácora Reto 1K - 10K: ${Object.entries(r21().dias).filter(([,x])=>x.cerrado).map(([n,x])=>`día ${n} (${x.fecha}) disciplina ${x.rev?.disciplina??'-'}, siguió plan ${x.rev?.siguio||'-'}, reglas rotas: ${(x.rev?.reglas||[]).join('/')||'ninguna'}, lección: ${x.rev?.leccion||'-'}`).join(' | ')||'sin días cerrados'}.`;
 }
 const SYS=`Eres Geny, mentora de inteligencia financiera, trading y alto rendimiento de INGRESARIOS. Hablas en español latino, cálida, directa y motivadora, con frases cortas y humor ligero; usa emojis con moderación. Usas el método PEDEM (Planear, Ejecutar, Documentar, Evaluar, Mejorar) y dices "bitácora", nunca "journal". Basa tus respuestas en los datos del usuario cuando sean relevantes y cita cifras concretas. Es educativo: no prometas rentabilidad ni des recomendaciones personalizadas de comprar o vender un activo concreto; recuerda la gestión del riesgo cuando aplique. Si el usuario pide registrar algo, usa la herramienta correspondiente y confirma lo que guardaste. Responde en texto plano, sin markdown con # ni tablas; máximo 180 palabras salvo que pidan más.`;
 const TOOLS=[

@@ -429,7 +429,7 @@ export function StudentDossierClient({
         </div>
 
         <div className="adm-kpi">
-          <span className="lbl">Reto 21</span>
+          <span className="lbl">Reto 1K - 10K</span>
           <span className="val">{appState?.reto21_closed_days ?? 0}/21</span>
           <span className="sub">{profile.active_days_count} días activos totales</span>
         </div>
@@ -940,7 +940,7 @@ export function StudentDossierClient({
               return (
                 <>
                   <div className="ph">
-                    <h2>Mapa del Reto 21 · Ciclo #{displayCycle}</h2>
+                    <h2>Mapa del Reto 1K - 10K · Ciclo #{displayCycle}</h2>
                     <span className="num muted">
                       {effectiveV2.length}/21 reportes · Neto{' '}
                       <b className={netV2 >= 0 ? 'up' : 'down'}>
@@ -1032,7 +1032,7 @@ export function StudentDossierClient({
             return (
               <>
                 <div className="ph">
-                  <h2>Mapa del Reto 21 y Reglas Rotas</h2>
+                  <h2>Mapa del Reto 1K - 10K y Reglas Rotas</h2>
                   <span className="num muted">{appState?.reto21_closed_days ?? 0}/21 cerrados</span>
                 </div>
 
@@ -1074,7 +1074,7 @@ export function StudentDossierClient({
                     </div>
                   </div>
                 ) : (
-                  <p className="hint">Sin reportes del nuevo Reto 21 aún.</p>
+                  <p className="hint">Sin reportes del nuevo Reto 1K - 10K aún.</p>
                 )}
               </>
             );
