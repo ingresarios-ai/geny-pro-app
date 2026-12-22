@@ -185,7 +185,7 @@ let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return 
 if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='dark';
 let v3CalYear=new Date().getFullYear();
 let v3CalMonth=new Date().getMonth();
-let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,selectedModuleIdx:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false};
+let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false,didAutoScroll:false};
 
 const V3_AVATARS=[
   {
@@ -439,6 +439,7 @@ function go(v){
   }
   if(v==='reto21'){window.location.href='/reto21';return}
   const target=TABS.some(t=>t[0]===v)?v:'inicio';
+  if(target!=='ruta')RM.didAutoScroll=false;
   if(location.hash.slice(1)!==target){
     skipNextHashRender=true;
     location.hash=target;
@@ -612,7 +613,18 @@ function render(){
     catch(_){el.scrollIntoView({block:'nearest',inline:'nearest'})}
   });
   if(r==='geny')afterChat();
-  if(r==='ruta')rmMaybeLoad();
+  if(r==='ruta'){
+    rmMaybeLoad();
+    if(isV3()&&RM.loaded&&!RM.didAutoScroll&&!RM.modalOpen&&!RM.avatarModalOpen&&!RM.badgesModalOpen){
+      RM.didAutoScroll=true;
+      setTimeout(()=>{
+        const el=document.getElementById('rmHereNode');
+        if(el&&el.getBoundingClientRect().top>window.innerHeight*0.65){
+          el.scrollIntoView({behavior:'smooth',block:'center'});
+        }
+      },80);
+    }
+  }
   if(isV3()&&r==='inicio')rmMaybeLoad();
   if(r==='reto21')rkMaybe();
   if(r==='opciones')opcDraw();
@@ -908,9 +920,6 @@ function rmView(){
   const allLessons=mods.flatMap(m=>m.lessons.map(l=>({...l,mod:m})));
   const hereLessonId=d.resumeLessonId||(allLessons.find(x=>!x.mod.lockedByPlan&&!x.mod.lockedByOrder&&x.progress?.status!=='completed')?.id)||allLessons[0]?.id||null;
   const hereEntry=allLessons.find(x=>x.id===hereLessonId)||allLessons[0]||null;
-  const hereModIdx=Math.max(0,mods.findIndex(m=>m.lessons.some(l=>l.id===hereLessonId)));
-  const activeModIdx=(RM.selectedModuleIdx!=null&&mods[RM.selectedModuleIdx])?RM.selectedModuleIdx:hereModIdx;
-  const activeMod=mods[activeModIdx]||null;
   const activeEntry=allLessons.find(x=>x.id===RM.selectedLessonId)||hereEntry||null;
   const nextEntry=(()=>{
     if(!activeEntry)return null;
@@ -923,8 +932,8 @@ function rmView(){
   const badges=Array.isArray(g.badges)?g.badges:[];
   const unlockedBadges=badges.filter(bg=>bg.unlocked).length;
 
-  // 1) Minimal Single-Row Top Strip
-  const topBarHtml=`<header class="v3-rm-bar" aria-label="Tu progreso en el Mapa de Ruta">
+  // 1) Compact Sticky Top Bar
+  const topBarHtml=`<header class="v3-rm-bar is-sticky" aria-label="Tu progreso en el Mapa de Ruta">
     <div class="v3-rm-bar-l">
       <button type="button" class="v3-rm-avbtn" data-act="rmOpenAvatar" title="Cambiar avatar (${esc(av.name)})" aria-label="Cambiar avatar, actual: ${esc(av.name)}">
         ${av.svg}
@@ -934,130 +943,125 @@ function rmView(){
         <span class="v3-rm-ranktxt">Nivel ${g.level} · <strong>${esc(g.rankTitle)}</strong></span>
         <div class="v3-rm-xpmini">
           <div class="v3-xp-bar"><i style="width:${g.levelPct}%"></i></div>
-          <span class="num">${g.levelPct}%</span>
+          <span class="num">${d.completedCount}/${d.totalCount} pasos</span>
         </div>
       </div>
     </div>
     <div class="v3-rm-bar-r">
       <span class="v3-xp-pill num">⚡ ${g.xp} XP</span>
+      <button type="button" class="btn sm ghost" data-act="rmScrollHere">📍 Mi posición</button>
       <button type="button" class="btn sm ghost" data-act="rmOpenBadges">🏆 Logros (${unlockedBadges}/${badges.length})</button>
-      <button type="button" class="btn sm ghost" data-go="inicio">Salir a Geny Lab →</button>
+      <button type="button" class="btn sm ghost" data-go="inicio">Salir →</button>
     </div>
   </header>`;
 
-  // 2) Clean Horizontal Module Stepper
-  const stepperHtml=`<nav class="v3-rm-stepper" aria-label="Módulos del Mapa de Ruta">
-    ${mods.map((m,idx)=>{
-      const locked=m.lockedByPlan||m.lockedByOrder;
-      const cls=['v3-rm-step',idx===activeModIdx?'is-active':'',m.isCompleted?'is-done':'',locked?'is-locked':''].filter(Boolean).join(' ');
-      const orb=m.isCompleted?'✓':locked?'🔒':String(idx+1);
-      return `${idx>0?`<span class="v3-rm-sline${mods[idx-1].isCompleted?' is-done':''}" aria-hidden="true"></span>`:''}
-        <button type="button" class="${cls}" data-act="rmSelectMod" data-idx="${idx}" aria-current="${idx===activeModIdx?'step':'false'}">
-          <span class="v3-rm-sorb" aria-hidden="true">${orb}</span>
-          <span class="v3-rm-slbl">${esc(shortModTitle(m.title))}</span>
-        </button>`;
-    }).join('')}
-    <span class="v3-rm-sline${d.isGraduated?' is-done':''}" aria-hidden="true"></span>
-    <span class="v3-rm-sgoal${d.isGraduated?' is-done':''}" title="Graduación Geny Lab">🏆</span>
-  </nav>`;
+  // 2) Continuous Minimalist SVG S-Curve Road (Step 1 -> ... -> Trophy)
+  let roadBoardHtml='';
+  if(!allLessons.length){
+    roadBoardHtml=`<section class="v3-road-board"><div class="v3-rm-empty">Aún no hay lecciones publicadas en tu Mapa de Ruta.</div></section>`;
+  }else{
+    const W=720;
+    const SWAY=[32,50,68,50];
+    const items=[];
+    const nodes=[];
+    let y=44;
+    let lessonIdx=0;
 
-  // 3) Single-Module Scenic SVG Trail Stage
-  let stageHtml='';
-  if(activeMod){
-    const modLocked=activeMod.lockedByPlan||activeMod.lockedByOrder;
-    const modLessons=activeMod.lessons||[];
-    const hereIdxInMod=modLessons.findIndex(l=>l.id===hereLessonId);
-    const modHereLesson=hereIdxInMod>=0?modLessons[hereIdxInMod]:null;
-    const modCleanTitle=shortModTitle(activeMod.title);
-    const modDoneCount=modLessons.filter(l=>l.progress?.status==='completed').length;
-
-    let stageSubtitle='';
-    if(d.isGraduated&&activeModIdx===mods.length-1){
-      stageSubtitle=`🏆 ¡Completaste todo el Mapa de Ruta! Ya tienes ${g.xp} XP y el rango ${g.rankTitle}.`;
-    }else if(activeMod.lockedByPlan){
-      stageSubtitle='Este módulo es exclusivo de un plan superior de Geny Lab.';
-    }else if(activeMod.lockedByOrder){
-      stageSubtitle=`Completa el Módulo ${activeModIdx} para desbloquear este camino.`;
-    }else if(activeMod.isCompleted){
-      stageSubtitle=`✓ Completaste los ${modLessons.length} pasos de este módulo. Puedes repasar cualquiera cuando quieras.`;
-    }else if(modHereLesson){
-      stageSubtitle=`Paso ${hereIdxInMod+1} de ${modLessons.length} · Toca el punto iluminado para ${d.completedCount===0?'comenzar':'continuar'}.`;
-    }else{
-      stageSubtitle=`${modDoneCount} de ${modLessons.length} pasos completados.`;
-    }
-
-    let trailHtml='';
-    if(!modLessons.length){
-      trailHtml=`<div class="v3-rm-empty">Este módulo aún no tiene lecciones publicadas.</div>`;
-    }else{
-      const n=modLessons.length;
-      const pts=modLessons.map((_,i)=>{
-        const xPct=n===1?50:n===2?(i===0?28:72):(16+(68*i)/(n-1));
-        const yPct=n===1?50:n===2?(i===0?58:40):(i%2===0?58:38);
-        return {xPct,yPct,x:(xPct/100)*800,y:(yPct/100)*220};
+    mods.forEach((m,mIdx)=>{
+      const modLessons=m.lessons||[];
+      const modLocked=m.lockedByPlan||m.lockedByOrder;
+      const firstIsHere=modLessons.length>0&&modLessons[0].id===hereLessonId&&!d.isGraduated&&!modLocked;
+      items.push({
+        kind:'milestone',
+        y,
+        idx:mIdx,
+        title:shortModTitle(m.title),
+        completed:m.isCompleted,
+        lockedByPlan:m.lockedByPlan,
+        lockedByOrder:m.lockedByOrder,
       });
-      const segs=[];
-      for(let i=0;i<pts.length-1;i++){
-        const a=pts[i],c=pts[i+1],mx=(a.x+c.x)/2;
-        const pathD=`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${mx.toFixed(1)} ${a.y.toFixed(1)}, ${mx.toFixed(1)} ${c.y.toFixed(1)}, ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
-        const segDone=!modLocked&&modLessons[i].progress?.status==='completed';
-        segs.push({pathD,segDone});
-      }
-      const svgHtml=segs.length?`<svg class="v3-trail-svg" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
-        ${segs.map(s=>`<path d="${s.pathD}" class="v3-trail-path-base"/>`).join('')}
-        ${segs.filter(s=>s.segDone).map(s=>`<path d="${s.pathD}" class="v3-trail-path-done"/>`).join('')}
-      </svg>`:'';
+      y+=firstIsHere?114:90;
 
-      const stonesHtml=modLessons.map((l,i)=>{
-        const pt=pts[i];
+      modLessons.forEach(l=>{
+        const xPct=SWAY[lessonIdx%SWAY.length];
         const done=l.progress?.status==='completed';
         const isHere=hereLessonId===l.id&&!d.isGraduated&&!modLocked;
-        const stoneCls=['v3-stone',done?'is-done':'',isHere?'is-here':'',modLocked?'is-locked':''].filter(Boolean).join(' ');
-        const orbContent=isHere?av.svg:(done?'✓':modLocked?'🔒':String(i+1));
+        const pt={
+          kind:'node',
+          xPct,
+          x:(xPct/100)*W,
+          y,
+          done,
+          isHere,
+          modLocked,
+          stepNum:lessonIdx+1,
+          lesson:l,
+          mod:m,
+        };
+        nodes.push(pt);
+        items.push(pt);
+        lessonIdx++;
+        y+=isHere?168:122;
+      });
+    });
+
+    const summit={xPct:50,x:W/2,y:y+18,isSummit:true};
+    const H=y+128;
+    const pathPts=[...nodes,summit];
+    const segs=[];
+    for(let i=0;i<pathPts.length-1;i++){
+      const a=pathPts[i],c=pathPts[i+1],my=(a.y+c.y)/2;
+      const dStr=`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${a.x.toFixed(1)} ${my.toFixed(1)}, ${c.x.toFixed(1)} ${my.toFixed(1)}, ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
+      const segDone=Boolean(nodes[i]&&nodes[i].done&&!nodes[i].modLocked);
+      segs.push({dStr,segDone});
+    }
+
+    const svgHtml=`<svg class="v3-road-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      ${segs.map(s=>`<path d="${s.dStr}" class="v3-road-base"/>`).join('')}
+      ${segs.filter(s=>s.segDone).map(s=>`<path d="${s.dStr}" class="v3-road-done"/>`).join('')}
+    </svg>`;
+
+    const roadItemsHtml=items.map(it=>{
+      if(it.kind==='milestone'){
+        const statusTxt=it.completed?' · ✓':it.lockedByPlan?' · 🔒 Plan superior':it.lockedByOrder?' · 🔒':'';
+        const cls=['v3-road-milestone',it.completed?'is-done':'',it.lockedByPlan||it.lockedByOrder?'is-locked':''].filter(Boolean).join(' ');
+        return `<div class="${cls}" style="top:${it.y}px"><span class="v3-road-ms-pill">MÓDULO ${it.idx+1} · ${esc(it.title)}${statusTxt}</span></div>`;
+      }
+      const l=it.lesson;
+      const sideCls=it.xPct<=50?'side-r':'side-l';
+      if(it.isHere){
         const pinLabel=d.completedCount===0?'📍 EMPIEZA AQUÍ':'📍 ESTÁS AQUÍ';
-        return `<button type="button" class="${stoneCls}" style="--x:${pt.xPct.toFixed(2)}%;--y:${pt.yPct.toFixed(2)}%" data-act="rmOpenLesson" data-id="${esc(l.id)}">
-          ${isHere?`<span class="v3-stone-pin">${pinLabel}</span>`:''}
-          <span class="v3-stone-orb" aria-hidden="true">${orbContent}</span>
-          <span class="v3-stone-lbl">${i+1}. ${esc(l.title)}</span>
-        </button>`;
-      }).join('');
+        const ctaVerb=(d.completedCount===0&&l.progress?.status!=='watching'&&l.progress?.status!=='practicing')?'Empezar ahora':'Continuar';
+        return `<div class="v3-road-node is-here" id="rmHereNode" style="left:${it.xPct}%;top:${it.y}px">
+          <span class="v3-stone-pin">${pinLabel}</span>
+          <button type="button" class="v3-road-orb is-here" data-act="rmOpenLesson" data-id="${esc(l.id)}" aria-label="Abrir paso ${it.stepNum}: ${esc(l.title)}">${av.svg}</button>
+          <div class="v3-here-card ${sideCls}">
+            <span class="v3-here-meta">Paso ${it.stepNum} de ${allLessons.length} · ${l.durationMinutes} min</span>
+            <strong>${esc(l.title)}</strong>
+            <button type="button" class="btn sm v3-here-btn" data-act="rmOpenLesson" data-id="${esc(l.id)}">▶ ${ctaVerb}</button>
+          </div>
+        </div>`;
+      }
+      const cls=['v3-road-node',it.done?'is-done':'',it.modLocked?'is-locked':''].filter(Boolean).join(' ');
+      const orb=it.done?'✓':it.modLocked?'🔒':String(it.stepNum);
+      return `<div class="${cls}" style="left:${it.xPct}%;top:${it.y}px">
+        <button type="button" class="v3-road-orb" data-act="rmOpenLesson" data-id="${esc(l.id)}" aria-label="Abrir paso ${it.stepNum}: ${esc(l.title)}">${orb}</button>
+        <button type="button" class="v3-road-lbl ${sideCls}" data-act="rmOpenLesson" data-id="${esc(l.id)}">Paso ${it.stepNum} · ${esc(l.title)}</button>
+      </div>`;
+    }).join('');
 
-      trailHtml=`<div class="v3-trail-scene">${svgHtml}${stonesHtml}</div>`;
-    }
+    const summitAct=d.isGraduated?'data-go="inicio"':'data-act="rmOpenBadges"';
+    const summitHtml=`<div class="v3-road-summit${d.isGraduated?' is-done':''}" id="rmSummitNode" style="left:50%;top:${summit.y}px">
+      <button type="button" class="v3-road-summit-orb" ${summitAct} aria-label="Meta final: Graduación Geny Lab">🏆</button>
+      <span class="v3-road-summit-lbl">META FINAL · Graduación Geny Lab</span>
+    </div>`;
 
-    let ctaInner='';
-    if(d.isGraduated&&activeModIdx===mods.length-1){
-      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-go="inicio">Ir a Interfaz Avanzada →</button>
-        <span class="v3-rm-cta-meta">🏆 Bono de graduación +500 XP desbloqueado</span>`;
-    }else if(modHereLesson&&!modLocked){
-      const verb=(d.completedCount===0&&modHereLesson.progress?.status!=='watching'&&modHereLesson.progress?.status!=='practicing')?'Empezar':'Continuar';
-      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmOpenLesson" data-id="${esc(modHereLesson.id)}">▶ ${verb} Paso ${hereIdxInMod+1}: ${esc(modHereLesson.title)}</button>
-        <span class="v3-rm-cta-meta">${modHereLesson.durationMinutes} min · Video corto + práctica rápida · +150 XP</span>`;
-    }else if(activeMod.isCompleted){
-      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmGoHere">Ir a mi paso actual →</button>
-        <span class="v3-rm-cta-meta">✓ Módulo completado · +200 XP bono obtenido</span>`;
-    }else if(activeMod.lockedByPlan){
-      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="openPro">Ver planes disponibles</button>
-        <span class="v3-rm-cta-meta">Desbloquea este módulo y continúa sumando XP</span>`;
-    }else{
-      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmGoHere">Volver a donde estoy →</button>
-        <span class="v3-rm-cta-meta">Completa el módulo anterior para abrir este camino</span>`;
-    }
-
-    stageHtml=`<section class="v3-rm-stage" aria-label="Módulo ${activeModIdx+1}: ${esc(modCleanTitle)}">
-      ${d.isGraduated&&activeModIdx===mods.length-1?`<div class="v3-rm-grad-chip">🏆 ¡Graduado de Geny Lab!</div>`:''}
-      <div class="v3-rm-stage-head">
-        <span class="v3-eyebrow">Módulo ${activeModIdx+1} de ${mods.length}${activeMod.lockedByPlan?' · Plan superior':activeMod.lockedByOrder?' · Bloqueado':activeMod.isCompleted?' · Completado':''}</span>
-        <h1>${esc(modCleanTitle)}</h1>
-        <p>${esc(stageSubtitle)}</p>
-      </div>
-      ${trailHtml}
-      <div class="v3-rm-cta-bar">
-        ${ctaInner}
-      </div>
-      <div class="v3-rm-stage-nav">
-        ${activeModIdx>0?`<button type="button" class="v3-rm-navlink" data-act="rmSelectMod" data-idx="${activeModIdx-1}">← Módulo anterior</button>`:'<span></span>'}
-        ${activeModIdx<mods.length-1?`<button type="button" class="v3-rm-navlink" data-act="rmSelectMod" data-idx="${activeModIdx+1}">Módulo siguiente →</button>`:'<span></span>'}
+    roadBoardHtml=`<section class="v3-road-board" aria-label="Mapa continuo de aprendizaje">
+      ${d.isGraduated?`<div class="v3-road-grad-banner"><span>🏆 <strong>¡Completaste todo el Mapa de Ruta!</strong> ${g.xp} XP · ${esc(g.rankTitle)}</span><button type="button" class="btn sm" data-go="inicio">Ir a Geny Lab →</button></div>`:''}
+      <div class="v3-road-canvas" style="height:${H}px">
+        ${svgHtml}
+        ${roadItemsHtml}
+        ${summitHtml}
       </div>
     </section>`;
   }
@@ -1195,8 +1199,7 @@ function rmView(){
 
   return `<div class="v3-rm-shell">
     ${topBarHtml}
-    ${stepperHtml}
-    ${stageHtml}
+    ${roadBoardHtml}
     ${lessonModalHtml}
     ${avatarModalHtml}
     ${badgesModalHtml}
@@ -2313,13 +2316,11 @@ document.addEventListener('click',e=>{
    v3EnableForRuta(){setUiMode('v3')},
    rmReload(){rmMaybeLoad(true)},
    rmChooseProfile(){const lp=b.dataset.path==='advanced'?'advanced':'roadmap';RM.profileChoice=lp;BOOT.learningPath=lp;rmPost({action:'set_profile',learningPath:lp}).then(()=>{if(lp==='roadmap')go('ruta');else go('inicio');})},
-   rmSelectMod(){const i=parseInt(b.dataset.idx,10);if(!isNaN(i)){RM.selectedModuleIdx=i;render()}},
-   rmGoHere(){RM.selectedModuleIdx=null;render()},
+   rmScrollHere(){const el=document.getElementById('rmHereNode')||document.getElementById('rmSummitNode');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},
+   rmGoHere(){A.rmScrollHere()},
    rmOpenLesson(){
      const id=b.dataset.id||RM.selectedLessonId;if(!id)return;
      RM.selectedLessonId=id;
-     const mIdx=(RM.data?.modules||[]).findIndex(m=>m.lessons.some(l=>l.id===id));
-     if(mIdx>=0)RM.selectedModuleIdx=mIdx;
      RM.simChoice=null;RM.simFeedback=null;RM.lastReward=null;
      RM.modalOpen=true;RM.avatarModalOpen=false;RM.badgesModalOpen=false;
      render();
@@ -2353,7 +2354,7 @@ document.addEventListener('click',e=>{
        rmPost({action:'complete_simulator',lessonId:id}).then(res=>{
          const gained=res?.xpGained||0;
          if(res?.graduated){RM.lastReward={lessonId:id,text:`🏆 +${gained} XP · ¡Te graduaste del Mapa de Ruta!`};toast(`🏆 +${gained} XP · ¡Graduación completada!`);}
-         else if(res?.moduleUnlocked){RM.selectedModuleIdx=null;RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
+         else if(res?.moduleUnlocked){RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
          else if(gained>0){RM.lastReward={lessonId:id,text:`⚡ +${gained} XP · Misión completada`};toast(`⚡ +${gained} XP · Misión completada`);}
          else toast('✓ Misión completada');
          render();
@@ -2368,7 +2369,7 @@ document.addEventListener('click',e=>{
      rmPost({action:'complete_simulator',lessonId:id}).then(res=>{
        const gained=res?.xpGained||0;
        if(res?.graduated){RM.lastReward={lessonId:id,text:`🏆 +${gained} XP · ¡Te graduaste del Mapa de Ruta!`};toast(`🏆 +${gained} XP · ¡Graduación completada!`);}
-       else if(res?.moduleUnlocked){RM.selectedModuleIdx=null;RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
+       else if(res?.moduleUnlocked){RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
        else if(gained>0){RM.lastReward={lessonId:id,text:`⚡ +${gained} XP · Misión completada`};toast(`⚡ +${gained} XP · Misión completada`);}
        else toast('✓ Misión completada');
        render();
