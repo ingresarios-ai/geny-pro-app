@@ -28,6 +28,23 @@ function normalizeSimType(raw: unknown): 'quiz' | 'scenario' | 'tool_mission' {
   return 'quiz';
 }
 
+function validateVideoUrl(raw: unknown): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return { ok: true, url: '' };
+  if (trimmed.length > 600) {
+    return { ok: false, error: 'La URL del video no puede superar 600 caracteres.' };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') {
+      return { ok: false, error: 'La URL del video debe empezar con https://' };
+    }
+    return { ok: true, url: trimmed };
+  } catch {
+    return { ok: false, error: 'La URL del video debe empezar con https://' };
+  }
+}
+
 export async function GET() {
   const ctx = await requireStaff(false);
   if ('error' in ctx) return ctx.error;
@@ -78,13 +95,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Módulo y título de lección son obligatorios' }, { status: 400 });
   }
 
+  const vidCheck = validateVideoUrl(body.video_url);
+  if (!vidCheck.ok) {
+    return NextResponse.json({ error: vidCheck.error }, { status: 400 });
+  }
+
   const { data, error } = await ctx.supabase
     .from('roadmap_lessons')
     .insert({
       module_id: moduleId,
       title,
       summary: String(body.summary || '').trim().slice(0, 600),
-      video_url: String(body.video_url || '').trim().slice(0, 600),
+      video_url: vidCheck.url,
       video_provider: String(body.video_provider || 'ghl').trim().slice(0, 40),
       duration_minutes: Math.max(1, Math.min(180, Math.floor(Number(body.duration_minutes) || 5))),
       simulator_type: normalizeSimType(body.simulator_type),
@@ -138,7 +160,13 @@ export async function PATCH(req: Request) {
   const updates: Database['public']['Tables']['roadmap_lessons']['Update'] = { updated_at: now };
   if (body.title !== undefined) updates.title = String(body.title || '').trim().slice(0, 140);
   if (body.summary !== undefined) updates.summary = String(body.summary || '').trim().slice(0, 600);
-  if (body.video_url !== undefined) updates.video_url = String(body.video_url || '').trim().slice(0, 600);
+  if (body.video_url !== undefined) {
+    const vidCheck = validateVideoUrl(body.video_url);
+    if (!vidCheck.ok) {
+      return NextResponse.json({ error: vidCheck.error }, { status: 400 });
+    }
+    updates.video_url = vidCheck.url;
+  }
   if (body.video_provider !== undefined) updates.video_provider = String(body.video_provider || 'ghl').trim().slice(0, 40);
   if (body.duration_minutes !== undefined) {
     updates.duration_minutes = Math.max(1, Math.min(180, Math.floor(Number(body.duration_minutes) || 5)));

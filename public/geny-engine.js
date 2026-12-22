@@ -867,8 +867,9 @@ async function rmPost(payload){
   if(json.graduated&&payload.action==='complete_simulator')RM.gradModal=true;
   return json;
 }
+const rmSafeUrl=u=>{const s=String(u||'').trim();return /^https:\/\//i.test(s)?s:''};
 function rmEmbedHtml(url){
-  const clean=String(url||'').trim();
+  const clean=rmSafeUrl(url);
   if(!clean)return `<div class="v3-video-empty"><strong>Video pendiente de asignar</strong><span>Tu equipo puede pegar el enlace de GHL, Vimeo, YouTube o Loom desde Admin → Mapa de Ruta.</span></div>`;
   const yt=clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/);
   if(yt)return `<iframe class="v3-video-frame" src="https://www.youtube.com/embed/${yt[1]}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
@@ -1111,7 +1112,7 @@ function rmView(){
             <span class="v3-card-sub">${l.durationMinutes} min · ${esc(l.summary||'Micro-lección + práctica interactiva')}</span>
           </div>
           <div class="inline">
-            ${l.videoUrl?`<a href="${esc(l.videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm ghost">Video ↗</a>`:''}
+            ${rmSafeUrl(l.videoUrl)?`<a href="${esc(rmSafeUrl(l.videoUrl))}" target="_blank" rel="noopener noreferrer" class="btn sm ghost">Video ↗</a>`:''}
           </div>
         </div>
         <div class="v3-xp-chips">
@@ -3238,15 +3239,23 @@ const RD_T30=['SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL
 const RD_T60=[...RD_T30,'DIA','EEM','FXI','HYG','KRE','ARKK','XBI','GDX','BA','XOM','CVX','WMT','COST','PYPL','CRM','ORCL','QCOM','TSM','NIO','F','GM','C','WFC','GS','PFE','LLY','UNH','V','HOOD','SHOP'];
 const RD_CORE_UNIS=['top10','etf'];
 const RD_UNIS=[['top10','Las 10 más líquidas',false],['etf','Solo ETF (20)',false],['top30','Las 30 más líquidas',true],['top60','Las 60 más líquidas',true],['mia','Mi lista',true]];
+function rdAllowedSet(){
+  if(BOOT.role==='admin'||BOOT.role==='mentor')return new Set(['top10','etf','top30','top60','mia']);
+  if(Array.isArray(BOOT.allowedRadarUniverses)&&BOOT.allowedRadarUniverses.length>0){
+    return new Set(BOOT.allowedRadarUniverses.map(u=>u==='lista'?'mia':u));
+  }
+  return new Set(isPro()?['top10','etf','top30','top60','mia']:RD_CORE_UNIS);
+}
+const rdCanUni=u=>rdAllowedSet().has(u);
 const RD={rows:{},earn:{},at:'',src:'',busy:false,done:0,total:0,err:''};
 try{const c=JSON.parse(localStorage.getItem('genyRadar:'+(BOOT.userId||'anon')));if(c&&c.rows){RD.rows=c.rows;RD.earn=c.earn||{};RD.at=c.at||'';RD.src=c.src||''}}catch(e){}
 const rdSave=()=>{try{localStorage.setItem('genyRadar:'+(BOOT.userId||'anon'),JSON.stringify({rows:RD.rows,earn:RD.earn,at:RD.at,src:RD.src}))}catch(e){}};
-function rdPref(){if(!S.radar)S.radar={f:'d',uni:isPro()?'top30':'top10',fb:'all',fk:'all',noE:false,lista:''};if(!isPro()&&!RD_CORE_UNIS.includes(S.radar.uni))S.radar.uni='top10';return S.radar}
+function rdPref(){if(!S.radar)S.radar={f:'d',uni:rdCanUni('top30')?'top30':([...rdAllowedSet()][0]||'top10'),fb:'all',fk:'all',noE:false,lista:''};if(!rdCanUni(S.radar.uni))S.radar.uni=[...rdAllowedSet()][0]||'top10';return S.radar}
 function rdUni(){const p=rdPref();
-  if(p.uni==='mia'){if(!isPro())return RD_T10;const l=[...new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean))].slice(0,40);return l}
+  if(p.uni==='mia'){if(!rdCanUni('mia'))return RD_T10;const l=[...new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean))].slice(0,40);return l}
   if(p.uni==='top10')return RD_T10;
   if(p.uni==='etf')return RD_ETF;
-  if(!isPro())return RD_T10;
+  if(!rdCanUni(p.uni))return RD_T10;
   return p.uni==='top60'?RD_T60:RD_T30}
 const rdFri=min=>{let d=min;for(let i=0;i<7;i++){if(new Date(Date.now()+d*864e5).getDay()===5)break;d++}return d};
 function rdEma(a,n){const k=2/(n+1);let e=a[0];const o=[e];for(let i=1;i<a.length;i++){e=a[i]*k+e*(1-k);o.push(e)}return o}
@@ -3325,13 +3334,13 @@ VIEWS.radar=function(){
    <div class="inline"><button class="btn sm ghost" data-rd="geny" ${L.length?'':'disabled'}>Pedirle a Geny el plan de la semana</button><button class="btn" data-rd="scan" ${RD.busy?'disabled':''}>${RD.busy?'Escaneando…':all?'Volver a escanear':'Escanear el mercado'}</button></div></div>
   <div class="panel" style="margin-bottom:18px"><div class="rd-ctl">
     <div>Marco de tiempo<div class="tfs" role="group" aria-label="Marco de tiempo">${tf([['d','Diario · operar a 3 o 4 semanas'],['w','Semanal · operar a 6 u 8 semanas']],p.f,'f')}</div></div>
-    <div>Universo<div class="tfs rd-uni-group" role="group" aria-label="Universo">${RD_UNIS.map(([v,l,proOnly])=>proOnly&&!isPro()?`<button type="button" class="is-pro-locked" data-rd="uniLocked" data-v="${v}" aria-disabled="true" title="Disponible en Geny Lab Pro">${l} ${proPill('Solo en Pro')}</button>`:`<button type="button" data-rd="uni" data-v="${v}" aria-pressed="${p.uni===v}">${l}</button>`).join('')}</div></div>
-    ${isPro()&&p.uni==='mia'?`<label>Mis símbolos, separados por coma<input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="AAPL, NVDA, SPY" style="width:240px"></label>`:''}
+    <div>Universo<div class="tfs rd-uni-group" role="group" aria-label="Universo">${RD_UNIS.map(([v,l])=>!rdCanUni(v)?`<button type="button" class="is-pro-locked" data-rd="uniLocked" data-v="${v}" aria-disabled="true" title="Disponible en Geny Lab Pro">${l} ${proPill('Solo en Pro')}</button>`:`<button type="button" data-rd="uni" data-v="${v}" aria-pressed="${p.uni===v}">${l}</button>`).join('')}</div></div>
+    ${rdCanUni('mia')&&p.uni==='mia'?`<label>Mis símbolos, separados por coma<input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="AAPL, NVDA, SPY" style="width:240px"></label>`:''}
     <div>Sesgo<div class="tfs" role="group" aria-label="Sesgo">${tf([['all','Todos'],['a','Alcistas'],['b','Bajistas'],['n','Laterales']],p.fb,'fb')}</div></div>
     <div>Tipo de estrategia<div class="tfs" role="group" aria-label="Tipo de estrategia">${tf([['all','Todas'],['c','Comprar prima'],['v','Vender prima']],p.fk,'fk')}</div></div>
     <label class="ck"><input type="checkbox" id="rd-noe" ${p.noE?'checked':''}>Ocultar las que reportan resultados antes de vencer</label>
    </div>
-   ${!isPro()?`<div class="rd-core-note"><span>Plan <b>${esc(planLabel())}</b>: acceso a <b>Las 10 más líquidas</b> y <b>Solo ETF (20)</b>. Desbloquea hasta 60 activos y listas personalizadas con <b>Geny Lab Pro</b>.</span><button type="button" class="btn sm ghost" data-act="openPro" data-feat="radar_top30">Ver beneficios Pro</button></div>`:''}
+   ${rdAllowedSet().size<RD_UNIS.length?`<div class="rd-core-note"><span>Plan <b>${esc(planLabel())}</b>: acceso limitado a los universos habilitados para tu membresía. Desbloquea hasta 60 activos y listas personalizadas con <b>Geny Lab Pro</b>.</span><button type="button" class="btn sm ghost" data-act="openPro" data-feat="radar_top30">Ver beneficios Pro</button></div>`:''}
    ${RD.busy?`<div class="rd-prog" aria-live="polite"><span id="rdTxt">Leyendo ${RD.done} de ${RD.total}…</span><div class="bar"><i id="rdBar" style="width:${RD.total?RD.done/RD.total*100:0}%;background:var(--lime);transition:none"></i></div></div>`:''}
    ${RD.err?`<p class="r21alert" style="margin:14px 0 0">${esc(RD.err)}</p>`:''}
    ${RD.at&&!RD.busy?`<p class="hint" style="margin-top:12px">Último escaneo: ${new Date(RD.at).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. Precios de cierre diario (${esc(RD.src||'Yahoo Finance')}); ${all} de ${u.length} símbolos de este universo con datos.</p>`:''}
@@ -3371,7 +3380,7 @@ async function rdScan(){
   const work=async()=>{while(q.length&&!stop)await step(q.shift())};
   await step(q.shift());   // la primera llamada pide el permiso; las demás van de a tres
   if(!stop)await Promise.all([work(),work(),work()]);
-  if(!stop){try{const ernSyms=isPro()?[...new Set([...RD_T60,...list])]:[...new Set([...RD_T10,...RD_ETF,...list])];const r=await mcp.callTool('FMP','calendar',{endpoint:'earnings-calendar',from_date:today(),to_date:daysAgo(-62),symbols:ernSyms.slice(0,75).join(',')});
+  if(!stop){try{const ernSyms=rdCanUni('top60')?[...new Set([...RD_T60,...list])]:[...new Set([...RD_T10,...RD_ETF,...list])];const r=await mcp.callTool('FMP','calendar',{endpoint:'earnings-calendar',from_date:today(),to_date:daysAgo(-62),symbols:ernSyms.slice(0,75).join(',')});
     const set=new Set([...RD_T60,...RD_ETF,...list]),e={};(Array.isArray(r?.payload)?r.payload:[]).forEach(x=>{const s=x.symbol,d=String(x.date||'').slice(0,10);if(set.has(s)&&d>=today()&&(!e[s]||d<e[s]))e[s]=d});RD.earn=e}catch(e){}}
   RD.busy=false;RD.at=new Date().toISOString();
   RD.err=stop?RD_MSG[stop]:fail>=list.length?'No pude leer ningún símbolo. Espera un minuto y vuelve a escanear.':fail?`No pude leer ${fail} símbolo${fail===1?'':'s'}; el resto está al día.`:'';
@@ -3388,7 +3397,7 @@ document.addEventListener('click',e=>{
   const b=t.closest('[data-rd]');if(!b)return;const p=rdPref(),a=b.dataset.rd;
   if(a==='scan')rdScan();
   else if(a==='abrir')rdAbrir(b.dataset.s);
-  else if(a==='uni'){const v=b.dataset.v;if(!isPro()&&!RD_CORE_UNIS.includes(v)){openProModal('radar_'+v);return}p.uni=v;save();render()}
+  else if(a==='uni'){const v=b.dataset.v;if(!rdCanUni(v)){openProModal('radar_'+v);return}p.uni=v;save();render()}
   else if(a==='uniLocked'){openProModal('radar_'+(b.dataset.v||'top30'))}
   else if(a==='geny'){const L=rdLista().slice(0,5);if(!L.length)return;const dn={a:'alcista',b:'bajista',n:'lateral'};
     const t=`Este es mi radar de opciones en marco ${p.f==='w'?'semanal':'diario'}. ${L.map(({m,k},i)=>`${i+1}) ${m.s} a ${m.px.toFixed(2)}: diario ${dn[(m.td||{dir:'n'}).dir]}, semanal ${dn[(m.tw||{dir:'n'}).dir]}, rango de volatilidad ${m.vr}, movimiento esperado ±${k.em.toFixed(2)} a ${k.dte} días, estrategia sugerida ${k.tpl}${k.ern?', reporta resultados el '+rdFd(k.ern):''}, puntaje ${k.score}`).join('. ')}. Ayúdame a convertirlo en mi plan PEDEM de la semana: qué vigilar en cada una, cuánto arriesgar por operación y qué NO debo hacer.`;

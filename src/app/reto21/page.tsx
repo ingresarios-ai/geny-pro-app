@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
+import { resolvePlanForUser } from '@/lib/plans';
 import { ExpiringSoonBanner } from '@/components/ExpiringSoonBanner';
 import { Reto21Client } from '@/components/reto21/Reto21Client';
 import { V3RetoShell } from '@/components/V3RetoShell';
@@ -24,7 +25,7 @@ export default async function Reto21Page() {
     redirect('/login?next=/reto21');
   }
 
-  const [{ data: profile }, { data: membership }, { data: portalLinks }] =
+  const [{ data: profile }, { data: membership }, { data: portalLinks }, { data: plans }] =
     await Promise.all([
       supabase
         .from('profiles')
@@ -37,12 +38,19 @@ export default async function Reto21Page() {
         .eq('user_id', user.id)
         .maybeSingle(),
       supabase.from('portal_links').select('*').eq('id', 1).maybeSingle(),
+      supabase
+        .from('membership_plans')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true }),
     ]);
 
   const access = evaluateMembershipAccess(profile, membership);
   if (!access.allowed) {
     redirect('/renovar');
   }
+
+  const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, profile?.role);
 
   const fullName = profile?.full_name || user.email?.split('@')[0] || 'Trader';
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
@@ -66,6 +74,7 @@ export default async function Reto21Page() {
       role={profile?.role || 'student'}
       planLabel={access.planLabel}
       planTier={access.tier}
+      allowedTools={resolvedPlan.allowedTools}
     >
       {showExpiringBanner && access.expiresAt && access.daysUntilExpiry != null ? (
         <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 22px 0' }}>

@@ -8,6 +8,7 @@ import {
   CandlestickChart,
   Home,
   LayoutGrid,
+  Lock,
   Map as MapIcon,
   Menu,
   Moon,
@@ -29,6 +30,7 @@ interface V3RetoShellProps {
   role: string;
   planLabel: string;
   planTier: 'core' | 'pro';
+  allowedTools?: string[];
   children: React.ReactNode;
 }
 
@@ -69,6 +71,7 @@ export function V3RetoShell({
   role,
   planLabel,
   planTier,
+  allowedTools,
   children,
 }: V3RetoShellProps) {
   const isStaff = role === 'admin' || role === 'mentor';
@@ -202,15 +205,24 @@ export function V3RetoShell({
                 {grp.items.map((item) => {
                   const Icon = item.icon;
                   const active = item.key === 'reto21';
+                  const allowed =
+                    isStaff ||
+                    !Array.isArray(allowedTools) ||
+                    allowedTools.length === 0 ||
+                    allowedTools.includes(item.key);
                   return (
                     <a
                       key={item.key}
                       href={item.href}
+                      className={allowed ? undefined : 'is-locked'}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => setMobileOpen(false)}
                     >
                       <Icon size={16} />
                       <span>{item.label}</span>
+                      {!allowed ? (
+                        <Lock size={13} className="v3-lock-ic" aria-hidden="true" />
+                      ) : null}
                     </a>
                   );
                 })}

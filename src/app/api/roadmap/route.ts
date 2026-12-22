@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { evaluateMembershipAccess } from '@/lib/membership';
 import { resolvePlanForUser } from '@/lib/plans';
 import { computeRoadmapGamification } from '@/lib/gamification';
 
@@ -20,7 +21,7 @@ async function loadRoadmapState(userId: string) {
       .maybeSingle(),
     supabase
       .from('memberships')
-      .select('plan_name')
+      .select('status, source, plan_name, expires_at, grace_until')
       .eq('user_id', userId)
       .maybeSingle(),
     supabase.from('membership_plans').select('*').order('sort_order', { ascending: true }),
@@ -41,6 +42,7 @@ async function loadRoadmapState(userId: string) {
 
   const role = profile?.role || 'student';
   const isStaff = role === 'admin' || role === 'mentor';
+  const access = evaluateMembershipAccess(profile, membership);
   const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, role);
   const progressMap = new Map((progressRows || []).map((p) => [p.lesson_id, p]));
 
@@ -165,6 +167,7 @@ async function loadRoadmapState(userId: string) {
   });
 
   return {
+    accessAllowed: access.allowed,
     learningPath: profile?.learning_path || null,
     roadmapCompletedAt: profile?.roadmap_completed_at || null,
     planSlug: resolvedPlan.slug,
@@ -188,7 +191,10 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  const data = await loadRoadmapState(user.id);
+  const { accessAllowed, ...data } = await loadRoadmapState(user.id);
+  if (!accessAllowed) {
+    return NextResponse.json({ error: 'Membresía inactiva' }, { status: 403 });
+  }
   return NextResponse.json(data);
 }
 
@@ -206,6 +212,11 @@ export async function POST(req: Request) {
   };
   const now = new Date().toISOString();
 
+  const prevState = await loadRoadmapState(user.id);
+  if (!prevState.accessAllowed) {
+    return NextResponse.json({ error: 'Membresía inactiva' }, { status: 403 });
+  }
+
   if (body.action === 'set_profile') {
     const learningPath = body.learningPath === 'advanced' ? 'advanced' : 'roadmap';
     const { error } = await supabase
@@ -214,7 +225,7 @@ export async function POST(req: Request) {
       .eq('id', user.id);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    const data = await loadRoadmapState(user.id);
+    const { accessAllowed: _a, ...data } = await loadRoadmapState(user.id);
     return NextResponse.json({ ok: true, ...data });
   }
 
@@ -223,20 +234,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Falta lessonId' }, { status: 400 });
   }
 
-  const prevState = await loadRoadmapState(user.id);
+  const targetMod = prevState.modules.find((m) => m.lessons.some((l) => l.id === lessonId));
+  if (!targetMod) {
+    return NextResponse.json({ error: 'Lección no encontrada' }, { status: 404 });
+  }
+  if (targetMod.lockedByPlan) {
+    return NextResponse.json({ error: 'Este módulo pertenece a un plan superior.' }, { status: 403 });
+  }
+  if (targetMod.lockedByOrder) {
+    return NextResponse.json(
+      { error: 'Completa el módulo anterior para desbloquear esta lección.' },
+      { status: 403 }
+    );
+  }
+
   const prevXp = prevState.gamification.xp;
   const prevModulesDone = prevState.gamification.modulesCompleted;
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingErr } = await supabase
     .from('user_roadmap_progress')
     .select('*')
     .eq('user_id', user.id)
     .eq('lesson_id', lessonId)
     .maybeSingle();
 
+  if (existingErr) {
+    return NextResponse.json({ error: existingErr.message }, { status: 500 });
+  }
+
   if (body.action === 'touch_lesson') {
     const nextStatus = existing?.status && existing.status !== 'not_started' ? existing.status : 'watching';
-    await supabase.from('user_roadmap_progress').upsert(
+    const { error: upsertErr } = await supabase.from('user_roadmap_progress').upsert(
       {
         user_id: user.id,
         lesson_id: lessonId,
@@ -250,13 +278,16 @@ export async function POST(req: Request) {
       },
       { onConflict: 'user_id,lesson_id' }
     );
-    await supabase
+    if (upsertErr) return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+
+    const { error: profErr } = await supabase
       .from('profiles')
       .update({ last_roadmap_lesson_id: lessonId, last_active_at: now, last_module: 'ruta' })
       .eq('id', user.id);
+    if (profErr) return NextResponse.json({ error: profErr.message }, { status: 500 });
   } else if (body.action === 'complete_video') {
     const nextStatus = existing?.status === 'completed' ? 'completed' : 'practicing';
-    await supabase.from('user_roadmap_progress').upsert(
+    const { error: upsertErr } = await supabase.from('user_roadmap_progress').upsert(
       {
         user_id: user.id,
         lesson_id: lessonId,
@@ -270,12 +301,15 @@ export async function POST(req: Request) {
       },
       { onConflict: 'user_id,lesson_id' }
     );
-    await supabase
+    if (upsertErr) return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+
+    const { error: profErr } = await supabase
       .from('profiles')
       .update({ last_roadmap_lesson_id: lessonId, last_active_at: now, last_module: 'ruta' })
       .eq('id', user.id);
+    if (profErr) return NextResponse.json({ error: profErr.message }, { status: 500 });
   } else if (body.action === 'complete_simulator') {
-    await supabase.from('user_roadmap_progress').upsert(
+    const { error: upsertErr } = await supabase.from('user_roadmap_progress').upsert(
       {
         user_id: user.id,
         lesson_id: lessonId,
@@ -289,20 +323,24 @@ export async function POST(req: Request) {
       },
       { onConflict: 'user_id,lesson_id' }
     );
-    await supabase
+    if (upsertErr) return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+
+    const { error: profErr } = await supabase
       .from('profiles')
       .update({ last_roadmap_lesson_id: lessonId, last_active_at: now, last_module: 'ruta' })
       .eq('id', user.id);
+    if (profErr) return NextResponse.json({ error: profErr.message }, { status: 500 });
   } else {
     return NextResponse.json({ error: 'Acción inválida' }, { status: 400 });
   }
 
-  const state = await loadRoadmapState(user.id);
+  const { accessAllowed: _b, ...state } = await loadRoadmapState(user.id);
   if (state.isGraduated && !state.roadmapCompletedAt) {
-    await supabase
+    const { error: gradErr } = await supabase
       .from('profiles')
       .update({ roadmap_completed_at: now })
       .eq('id', user.id);
+    if (gradErr) return NextResponse.json({ error: gradErr.message }, { status: 500 });
     state.roadmapCompletedAt = now;
   }
 

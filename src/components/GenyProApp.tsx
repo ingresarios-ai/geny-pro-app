@@ -205,9 +205,9 @@ export function GenyProApp({
               <b>Aviso de suscripción:</b> Tu último cobro está pendiente. Tienes acceso de cortesía
               {graceEndsAt
                 ? ` hasta el ${new Date(graceEndsAt).toLocaleDateString('es', {
-                  day: 'numeric',
-                  month: 'long',
-                })}`
+                    day: 'numeric',
+                    month: 'long',
+                  })}`
                 : ''}{' '}
               mientras se actualiza tu método de pago.
             </span>
@@ -322,7 +322,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261222e"
+        src="/geny-engine.js?v=20261222f"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {
