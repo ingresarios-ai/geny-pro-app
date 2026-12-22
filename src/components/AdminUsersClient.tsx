@@ -22,7 +22,231 @@ import {
   CheckCircle2,
   PauseCircle,
   Ban,
+  FileSpreadsheet,
+  AlertCircle,
 } from 'lucide-react';
+
+interface ParsedBulkUser {
+  lineNum: number;
+  email: string;
+  fullName: string;
+  phone: string;
+  country: string;
+  planName: string;
+  startsAt: string | null;
+  expiresAt: string | null;
+}
+
+interface ParsedBulkResult {
+  valid: ParsedBulkUser[];
+  invalid: Array<{ lineNum: number; raw: string; reason: string }>;
+  hasHeader: boolean;
+  truncatedCount: number;
+}
+
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+function normalizeHeaderKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s_-]+/g, '_');
+}
+
+function splitCsvLine(line: string, sep: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === sep && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseCsvDateOnly(raw: string): string | null {
+  const clean = raw.trim();
+  if (!clean) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return 'invalid';
+  const ts = Date.parse(`${clean}T12:00:00Z`);
+  if (Number.isNaN(ts)) return 'invalid';
+  if (new Date(ts).toISOString().slice(0, 10) !== clean) return 'invalid';
+  return clean;
+}
+
+function resolveBulkPlanName(raw: string, fallback: string): string {
+  const clean = raw.trim();
+  if (!clean) return fallback;
+  if (/\bcore\b/i.test(clean)) return PLAN_NAMES.core;
+  if (/^(pro|geny\s*lab\s*pro|geny\s*pro)$/i.test(clean)) return PLAN_NAMES.pro;
+  return clean.slice(0, 80);
+}
+
+const HEADER_ALIASES: Record<string, keyof Pick<ParsedBulkUser, 'fullName' | 'email' | 'phone' | 'country' | 'planName' | 'startsAt' | 'expiresAt'>> = {
+  nombre: 'fullName',
+  nombre_completo: 'fullName',
+  full_name: 'fullName',
+  fullname: 'fullName',
+  name: 'fullName',
+  alumno: 'fullName',
+  email: 'email',
+  correo: 'email',
+  correo_electronico: 'email',
+  mail: 'email',
+  telefono: 'phone',
+  tel: 'phone',
+  phone: 'phone',
+  whatsapp: 'phone',
+  celular: 'phone',
+  pais: 'country',
+  country: 'country',
+  plan: 'planName',
+  plan_name: 'planName',
+  membresia: 'planName',
+  perfil: 'planName',
+  fecha_alta: 'startsAt',
+  fecha_de_alta: 'startsAt',
+  alta: 'startsAt',
+  inicio: 'startsAt',
+  starts_at: 'startsAt',
+  fecha_baja: 'expiresAt',
+  fecha_de_baja: 'expiresAt',
+  baja: 'expiresAt',
+  vencimiento: 'expiresAt',
+  expira: 'expiresAt',
+  expires_at: 'expiresAt',
+};
+
+function parseBulkCsvText(rawText: string, defaultPlanName: string): ParsedBulkResult {
+  const cleaned = rawText.replace(/^\uFEFF/, '');
+  const rawLines = cleaned.split(/\r?\n/);
+  const entries = rawLines
+    .map((line, i) => ({ lineNum: i + 1, text: line.trim() }))
+    .filter((e) => e.text.length > 0);
+
+  if (!entries.length) {
+    return { valid: [], invalid: [], hasHeader: false, truncatedCount: 0 };
+  }
+
+  const sample = entries[0].text;
+  const sep = sample.includes('\t') ? '\t' : sample.includes(';') ? ';' : ',';
+
+  const firstParts = splitCsvLine(entries[0].text, sep);
+  const headerMap: Partial<Record<keyof ParsedBulkUser, number>> = {};
+  let headerHits = 0;
+  if (!firstParts.some((p) => p.includes('@'))) {
+    firstParts.forEach((cell, idx) => {
+      const mapped = HEADER_ALIASES[normalizeHeaderKey(cell)];
+      if (mapped && headerMap[mapped] === undefined) {
+        headerMap[mapped] = idx;
+        headerHits++;
+      }
+    });
+  }
+  const hasHeader = headerHits >= 1 && headerMap.email !== undefined;
+  const dataEntries = hasHeader ? entries.slice(1) : entries;
+
+  const valid: ParsedBulkUser[] = [];
+  const invalid: Array<{ lineNum: number; raw: string; reason: string }> = [];
+  const seenEmails = new Set<string>();
+
+  for (const entry of dataEntries) {
+    const parts = splitCsvLine(entry.text, sep);
+    let email = '';
+    let fullName = '';
+    let phone = '';
+    let country = '';
+    let rawPlan = '';
+    let rawStart = '';
+    let rawEnd = '';
+
+    if (hasHeader) {
+      email = (parts[headerMap.email!] || '').trim().toLowerCase();
+      fullName = headerMap.fullName !== undefined ? parts[headerMap.fullName] || '' : '';
+      phone = headerMap.phone !== undefined ? parts[headerMap.phone] || '' : '';
+      country = headerMap.country !== undefined ? parts[headerMap.country] || '' : '';
+      rawPlan = headerMap.planName !== undefined ? parts[headerMap.planName] || '' : '';
+      rawStart = headerMap.startsAt !== undefined ? parts[headerMap.startsAt] || '' : '';
+      rawEnd = headerMap.expiresAt !== undefined ? parts[headerMap.expiresAt] || '' : '';
+    } else {
+      const emailIdx = parts.findIndex((p) => p.includes('@'));
+      if (emailIdx === -1) {
+        invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: 'Sin correo válido' });
+        continue;
+      }
+      email = (parts[emailIdx] || '').trim().toLowerCase();
+      if (emailIdx === 0) {
+        fullName = parts[1] || '';
+        phone = parts[2] || '';
+        country = parts[3] || '';
+        rawPlan = parts[4] || '';
+        rawStart = parts[5] || '';
+        rawEnd = parts[6] || '';
+      } else {
+        fullName = parts.slice(0, emailIdx).filter(Boolean).join(' ');
+        phone = parts[emailIdx + 1] || '';
+        country = parts[emailIdx + 2] || '';
+        rawPlan = parts[emailIdx + 3] || '';
+        rawStart = parts[emailIdx + 4] || '';
+        rawEnd = parts[emailIdx + 5] || '';
+      }
+    }
+
+    if (!EMAIL_RE.test(email)) {
+      invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: `Correo inválido (${email || 'vacío'})` });
+      continue;
+    }
+    if (seenEmails.has(email)) {
+      invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: `Correo duplicado en el archivo (${email})` });
+      continue;
+    }
+
+    const startsAt = parseCsvDateOnly(rawStart);
+    if (startsAt === 'invalid') {
+      invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: `Fecha de alta inválida (${rawStart}, usa AAAA-MM-DD)` });
+      continue;
+    }
+    const expiresAt = parseCsvDateOnly(rawEnd);
+    if (expiresAt === 'invalid') {
+      invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: `Fecha de baja inválida (${rawEnd}, usa AAAA-MM-DD)` });
+      continue;
+    }
+    if (startsAt && expiresAt && expiresAt < startsAt) {
+      invalid.push({ lineNum: entry.lineNum, raw: entry.text, reason: 'Fecha de baja anterior a la fecha de alta' });
+      continue;
+    }
+
+    seenEmails.add(email);
+    valid.push({
+      lineNum: entry.lineNum,
+      email,
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      country: country.trim(),
+      planName: resolveBulkPlanName(rawPlan, defaultPlanName),
+      startsAt,
+      expiresAt,
+    });
+  }
+
+  const truncatedCount = valid.length > 200 ? valid.length - 200 : 0;
+  return { valid, invalid, hasHeader, truncatedCount };
+}
 
 export interface AdminUserRecord {
   id: string;
@@ -102,6 +326,10 @@ export function AdminUsersClient({
   const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop' | 'ghl'>('manual');
   const [newPlanName, setNewPlanName] = useState<string>(PLAN_NAMES.pro);
   const [bulkPlanName, setBulkPlanName] = useState<string>(PLAN_NAMES.pro);
+  const [bulkSendInvite, setBulkSendInvite] = useState(false);
+  const [bulkFileName, setBulkFileName] = useState('');
+  const [bulkError, setBulkError] = useState('');
+  const [bulkProgress, setBulkProgress] = useState('');
   const [newStartsAt, setNewStartsAt] = useState('');
   const [newExpires, setNewExpires] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -207,60 +435,142 @@ export function AdminUsersClient({
     }
   }
 
+  const parsedBulk = useMemo(
+    () => parseBulkCsvText(csvText, bulkPlanName),
+    [csvText, bulkPlanName]
+  );
+
+  function downloadBulkTemplate() {
+    const today = todayDateInput();
+    const nextYear = addOneYearDateInput(today);
+    const content = [
+      'nombre,email,telefono,pais,plan,fecha_alta,fecha_baja',
+      `Ana Gómez,ana@ejemplo.com,+573101234567,Colombia,Geny Lab Pro,${today},${nextYear}`,
+      `Luis Pérez,luis@ejemplo.com,+525512345678,México,Geny Lab Core,${today},${nextYear}`,
+    ].join('\n');
+    const blob = new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), content], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'plantilla-carga-masiva-geny-lab.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleBulkFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setBulkError('El archivo supera el máximo de 2 MB. Divide el CSV en lotes de hasta 200 alumnos.');
+      return;
+    }
+    try {
+      const text = await file.text();
+      setCsvText(text);
+      setBulkFileName(file.name);
+      setBulkError('');
+      setErrorMsg('');
+    } catch {
+      setBulkError('No se pudo leer el archivo seleccionado. Verifica que sea un CSV en UTF-8.');
+    }
+  }
+
   async function handleBulkImport(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (!lines.length) return;
-
-    const users = lines
-      .map((line) => {
-        const sep = line.includes(';') ? ';' : ',';
-        const parts = line.split(sep).map((p) => p.trim().replace(/^"|"$/g, ''));
-        const emailIdx = parts.findIndex((p) => p.includes('@'));
-        if (emailIdx === -1) return null;
-        return {
-          email: parts[emailIdx],
-          fullName: emailIdx === 0 ? parts[1] || '' : parts[0] || '',
-          phone: parts[2] || '',
-          country: parts[3] || '',
-          status: 'active' as const,
-          source: 'manual' as const,
-          planName: bulkPlanName,
-          sendInviteEmail: false,
-        };
-      })
-      .filter(Boolean);
-
-    if (!users.length) {
-      setErrorMsg('No se encontraron correos válidos en el texto pegado.');
+    const batch = parsedBulk.valid.slice(0, 200);
+    if (!batch.length) {
+      setBulkError('No se encontraron alumnos válidos para importar.');
       return;
     }
 
+    const users = batch.map((row) => ({
+      email: row.email,
+      fullName: row.fullName,
+      phone: row.phone,
+      country: row.country,
+      status: 'active' as const,
+      source: 'manual' as const,
+      planName: row.planName,
+      startsAt: row.startsAt ? new Date(`${row.startsAt}T12:00:00Z`).toISOString() : undefined,
+      expiresAt: row.expiresAt ? new Date(`${row.expiresAt}T23:59:59Z`).toISOString() : undefined,
+      sendInviteEmail: bulkSendInvite,
+    }));
+
+    const CHUNK_SIZE = 25;
     setBusy(true);
+    setBulkError('');
     setErrorMsg('');
+    setFeedback('');
+    setBulkProgress(`0/${users.length}`);
+
+    const allResults: Array<{ email: string; ok: boolean; error?: string }> = [];
+    let chunkFailure = '';
+
     try {
-      const res = await fetch('/api/admin/users', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ users }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || 'Error en importación masiva');
-      } else {
-        const okCount = (data.results || []).filter((x: { ok: boolean }) => x.ok).length;
-        setBulkOpen(false);
-        setCsvText('');
-        setFeedback(`Se procesaron ${okCount} membresías activas correctamente.`);
-        router.refresh();
+      for (let i = 0; i < users.length; i += CHUNK_SIZE) {
+        const chunk = users.slice(i, i + CHUNK_SIZE);
+        setBulkProgress(`${i}/${users.length}`);
+        const res = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ users: chunk }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          chunkFailure = data.error || `Error en el lote ${Math.floor(i / CHUNK_SIZE) + 1}`;
+          break;
+        }
+        const chunkResults: Array<{ email: string; ok: boolean; error?: string }> = data.results || [];
+        allResults.push(...chunkResults);
+        setBulkProgress(`${Math.min(i + chunk.length, users.length)}/${users.length}`);
       }
+
+      const okCount = allResults.filter((x) => x.ok).length;
+      const failed = allResults.filter((x) => !x.ok);
+
+      if (chunkFailure) {
+        const prefix = okCount > 0 ? `Se activaron ${okCount} alumnos antes del error. ` : '';
+        setBulkError(`${prefix}${chunkFailure}`);
+        if (okCount > 0) router.refresh();
+        return;
+      }
+
+      setBulkOpen(false);
+      setCsvText('');
+      setBulkFileName('');
+      setBulkError('');
+      if (failed.length > 0) {
+        setFeedback(`Se activaron ${okCount} alumnos correctamente.`);
+        setErrorMsg(
+          `${failed.length} fila(s) con error: ${failed
+            .slice(0, 3)
+            .map((f) => `${f.email} (${f.error || 'error'})`)
+            .join(' · ')}`
+        );
+      } else {
+        setFeedback(
+          `Se procesaron ${okCount} membresías activas correctamente${
+            bulkSendInvite ? ' y se enviaron los correos de activación.' : '.'
+          }`
+        );
+      }
+      router.refresh();
     } catch {
-      setErrorMsg('Error de red al importar.');
+      const okCount = allResults.filter((x) => x.ok).length;
+      setBulkError(
+        okCount > 0
+          ? `Se activaron ${okCount} alumnos antes de un error de red.`
+          : 'Error de red al importar.'
+      );
+      if (okCount > 0) router.refresh();
     } finally {
       setBusy(false);
+      setBulkProgress('');
     }
   }
 
@@ -405,7 +715,14 @@ export function AdminUsersClient({
           </button>
           {isAdmin ? (
             <>
-              <button type="button" className="btn sm ghost" onClick={() => setBulkOpen(true)}>
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={() => {
+                  setBulkError('');
+                  setBulkOpen(true);
+                }}
+              >
                 <Upload size={15} /> Carga masiva
               </button>
               <button
@@ -840,36 +1157,281 @@ export function AdminUsersClient({
         wide
       >
         <form className="f" onSubmit={handleBulkImport}>
-          <p className="hint">
-            Pega una línea por alumno con el formato: <b>Nombre, correo@ejemplo.com, +57300..., País</b> (solo el correo es obligatorio). Todos quedarán pre-autorizados con membresía activa inmediata.
-          </p>
-          <label htmlFor="adm-bulk-plan">
-            Perfil de membresía para esta carga
-            <select
-              id="adm-bulk-plan"
-              value={bulkPlanName}
-              onChange={(e) => setBulkPlanName(e.target.value)}
+          {bulkError ? <p className="r21alert">{bulkError}</p> : null}
+          {/* Quick actions: download template + upload .csv file */}
+          <div className="inline" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div className="inline" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={downloadBulkTemplate}
+              >
+                <FileSpreadsheet size={15} /> Descargar plantilla CSV
+              </button>
+              <label className="btn sm ghost" style={{ cursor: 'pointer', margin: 0 }}>
+                <Upload size={15} /> Subir archivo .csv
+                <input
+                  type="file"
+                  accept=".csv,.txt,text/csv,text/plain"
+                  onChange={handleBulkFileChange}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              {bulkFileName ? (
+                <span className="tag" style={{ borderColor: 'rgba(140,255,46,.4)', color: 'var(--lime)' }}>
+                  {bulkFileName}
+                </span>
+              ) : null}
+            </div>
+            {csvText ? (
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={() => {
+                  setCsvText('');
+                  setBulkFileName('');
+                  setBulkError('');
+                }}
+              >
+                Limpiar
+              </button>
+            ) : null}
+          </div>
+
+          {/* Visual CSV structure guide */}
+          <div
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: 12,
+              padding: 12,
+              background: 'rgba(255,255,255,0.025)',
+              display: 'grid',
+              gap: 10,
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--fg)' }}>
+              Estructura esperada del CSV
+            </div>
+            <div className="table-wrapper" style={{ margin: 0 }}>
+              <table style={{ fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <th>Columna</th>
+                    <th>Requisito</th>
+                    <th>Ejemplo / Valor por defecto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>nombre</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td>Ana Gómez</td>
+                  </tr>
+                  <tr>
+                    <td><code>email</code></td>
+                    <td>
+                      <span className="tag" style={{ color: 'var(--lime)', borderColor: 'rgba(140,255,46,.45)' }}>
+                        Obligatoria
+                      </span>
+                    </td>
+                    <td>ana@ejemplo.com</td>
+                  </tr>
+                  <tr>
+                    <td><code>telefono</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td>+573101234567</td>
+                  </tr>
+                  <tr>
+                    <td><code>pais</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td>Colombia</td>
+                  </tr>
+                  <tr>
+                    <td><code>plan</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td><code>Geny Lab Pro</code> o <code>Geny Lab Core</code> (si queda vacío usa el selector de abajo)</td>
+                  </tr>
+                  <tr>
+                    <td><code>fecha_alta</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td><code>AAAA-MM-DD</code> (por defecto: hoy)</td>
+                  </tr>
+                  <tr>
+                    <td><code>fecha_baja</code></td>
+                    <td><span className="muted">Opcional</span></td>
+                    <td><code>AAAA-MM-DD</code> (por defecto: 1 año después del alta)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <ul
+              className="muted"
+              style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.5, display: 'grid', gap: 2 }}
             >
-              {PLAN_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label} ({opt.summary})
-                </option>
-              ))}
-            </select>
+              <li>
+                Acepta archivos <code>.csv</code> de Excel o Google Sheets separados por coma (<code>,</code>), punto y coma (<code>;</code>) o tabulador, <b>con o sin fila de encabezados</b>.
+              </li>
+              <li>
+                Solo <code>email</code> es obligatorio; también puedes pegar una lista simple de correos (uno por línea).
+              </li>
+              <li>
+                Si tu CSV no trae encabezados, el orden de columnas es: <code>nombre, email, telefono, pais, plan, fecha_alta, fecha_baja</code>.
+              </li>
+              <li>Máximo <b>200 alumnos</b> por carga.</li>
+            </ul>
+          </div>
+
+          <div className="r2" style={{ alignItems: 'end' }}>
+            <label htmlFor="adm-bulk-plan">
+              Plan por defecto (si la columna <code>plan</code> viene vacía)
+              <select
+                id="adm-bulk-plan"
+                value={bulkPlanName}
+                onChange={(e) => setBulkPlanName(e.target.value)}
+              >
+                {PLAN_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label} ({opt.summary})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="ck" style={{ minHeight: 40, display: 'flex', alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={bulkSendInvite}
+                onChange={(e) => setBulkSendInvite(e.target.checked)}
+              />
+              Enviar correo de activación automáticamente a cada alumno
+            </label>
+          </div>
+
+          <label htmlFor="adm-bulk-csv">
+            Contenido CSV o lista de correos
+            <textarea
+              id="adm-bulk-csv"
+              rows={7}
+              value={csvText}
+              onChange={(e) => {
+                setCsvText(e.target.value);
+                if (bulkFileName) setBulkFileName('');
+                if (bulkError) setBulkError('');
+              }}
+              placeholder={
+                'nombre,email,telefono,pais,plan,fecha_alta,fecha_baja\nAna Gómez,ana@correo.com,+573101234567,Colombia,Geny Lab Pro,2026-01-15,2027-01-15\nLuis Pérez,luis@correo.com,+525512345678,México,Geny Lab Core,,'
+              }
+              required
+            />
           </label>
-          <textarea
-            rows={8}
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            placeholder={'Ana Gómez, ana@correo.com, +573101234567, Colombia\nLuis Pérez, luis@correo.com, +525512345678, México'}
-            required
-          />
+
+          {/* Live parse preview */}
+          {csvText.trim() ? (
+            <div
+              style={{
+                border: '1px solid var(--line)',
+                borderRadius: 12,
+                padding: 12,
+                display: 'grid',
+                gap: 8,
+                background: 'rgba(255,255,255,0.02)',
+              }}
+            >
+              <div className="inline" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <span className="inline" style={{ gap: 6, fontSize: 13, fontWeight: 600 }}>
+                  <CheckCircle2 size={15} color="var(--profit)" />
+                  <span>
+                    {Math.min(parsedBulk.valid.length, 200)} alumno(s) listo(s) para importar
+                    {parsedBulk.hasHeader ? ' (encabezados detectados)' : ''}
+                  </span>
+                </span>
+                {parsedBulk.truncatedCount > 0 ? (
+                  <span className="badge past_due">
+                    Se importarán los primeros 200 ({parsedBulk.truncatedCount} excedente(s))
+                  </span>
+                ) : null}
+              </div>
+
+              {parsedBulk.invalid.length > 0 ? (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--amber)',
+                    background: 'rgba(245,158,11,0.08)',
+                    border: '1px solid rgba(245,158,11,0.3)',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    display: 'grid',
+                    gap: 3,
+                  }}
+                >
+                  <span className="inline" style={{ gap: 6, fontWeight: 600 }}>
+                    <AlertCircle size={14} />
+                    {parsedBulk.invalid.length} línea(s) omitida(s):
+                  </span>
+                  {parsedBulk.invalid.slice(0, 3).map((inv) => (
+                    <span key={`${inv.lineNum}-${inv.reason}`}>
+                      Línea {inv.lineNum}: {inv.reason}
+                    </span>
+                  ))}
+                  {parsedBulk.invalid.length > 3 ? (
+                    <span className="muted">… y {parsedBulk.invalid.length - 3} más.</span>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {parsedBulk.valid.length > 0 ? (
+                <div className="table-wrapper" style={{ margin: 0 }}>
+                  <table style={{ fontSize: 12 }}>
+                    <thead>
+                      <tr>
+                        <th>Nombre</th>
+                        <th>Correo</th>
+                        <th>Teléfono</th>
+                        <th>País</th>
+                        <th>Plan</th>
+                        <th>Alta / Baja</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parsedBulk.valid.slice(0, 5).map((row) => (
+                        <tr key={row.email}>
+                          <td>{row.fullName || '—'}</td>
+                          <td>{row.email}</td>
+                          <td>{row.phone || '—'}</td>
+                          <td>{row.country || '—'}</td>
+                          <td>{row.planName}</td>
+                          <td className="num">
+                            {row.startsAt || 'Hoy'} / {row.expiresAt || '+1 año'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {parsedBulk.valid.length > 5 ? (
+                    <div className="muted" style={{ fontSize: 11.5, padding: '6px 8px 0' }}>
+                      Mostrando vista previa de 5 de {Math.min(parsedBulk.valid.length, 200)} alumnos.
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="inline" style={{ justifyContent: 'flex-end' }}>
             <button type="button" className="btn sm ghost" onClick={() => setBulkOpen(false)}>
               Cancelar
             </button>
-            <button type="submit" className="btn sm" disabled={busy}>
-              {busy ? 'Importando…' : 'Activar lista de alumnos'}
+            <button
+              type="submit"
+              className="btn sm"
+              disabled={busy || parsedBulk.valid.length === 0}
+            >
+              {busy
+                ? `Importando ${bulkProgress || '…'}`
+                : `Activar ${Math.min(parsedBulk.valid.length, 200)} alumno${
+                    parsedBulk.valid.length === 1 ? '' : 's'
+                  }`}
             </button>
           </div>
         </form>
