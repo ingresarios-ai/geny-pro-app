@@ -921,7 +921,7 @@ function renderV3Sidebar(active){
         </div>
       </div>
       <div class="v3-foot-actions">
-        <button type="button" class="btn sm ghost" data-act="v3OpenAccount">Mi cuenta</button>
+        <a href="/mi-cuenta" class="btn sm ghost">Mi cuenta</a>
         <button type="button" class="btn sm ghost" data-act="signOut">Salir</button>
       </div>
     </div>`;
@@ -2768,7 +2768,7 @@ function openMePop(){
   const p=$('#pop'),me=$('#me');if(!p||!me)return;
   if(!p.hidden&&p.dataset.k==='me'){closePop();return}
   p.dataset.k='me';
-  p.innerHTML=`<h3>Mi cuenta</h3><div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;display:grid;gap:6px"><span style="color:var(--fg);font-weight:500">${esc(BOOT.email||'')}</span><div class="inline" style="gap:6px"><span class="plan-pill ${isPro()?'pro':'core'}">${esc(planLabel())}</span><span class="badge active">${esc(BOOT.membershipLabel||'Membresía activa')}</span></div>${!isPro()?'<button type="button" class="btn sm ghost is-pro-locked" data-act="openPro" data-feat="general" style="justify-self:start">Mejorar a Geny Lab Pro</button>':''}</div><form class="f" data-form="meName"><label>¿Cómo te llamo?<input id="nombre" value="${esc(S.nombre)}" maxlength="30"></label><button type="button" class="btn sm" data-act="saveName">Guardar nombre</button></form><div class="inline" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="loadDemo">Cargar ejemplo</button><button type="button" class="btn sm ghost" data-act="askReset">Borrar mis datos</button></div><div class="inline" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);justify-content:space-between"><a href="/actualizar-clave" class="btn sm ghost">Cambiar clave</a><button type="button" class="btn sm danger" data-act="signOut">Cerrar sesión</button></div><p class="muted" style="font-size:11.5px;margin:10px 0 0">Sincronizado en la nube con tu cuenta Geny Lab.</p>`;
+  p.innerHTML=`<h3>Mi cuenta</h3><div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;display:grid;gap:6px"><span style="color:var(--fg);font-weight:500">${esc(BOOT.email||'')}</span><div class="inline" style="gap:6px"><span class="plan-pill ${isPro()?'pro':'core'}">${esc(planLabel())}</span><span class="badge active">${esc(BOOT.membershipLabel||'Membresía activa')}</span></div>${!isPro()?'<button type="button" class="btn sm ghost is-pro-locked" data-act="openPro" data-feat="general" style="justify-self:start">Mejorar a Geny Lab Pro</button>':''}</div><a href="/mi-cuenta" class="btn sm" style="width:100%;justify-content:center;margin-bottom:10px">Ver y editar Mi cuenta</a><form class="f" data-form="meName"><label>¿Cómo te llamo?<input id="nombre" value="${esc(S.nombre)}" maxlength="30"></label><button type="button" class="btn sm ghost" data-act="saveName">Guardar nombre rápido</button></form><div class="inline" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="loadDemo">Cargar ejemplo</button><button type="button" class="btn sm ghost" data-act="askReset">Borrar mis datos</button></div><div class="inline" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);justify-content:space-between"><a href="/actualizar-clave" class="btn sm ghost">Cambiar clave</a><button type="button" class="btn sm danger" data-act="signOut">Cerrar sesión</button></div><p class="muted" style="font-size:11.5px;margin:10px 0 0">Sincronizado en la nube con tu cuenta Geny Lab.</p>`;
   p.hidden=false;me.setAttribute('aria-expanded','true');$('#bell')?.setAttribute('aria-expanded','false');
 }
 document.addEventListener('click',e=>{
@@ -2821,7 +2821,7 @@ document.addEventListener('click',e=>{
    startFresh(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();render();toast('¡Listo! Empiezas desde cero con tus propios datos')},
    v3StartClean(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();render();diagModal()},
    v3StartReto(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();window.location.href='/reto21'},
-   v3OpenAccount(){closeV3Drawer();openMePop()},
+   v3OpenAccount(){closeV3Drawer();window.location.href='/mi-cuenta'},
    v3CalPrev(){v3CalMonth--;if(v3CalMonth<0){v3CalMonth=11;v3CalYear--}render()},
    v3CalNext(){v3CalMonth++;if(v3CalMonth>11){v3CalMonth=0;v3CalYear++}render()},
    v3EnableForRuta(){setUiMode('v3')},

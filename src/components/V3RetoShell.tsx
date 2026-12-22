@@ -300,8 +300,8 @@ export function V3RetoShell({
             </div>
           </div>
           <div className="v3-foot-actions">
-            <a href="/#inicio" className="btn sm ghost">
-              Inicio
+            <a href="/mi-cuenta" className="btn sm ghost">
+              Mi cuenta
             </a>
             <button type="button" className="btn sm ghost" onClick={handleSignOut}>
               Salir
