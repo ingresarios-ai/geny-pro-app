@@ -946,6 +946,60 @@ html[data-ui="v3"][data-v3-theme="light"] .r21v2-modal-card {
   border-color: rgba(15, 23, 42, 0.12);
 }
 
+.r21v2-ai-box {
+  background: #0a1016;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #d7e2ec;
+  white-space: pre-wrap;
+}
+
+html[data-ui="v3"] .r21v2-ai-box {
+  background: var(--panel2);
+  color: var(--fg);
+}
+
+html[data-ui="v3"][data-v3-theme="light"] .r21v2-ai-box {
+  background: rgba(255, 255, 255, 0.8);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-ui="v3"][data-v3-theme="light"] .r21v2-upload-tabs button[aria-pressed="true"] {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0369a1;
+}
+
+html[data-ui="v3"][data-v3-theme="light"] :is(
+  .r21v2-day-item,
+  .r21v2-step,
+  .r21v2-chip,
+  .r21v2-upload-box,
+  .r21v2-dropzone
+) {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-ui="v3"][data-v3-theme="light"] .r21v2-chip {
+  color: #334155;
+}
+
+html[data-ui="v3"][data-v3-theme="light"] .r21v2-chip.sel.pos {
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.5);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+html[data-ui="v3"][data-v3-theme="light"] .r21v2-chip.sel.neg {
+  color: #be123c;
+  border-color: rgba(225, 29, 72, 0.45);
+  background: rgba(225, 29, 72, 0.1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-ui="v3"] .r21v2-modal-card {
     animation: none !important;

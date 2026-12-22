@@ -4934,6 +4934,223 @@ html[data-ui="v3"] .geny-fab:hover {
   box-shadow: 0 16px 38px rgba(139, 92, 246, 0.45);
 }
 
+/* ==========================================================================
+   V3 LIGHT MODE CONTRAST & LEGIBILITY PASS
+   Strictly scoped to html[data-ui="v3"][data-v3-theme="light"] so Dark,
+   Original, and Nueva remain completely untouched.
+   ========================================================================== */
+html[data-ui="v3"][data-v3-theme="light"] .btn.ghost {
+  background: rgba(255, 255, 255, 0.76);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+html[data-ui="v3"][data-v3-theme="light"] .btn.ghost:hover:not(:disabled) {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0369a1;
+}
+
+/* Sidebar icons & fallback avatar initial */
+html[data-ui="v3"][data-v3-theme="light"] .v3-side-group:nth-child(1) .v3-side-nav :is(button, a) svg { color: #059669; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-side-group:nth-child(2) .v3-side-nav :is(button, a) svg { color: #0284c7; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-side-group:nth-child(3) .v3-side-nav :is(button, a) svg { color: #7c3aed; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-user-av {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(2, 132, 199, 0.35);
+  color: #0369a1;
+}
+
+/* Dashboard hero, rings, streaks & theme switch */
+html[data-ui="v3"][data-v3-theme="light"] .v3-hero h1 .v3-lime {
+  background: linear-gradient(90deg, #0284c7, #059669, #15803d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-trophy svg { color: #d97706; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-wd.on .v3-wd-c {
+  border-color: #059669;
+  color: #047857;
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-ring-lg svg circle:nth-child(2) { stroke: #0284c7; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-sw-opt.on {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+/* Mapa de Ruta (/#ruta), onboarding & lesson modals */
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-done { stroke: #059669; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-node.is-done .v3-road-orb {
+  background: linear-gradient(135deg, #0284c7, #059669);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #ffffff;
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-orb.is-here {
+  background: #ffffff;
+  border-color: #0284c7;
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-stone-pin {
+  background: linear-gradient(90deg, #0284c7, #6366f1, #059669);
+  color: #ffffff;
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-video-empty { color: #475569; }
+html[data-ui="v3"][data-v3-theme="light"] .v3-xp-chip.done,
+html[data-ui="v3"][data-v3-theme="light"] .v3-xp-reward,
+html[data-ui="v3"][data-v3-theme="light"] .v3-quiz-fb.ok {
+  color: #065f46;
+  border-color: rgba(5, 150, 105, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+}
+html[data-ui="v3"][data-v3-theme="light"] .v3-av-tabs button.on {
+  border-color: #0284c7;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(139, 92, 246, 0.12));
+  color: #0369a1;
+}
+
+/* Shared views inherited from dark base CSS */
+html[data-ui="v3"][data-v3-theme="light"] :is(
+  .pedem button,
+  .mission p,
+  .diag p.c,
+  .allin p,
+  .hello p,
+  .mod p,
+  .os-prev p,
+  .rd-card p,
+  .rd-how p,
+  .rd-core-note,
+  .pro-modal-list li,
+  .bstep
+) {
+  color: #334155;
+}
+html[data-ui="v3"][data-v3-theme="light"] .pedem b { color: #0f172a; }
+html[data-ui="v3"][data-v3-theme="light"] .sesion .go { color: #7c3aed; }
+html[data-ui="v3"][data-v3-theme="light"] .srcnote.prof { color: #6d28d9; }
+html[data-ui="v3"][data-v3-theme="light"] .os-mi.v { color: #9333ea; }
+html[data-ui="v3"][data-v3-theme="light"] .r21alert {
+  color: #9f1239;
+  background: rgba(225, 29, 72, 0.1);
+  border-color: rgba(225, 29, 72, 0.35);
+}
+html[data-ui="v3"][data-v3-theme="light"] .r21ok {
+  color: #065f46;
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.38);
+}
+html[data-ui="v3"][data-v3-theme="light"] :is(.g-eyebrow, .g-kpi small, .g-step p, .g-mod-btn small) {
+  color: #475569;
+}
+html[data-ui="v3"][data-v3-theme="light"] .g-qchip:hover { color: #0f172a; }
+
+/* Controls, tabs, segmented pills, habits, tags & drawers */
+html[data-ui="v3"][data-v3-theme="light"] .tfs {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-ui="v3"][data-v3-theme="light"] .tfs button { color: #475569; }
+html[data-ui="v3"][data-v3-theme="light"] .tfs button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #ffffff;
+}
+html[data-ui="v3"][data-v3-theme="light"] .seg span {
+  color: #334155;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.14);
+}
+html[data-ui="v3"][data-v3-theme="light"] .seg input:checked + span {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: #0284c7;
+  color: #0369a1;
+  font-weight: 700;
+}
+html[data-ui="v3"][data-v3-theme="light"] .scale button {
+  background: rgba(255, 255, 255, 0.76);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+html[data-ui="v3"][data-v3-theme="light"] .scale button[aria-pressed="true"] {
+  background: #7c3aed;
+  border-color: #7c3aed;
+  color: #ffffff;
+}
+html[data-ui="v3"][data-v3-theme="light"] :is(.habit, .chklist li) {
+  background: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.08);
+}
+html[data-ui="v3"][data-v3-theme="light"] .os-mo > span {
+  background: rgba(15, 23, 42, 0.08);
+  color: #334155;
+}
+html[data-ui="v3"][data-v3-theme="light"] .os-mo button:hover {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0f172a;
+}
+html[data-ui="v3"][data-v3-theme="light"] .os-mo button.far {
+  box-shadow: 0 0 0 1px #0284c7 inset;
+  color: #0369a1;
+}
+html[data-ui="v3"][data-v3-theme="light"] .chip {
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+html[data-ui="v3"][data-v3-theme="light"] .tag {
+  color: #334155;
+  border-color: rgba(15, 23, 42, 0.16);
+  background: rgba(255, 255, 255, 0.6);
+}
+html[data-ui="v3"][data-v3-theme="light"] .plan-pill.pro {
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.42);
+  background: rgba(22, 163, 74, 0.12);
+}
+html[data-ui="v3"][data-v3-theme="light"] .plan-pill.core {
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.42);
+  background: rgba(14, 165, 233, 0.12);
+}
+html[data-ui="v3"][data-v3-theme="light"] .pro-badge {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+html[data-ui="v3"][data-v3-theme="light"] .badge.active { color: #047857; }
+html[data-ui="v3"][data-v3-theme="light"] .badge.past_due { color: #b45309; }
+html[data-ui="v3"][data-v3-theme="light"] :is(.badge.canceled, .badge.refunded, .badge.expired, .badge.inactive) {
+  color: #be123c;
+}
+html[data-ui="v3"][data-v3-theme="light"] .toast {
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border-color: #0284c7;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+html[data-ui="v3"][data-v3-theme="light"] .geny-drawer-sheet {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+}
+html[data-ui="v3"][data-v3-theme="light"] :is(td, table.os-heat th, table.os-heat td) {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+html[data-ui="v3"][data-v3-theme="light"] .mod {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, #ffffff), rgba(255, 255, 255, 0.9) 78%);
+}
+html[data-ui="v3"][data-v3-theme="light"] .bar {
+  background: rgba(15, 23, 42, 0.1);
+}
+html[data-ui="v3"][data-v3-theme="light"] .os-k button {
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+html[data-ui="v3"][data-v3-theme="light"] .modal {
+  background: rgba(15, 23, 42, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-ui="v3"] body::before,
   html[data-ui="v3"] #view > *,

@@ -256,18 +256,7 @@ export function Reto21ReportModal({
             ) : analysisErr ? (
               <p className="r21alert">{analysisErr}</p>
             ) : (
-              <div
-                style={{
-                  background: '#0A1016',
-                  border: '1px solid var(--line)',
-                  borderRadius: 10,
-                  padding: 14,
-                  fontSize: 13.5,
-                  lineHeight: 1.6,
-                  color: '#D7E2EC',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
+              <div className="r21v2-ai-box">
                 {analysis || 'Sin análisis generado todavía.'}
               </div>
             )}

@@ -2028,7 +2028,7 @@ inicio(){
   <section class="center">
     <div class="hello">
       <div><h1>¡Hola, ${esc(S.nombre)}!</h1><p>Soy Geny, tu mentora de inteligencia financiera. ¿Qué quieres hacer hoy?</p></div>
-      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 1K - 10K">${ic('cal','cal')}<span class="rt"><h3>Reto 1K - 10K</h3><span class="muted" style="color:#C7D3DE">Día ${d} de 21</span><span class="row"><span class="bar"><i style="width:${pr}%;background:var(--lime)"></i></span><b class="num">${pr}%</b></span></span>${ic('chev','',2)}</button>
+      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 1K - 10K">${ic('cal','cal')}<span class="rt"><h3>Reto 1K - 10K</h3><span class="muted" style="color:var(--muted)">Día ${d} de 21</span><span class="row"><span class="bar"><i style="width:${pr}%;background:var(--lime)"></i></span><b class="num">${pr}%</b></span></span>${ic('chev','',2)}</button>
     </div>
     <div class="actions">
       <button type="button" class="act" style="--c:#6A4BFF" data-go="geny">${ic('chat')}Conversar con Geny</button>
@@ -2318,7 +2318,7 @@ function openProModal(featureKey='general'){
   const info=copyMap[featureKey]||copyMap.general;
   const upg=BOOT.upgradeUrl?`<a href="${esc(BOOT.upgradeUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm">Pasar a Geny Lab Pro</a>`:'';
   modal(`<div class="ph"><div class="pro-modal-head"><span class="g-eyebrow">EXCLUSIVO EN PRO</span><h2>${esc(info.title)}</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
-  <p style="margin:4px 0 14px;color:#D0DAE3;font-size:14px;line-height:1.5">${esc(info.desc)}</p>
+  <p style="margin:4px 0 14px;color:var(--muted);font-size:14px;line-height:1.5">${esc(info.desc)}</p>
   <ul class="pro-modal-list">
    <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 1K - 10K ilimitado:</b> repite ciclos todas las veces que necesites y conserva el historial de cada ciclo.</span></li>
    <li>${ic('ok','pro-ok',2.4)}<span><b>Radar completo:</b> acceso a Las 30 y 60 más líquidas además de «Mi lista» personalizada.</span></li>
@@ -2357,7 +2357,7 @@ function startNewRetoCycle(confirmed=false){
   const R2=r21(),st=r21Stats();
   if(!confirmed&&st.cerrados>0&&st.cerrados<21){
     modal(`<div class="ph"><h2>¿Iniciar Ciclo #${R2.ciclo+1} del Reto 1K - 10K?</h2><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
-    <p style="margin:6px 0 14px;color:#D0DAE3;font-size:14px">Llevas <b>${st.cerrados}/21 días</b> en el Ciclo #${R2.ciclo}. Si abres un nuevo ciclo, guardaremos el resumen actual en tu historial de ciclos y tus operaciones seguirán intactas en tu bitácora.</p>
+    <p style="margin:6px 0 14px;color:var(--muted);font-size:14px">Llevas <b>${st.cerrados}/21 días</b> en el Ciclo #${R2.ciclo}. Si abres un nuevo ciclo, guardaremos el resumen actual en tu historial de ciclos y tus operaciones seguirán intactas en tu bitácora.</p>
     <div class="inline" style="justify-content:flex-end">
      <button type="button" class="btn sm ghost" data-act="close">Seguir en Ciclo #${R2.ciclo}</button>
      <button type="button" class="btn sm" data-act="r21NewCycleConfirm">Sí, iniciar Ciclo #${R2.ciclo+1}</button>
