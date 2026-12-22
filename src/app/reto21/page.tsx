@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
 import { ExpiringSoonBanner } from '@/components/ExpiringSoonBanner';
 import { Reto21Client } from '@/components/reto21/Reto21Client';
+import { V3RetoShell } from '@/components/V3RetoShell';
 import './reto21.css';
 
 export const dynamic = 'force-dynamic';
@@ -58,7 +59,14 @@ export default async function Reto21Page() {
     access.daysUntilExpiry != null;
 
   return (
-    <>
+    <V3RetoShell
+      userId={user.id}
+      firstName={firstName}
+      email={profile?.email || user.email || ''}
+      role={profile?.role || 'student'}
+      planLabel={access.planLabel}
+      planTier={access.tier}
+    >
       {showExpiringBanner && access.expiresAt && access.daysUntilExpiry != null ? (
         <div style={{ maxWidth: 1320, margin: '0 auto', padding: '16px 22px 0' }}>
           <ExpiringSoonBanner
@@ -86,6 +94,6 @@ export default async function Reto21Page() {
         }
         upgradeUrl={upgradeUrl}
       />
-    </>
+    </V3RetoShell>
   );
 }

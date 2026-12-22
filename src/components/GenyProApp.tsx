@@ -21,6 +21,10 @@ export interface GenyProAppProps {
   membershipLabel: string;
   planTier: 'core' | 'pro';
   planLabel: string;
+  planSlug?: string;
+  allowedTools?: string[];
+  allowedRadarUniverses?: string[];
+  learningPath?: 'roadmap' | 'advanced' | null;
   upgradeUrl: string;
   retoDays: number;
   isGracePeriod: boolean;
@@ -42,6 +46,10 @@ export function GenyProApp({
   membershipLabel,
   planTier,
   planLabel,
+  planSlug,
+  allowedTools,
+  allowedRadarUniverses,
+  learningPath,
   upgradeUrl,
   retoDays,
   isGracePeriod,
@@ -70,12 +78,16 @@ export function GenyProApp({
         membershipLabel,
         planTier,
         planLabel,
+        planSlug,
+        allowedTools,
+        allowedRadarUniverses,
+        learningPath,
         upgradeUrl,
         retoDays,
         initialState,
       });
     }
-  }, [userId, email, firstName, role, membershipLabel, planTier, planLabel, upgradeUrl, retoDays, initialState]);
+  }, [userId, email, firstName, role, membershipLabel, planTier, planLabel, planSlug, allowedTools, allowedRadarUniverses, learningPath, upgradeUrl, retoDays, initialState]);
 
   const isStaff = role === 'admin' || role === 'mentor';
   const renewLink = renewalUrlWhop || renewalUrlHotmart;
@@ -83,7 +95,24 @@ export function GenyProApp({
   return (
     <>
       <div className="wrap">
+        <div className="v3-backdrop" id="v3Backdrop" hidden />
+        <aside className="v3-sidebar" id="v3Sidebar" aria-label="Navegación principal V3" hidden />
+
         <header className="top">
+          <button
+            type="button"
+            className="v3-mob-btn"
+            id="v3MobBtn"
+            aria-label="Abrir menú"
+            aria-expanded="false"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          </button>
+          <span className="v3-crumb" id="v3Crumb" hidden />
+
           <button type="button" className="logo" data-go="inicio" aria-label="Ir al inicio">
             <svg viewBox="0 0 46 40" aria-hidden="true">
               <path d="M23 2 44 38H33L23 20 13 38H2Z" fill="#8CFF2E" />
@@ -112,12 +141,25 @@ export function GenyProApp({
               </a>
             ) : null}
 
+            <button
+              type="button"
+              className="v3-theme-btn"
+              id="v3ThemeBtn"
+              aria-label="Cambiar tema claro u oscuro"
+              title="Cambiar entre modo claro y oscuro en V3"
+              hidden
+            />
+
             <div
               className="mode-switch"
               id="modeSwitch"
               role="group"
               aria-label="Versión de la interfaz"
-              title="Cambia en cualquier momento entre la versión Original y la Nueva versión guiada"
+              title={
+                isStaff
+                  ? 'Cambia en cualquier momento entre la versión Original, Nueva y V3'
+                  : 'Cambia en cualquier momento entre la versión Original y Nueva'
+              }
             >
               <button type="button" data-ui="classic" aria-pressed="false">
                 Original
@@ -131,6 +173,11 @@ export function GenyProApp({
                 </svg>
                 Nueva
               </button>
+              {isStaff ? (
+                <button type="button" data-ui="v3" aria-pressed="false">
+                  V3
+                </button>
+              ) : null}
             </div>
 
             <button type="button" className="ibtn" id="bell" aria-label="Avisos" aria-expanded="false">
@@ -158,9 +205,9 @@ export function GenyProApp({
               <b>Aviso de suscripción:</b> Tu último cobro está pendiente. Tienes acceso de cortesía
               {graceEndsAt
                 ? ` hasta el ${new Date(graceEndsAt).toLocaleDateString('es', {
-                    day: 'numeric',
-                    month: 'long',
-                  })}`
+                  day: 'numeric',
+                  month: 'long',
+                })}`
                 : ''}{' '}
               mientras se actualiza tu método de pago.
             </span>
@@ -275,7 +322,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261216b"
+        src="/geny-engine.js?v=20261222e"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {
@@ -287,6 +334,10 @@ export function GenyProApp({
               membershipLabel,
               planTier,
               planLabel,
+              planSlug,
+              allowedTools,
+              allowedRadarUniverses,
+              learningPath,
               upgradeUrl,
               retoDays,
               initialState,

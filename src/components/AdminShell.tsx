@@ -11,8 +11,10 @@ import {
   CandlestickChart,
   CreditCard,
   LayoutDashboard,
+  Map as MapIcon,
   Menu,
   ScrollText,
+  SlidersHorizontal,
   Users,
   Webhook,
   X,
@@ -51,9 +53,21 @@ function AdminSidebarNav({
       icon: BarChart3,
       active: pathname === '/admin/estadisticas',
     },
+    {
+      href: '/admin/ruta',
+      label: 'Mapa de Ruta',
+      icon: MapIcon,
+      active: pathname === '/admin/ruta',
+    },
   ];
 
   const configItems = [
+    {
+      href: '/admin/planes',
+      label: 'Planes y Permisos',
+      icon: SlidersHorizontal,
+      active: pathname === '/admin/planes',
+    },
     {
       href: '/admin/integraciones?tab=ghl',
       label: 'GoHighLevel (GHL)',

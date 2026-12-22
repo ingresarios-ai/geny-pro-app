@@ -98,6 +98,14 @@ window.bootGenyPro = function bootGenyPro(BOOT) {
 
   const isPro=()=>BOOT.planTier!=='core';
   const canUseGenyChart=()=>BOOT.role==='admin';
+  const canUseTool=(key)=>{
+    if(key==='genychart')return canUseGenyChart();
+    if(BOOT.role==='admin'||BOOT.role==='mentor')return true;
+    if(Array.isArray(BOOT.allowedTools)&&BOOT.allowedTools.length>0){
+      return BOOT.allowedTools.includes(key);
+    }
+    return true;
+  };
   const planLabel=()=>BOOT.planLabel||(isPro()?'Geny Lab Pro':'Geny Lab Core');
   const retoCount=()=>Math.max(S.reto?.hechos?.length||0,Number(BOOT.retoDays||0));
 
@@ -165,12 +173,106 @@ function blank(){return {v:1,ejemplo:false,nombre:(BOOT.firstName||"Trader"),ret
 
 const LS_KEY='genyPro:'+(BOOT.userId||'anon');
 const UI_KEY='genyUiMode:'+(BOOT.userId||'anon');
+const V3_THEME_KEY='genyV3Theme:'+(BOOT.userId||'anon');
 let S=BOOT.initialState&&BOOT.initialState.v?BOOT.initialState:null;
 if(!S){try{S=JSON.parse(localStorage.getItem(LS_KEY))}catch(e){}}
 if(!S||!S.v)S=seed();
+const canUseV3=()=>BOOT.role==='admin'||BOOT.role==='mentor';
 let uiMode=S.uiMode||(()=>{try{return localStorage.getItem(UI_KEY)}catch(e){return null}})()||'guided';
-if(uiMode!=='classic'&&uiMode!=='guided')uiMode='guided';
+if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='guided';
+if(uiMode==='v3'&&!canUseV3())uiMode='guided';
+let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return null}})()||'dark';
+if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='dark';
+let v3CalYear=new Date().getFullYear();
+let v3CalMonth=new Date().getMonth();
+let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,selectedModuleIdx:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false};
+
+const V3_AVATARS=[
+  {
+    id:'estratega',
+    name:'Estratega',
+    trait:'Metódico, sereno y fiel al plan',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0B120C"/>
+      <circle cx="32" cy="32" r="24" stroke="#8CFF2E" stroke-opacity="0.24" stroke-width="1.5"/>
+      <path d="M16 54c1.8-9.5 8.4-14 16-14s14.2 4.5 16 14" fill="#172419" stroke="#4D7A36" stroke-width="1.4"/>
+      <path d="M24 41l8 8 8-8" fill="#0D160E" stroke="#8CFF2E" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="32" cy="24" r="9.5" fill="#1B2A1E" stroke="#8CFF2E" stroke-opacity="0.7" stroke-width="1.5"/>
+      <path d="M24.5 23.5h15" stroke="#8CFF2E" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="32" cy="12" r="2" fill="#8CFF2E"/>
+    </svg>`
+  },
+  {
+    id:'mentora',
+    name:'Mentora',
+    trait:'Claridad, paciencia y visión larga',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A1311"/>
+      <circle cx="32" cy="29" r="19" stroke="#34D399" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M15 54c2-10 8.5-15 17-15s15 5 17 15" fill="#122620" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.4"/>
+      <path d="M27 40l5 12 5-12" fill="#0A1311"/>
+      <path d="M23 26c0-6 4-10.5 9-10.5s9 4.5 9 10.5c0 5-3.8 9-9 9s-9-4-9-9Z" fill="#1A332B" stroke="#8CFF2E" stroke-opacity="0.75" stroke-width="1.5"/>
+      <path d="M21 20c3-4.5 7-7 11-7s8 2.5 11 7" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M28 26.5c1.5 1.3 6.5 1.3 8 0" stroke="#8CFF2E" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'halcon',
+    name:'Halcón',
+    trait:'Precisión y paciencia para esperar',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0C1110"/>
+      <polygon points="32,8 52,21 48,45 32,56 16,45 12,21" fill="#131D19" stroke="#8CFF2E" stroke-opacity="0.32" stroke-width="1.5"/>
+      <path d="M17 24l15 7 15-7-4 12-11-4-11 4-4-12Z" fill="#1E2F26" stroke="#8CFF2E" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M26 36l6 10 6-10-6-2-6 2Z" fill="#8CFF2E" fill-opacity="0.88"/>
+      <path d="M24 27l5 2M40 27l-5 2" stroke="#0C1110" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32" cy="17" r="2.2" fill="#34D399"/>
+    </svg>`
+  },
+  {
+    id:'toro',
+    name:'Toro',
+    trait:'Convicción firme con riesgo definido',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0D110A"/>
+      <circle cx="32" cy="34" r="22" stroke="#8CFF2E" stroke-opacity="0.2" stroke-width="1.5"/>
+      <path d="M14 21c3.5 1 6.5 3.5 9.5 6.5l5-4c-4.5-6-9-9.5-14.5-10.5v8Z" fill="#8CFF2E"/>
+      <path d="M50 21c-3.5 1-6.5 3.5-9.5 6.5l-5-4c4.5-6 9-9.5 14.5-10.5v8Z" fill="#8CFF2E"/>
+      <path d="M20 27h24l-3 18-9 7-9-7-3-18Z" fill="#192616" stroke="#8CFF2E" stroke-opacity="0.72" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M27 36h10M29 44h6" stroke="#8CFF2E" stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'zen',
+    name:'Zen',
+    trait:'Calma absoluta ante la volatilidad',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A1110"/>
+      <path d="M18 46a20 20 0 1 1 28 0" stroke="#8CFF2E" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.85"/>
+      <circle cx="32" cy="32" r="12" fill="#13221D" stroke="#34D399" stroke-width="1.5"/>
+      <circle cx="32" cy="32" r="4.5" fill="#8CFF2E"/>
+      <path d="M20 50h24" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    id:'geny',
+    name:'Geny',
+    trait:'Mentalidad cuantitativa y de datos',
+    svg:`<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#0A0F0A"/>
+      <circle cx="32" cy="32" r="23" stroke="#8CFF2E" stroke-opacity="0.24" stroke-width="1.5"/>
+      <circle cx="32" cy="32" r="17" stroke="#34D399" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 3"/>
+      <path d="M32 13L50 45H40L32 30L24 45H14L32 13Z" fill="#8CFF2E"/>
+      <path d="M32 30L40 45H24L32 30Z" fill="#2F6E08"/>
+      <circle cx="32" cy="13" r="2.5" fill="#D9FFAE"/>
+    </svg>`
+  }
+];
+function v3AvatarObj(id){return V3_AVATARS.find(a=>a.id===id)||V3_AVATARS[0]}
+function v3AvatarSvg(id){return v3AvatarObj(id).svg}
 const isGuided=()=>uiMode==='guided';
+const isV3=()=>uiMode==='v3';
+const isModern=()=>uiMode==='guided'||uiMode==='v3';
 
 let lastSentJson=BOOT.initialState&&BOOT.initialState.v?JSON.stringify(BOOT.initialState):'';
 let lastSentMod='';
@@ -245,7 +347,7 @@ function avisosRich(){
 }
 
 /* ---------- navegación ---------- */
-const TABS=[['inicio','Inicio','home'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['genychart','GenyChart','chart'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 1K - 10K','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
+const TABS=[['inicio','Inicio','home'],['ruta','Mapa de Ruta','target'],['geny','Mi Geny','chat'],['dinero','Mi Dinero','wallet'],['trading','Mi Trading','candles'],['genychart','GenyChart','chart'],['opciones','Estrategias','payoff'],['radar','Radar','radar'],['reto21','Reto 1K - 10K','cal'],['replay','Replay','play'],['metas','Mis Metas','target'],['mentalidad','Mi Mentalidad','lotus'],['progreso','Mi Progreso','bars']];
 const PILLARS=[
   ['inicio','Inicio','home',['inicio','progreso'],'#84EE2E'],
   ['reto21','Reto 1K - 10K','cal',['reto21'],'#F7B731'],
@@ -279,19 +381,49 @@ function subnavHtml(r){
   if(!visibleList.length)return '';
   return `<nav class="subnav" aria-label="Secciones del módulo">${visibleList.map(([k,l,d,ico])=>`<button type="button" data-go="${k}" ${k===r?'aria-current="page"':''}><span class="subnav-ic">${ic(ico||'bars')}</span><span class="subnav-txt"><span>${l}</span><small>${d}</small></span></button>`).join('')}</nav>`;
 }
+function closeV3Drawer(){
+  const sb=$('#v3Sidebar'),bd=$('#v3Backdrop'),btn=$('#v3MobBtn');
+  if(sb)sb.classList.remove('open');
+  if(bd)bd.hidden=true;
+  if(btn)btn.setAttribute('aria-expanded','false');
+}
+function toggleV3Drawer(){
+  const sb=$('#v3Sidebar'),bd=$('#v3Backdrop'),btn=$('#v3MobBtn');
+  if(!sb||!bd)return;
+  const next=!sb.classList.contains('open');
+  sb.classList.toggle('open',next);
+  bd.hidden=!next;
+  if(btn)btn.setAttribute('aria-expanded',next?'true':'false');
+}
+function toggleV3Theme(){
+  v3Theme=v3Theme==='dark'?'light':'dark';
+  try{localStorage.setItem(V3_THEME_KEY,v3Theme)}catch(e){}
+  syncUiModeAttr();
+  render();
+}
 function syncUiModeAttr(){
   document.documentElement.dataset.ui=uiMode;
+  if(uiMode==='v3')document.documentElement.dataset.v3Theme=v3Theme;
+  else delete document.documentElement.dataset.v3Theme;
+  const tb=$('#v3ThemeBtn');
+  if(tb){
+    tb.hidden=uiMode!=='v3';
+    tb.innerHTML=v3Theme==='dark'
+      ?'<span class="v3-sw-opt on">● DARK</span><span class="v3-sw-opt">○ LIGHT</span>'
+      :'<span class="v3-sw-opt">○ DARK</span><span class="v3-sw-opt on">● LIGHT</span>';
+  }
   document.querySelectorAll('#modeSwitch [data-ui]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ui===uiMode?'true':'false'));
 }
 function setUiMode(m){
-  const next=m==='classic'?'classic':'guided';
+  const next=m==='classic'?'classic':(m==='v3'&&canUseV3())?'v3':'guided';
   if(next===uiMode)return;
   uiMode=next;
   try{localStorage.setItem(UI_KEY,uiMode)}catch(e){}
   S.uiMode=uiMode;
   if(uiMode==='classic'&&$('#genyDrawer')?.open)closeGenyDrawer?.(true);
+  closeV3Drawer();
   save();syncUiModeAttr();render();
-  toast(uiMode==='classic'?'Vista Original activada (11 pestañas clásicas)':'Vista Nueva activada (navegación guiada y simplificada)');
+  toast(uiMode==='classic'?'Vista Original activada (11 pestañas clásicas)':uiMode==='v3'?'Vista V3 activada (menú lateral limpio y paso a paso)':'Vista Nueva activada (navegación guiada y simplificada)');
 }
 function route(){const h=location.hash.slice(1);if(h==='genychart'&&!canUseGenyChart())return 'inicio';return TABS.some(t=>t[0]===h)?h:'inicio'}
 let skipNextHashRender=false;
@@ -299,6 +431,10 @@ function go(v){
   if(v==='genychart'){
     if(!canUseGenyChart()){toast('GenyChart está desactivado temporalmente.');return}
     window.location.href='/genychart';
+    return;
+  }
+  if(isV3()&&!canUseTool(v)){
+    openProModal(v);
     return;
   }
   if(v==='reto21'){window.location.href='/reto21';return}
@@ -312,6 +448,7 @@ function go(v){
   window.scrollTo({top:0});
 }
 addEventListener('hashchange',()=>{if(skipNextHashRender){skipNextHashRender=false;return}render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeV3Drawer()});
 
 const _lastTrack=new Map();
 function trackToolUsage(toolKey,eventType='visit'){
@@ -328,6 +465,95 @@ function trackToolUsage(toolKey,eventType='visit'){
   }).catch(()=>{});
 }
 
+const V3_GROUPS=[
+  {label:'Mi ruta',items:[
+    ['inicio','Inicio','home'],
+    ['ruta','Mapa de Ruta','cap'],
+    ['reto21','Reto 1K - 10K','cal'],
+    ['progreso','Mi Progreso','bars']
+  ]},
+  {label:'Trading',items:[
+    ['trading','Bitácora','candles'],
+    ['radar','Radar de Mercado','radar'],
+    ['opciones','Simulador de Opciones','payoff'],
+    ['replay','Market Replay','play'],
+    ['genychart','GenyChart','chart']
+  ]},
+  {label:'Finanzas y apoyo',items:[
+    ['dinero','Mi Dinero','wallet'],
+    ['metas','Mis Metas','target'],
+    ['mentalidad','Mentalidad','lotus'],
+    ['geny','Mentora Geny IA','chat']
+  ]}
+];
+const V3_GUIDES={
+  ruta:['Mapa de Ruta · Entrenamiento','Completa cada micro-lección en video y su simulador de práctica. Siempre puedes salir a Geny Lab y retomar donde te quedaste.'],
+  trading:['Bitácora de Operaciones','Registra cada trade con tu resultado y emoción para ver qué reglas te hacen ganar dinero.'],
+  radar:['Radar de Mercado','Elige un universo y presiona Escanear para encontrar oportunidades alineadas con el mercado de hoy.'],
+  opciones:['Simulador de Opciones','Arma una estrategia y revisa tu ganancia máxima y riesgo antes de entrar al mercado.'],
+  replay:['Market Replay','Practica lectura vela por vela en mercado histórico sin arriesgar dinero real.'],
+  dinero:['Mi Dinero','Anota tus ingresos, gastos y ahorros para saber exactamente cuánto capital tienes disponible.'],
+  metas:['Mis Metas','Define objetivos claros con monto y fecha para mantener el enfoque cada semana.'],
+  mentalidad:['Mentalidad','Haz tu chequeo rápido antes de operar para cuidar tu disciplina y evitar impulsos.'],
+  progreso:['Mi Progreso','Revisa cómo avanzas en tus finanzas, trading, mentalidad y hábitos en un solo vistazo.'],
+  geny:['Mentora Geny IA','Pregúntale en lenguaje normal sobre tus operaciones, opciones, ahorro o pídele registrar datos por ti.']
+};
+function v3PageGuide(r){
+  const g=V3_GUIDES[r];
+  if(!g)return '';
+  return `<div class="v3-guide" role="note"><strong>${esc(g[0])}</strong><span>${esc(g[1])}</span></div>`;
+}
+function renderV3Sidebar(active){
+  const sb=$('#v3Sidebar');
+  if(!sb)return;
+  const isStaff=BOOT.role==='admin'||BOOT.role==='mentor';
+  const initial=(S.nombre||BOOT.firstName||BOOT.email||'G').trim().charAt(0).toUpperCase()||'G';
+  const groupsHtml=V3_GROUPS.map(grp=>{
+    const items=canUseGenyChart()?grp.items:grp.items.filter(([k])=>k!=='genychart');
+    return `<div class="v3-side-group"><div class="v3-side-lbl">${esc(grp.label)}</div><nav class="v3-side-nav" aria-label="${esc(grp.label)}">${items.map(([k,lbl,ico])=>{
+      const allowed=canUseTool(k);
+      return `<button type="button" data-go="${k}" ${k===active?'aria-current="page"':''} class="${allowed?'':'is-locked'}">${ic(ico)}<span>${esc(lbl)}</span>${!allowed?ic('lock','v3-lock-ic',2):''}</button>`;
+    }).join('')}</nav></div>`;
+  }).join('');
+  sb.innerHTML=`
+    <div class="v3-side-head">
+      <button type="button" class="logo" data-go="inicio" aria-label="Ir al inicio">
+        <svg viewBox="0 0 46 40" aria-hidden="true">
+          <path d="M23 2 44 38H33L23 20 13 38H2Z" fill="#8CFF2E"/>
+          <path d="M23 20 33 38H13Z" fill="#3E8F00"/>
+        </svg>
+        <span>
+          <span class="t">GENY <span class="pro">LAB</span></span>
+          <span class="by">by INGRESARIOS</span>
+        </span>
+      </button>
+      <button type="button" class="v3-side-close" id="v3SideClose" aria-label="Cerrar menú">✕</button>
+    </div>
+    <div class="v3-side-plan"><span class="plan-pill ${isPro()?'pro':'core'}">${esc(planLabel())}</span></div>
+    <div class="v3-side-cta">
+      <button type="button" class="v3-add-trade" data-act="nuevoTrade">+ Nueva operación</button>
+    </div>
+    <div class="v3-side-scroll">${groupsHtml}</div>
+    <div class="v3-side-mantra">
+      <span class="v3-mantra-q">“</span>
+      <p>Disciplina hoy.<br>Libertad mañana.<br>Consistencia siempre.</p>
+    </div>
+    <div class="v3-side-foot">
+      ${isStaff?`<a href="/admin" class="v3-admin-link">${ic('clip')}<span>Panel Admin</span></a>`:''}
+      <div class="v3-user-card">
+        <div class="v3-user-av" aria-hidden="true">${v3AvatarSvg(S.avatar)}</div>
+        <div class="v3-user-meta">
+          <div class="v3-user-name">${esc(S.nombre||BOOT.firstName||'Alumno')}</div>
+          <div class="v3-user-email">${esc(BOOT.email||'')}</div>
+        </div>
+      </div>
+      <div class="v3-foot-actions">
+        <button type="button" class="btn sm ghost" data-act="v3OpenAccount">Mi cuenta</button>
+        <button type="button" class="btn sm ghost" data-act="signOut">Salir</button>
+      </div>
+    </div>`;
+}
+
 function render(){
   const tabsEl=$('#tabs'),viewEl=$('#view');
   if(!tabsEl||!viewEl)return;
@@ -336,8 +562,27 @@ function render(){
   if(r!=='genychart')trackToolUsage(r,'visit');
   syncUiModeAttr();
   const guided=isGuided();
+  const v3=isV3();
   const mob=$('#mobTabs'),fab=$('#genyFab'),demoEl=$('#demo'),bellDotEl=$('#bellDot');
-  if(guided){
+  const v3Sb=$('#v3Sidebar'),v3Bd=$('#v3Backdrop'),v3Btn=$('#v3MobBtn'),v3Crumb=$('#v3Crumb');
+  if(v3){
+    tabsEl.innerHTML='';
+    if(mob)mob.hidden=true;
+    if(v3Sb){v3Sb.hidden=false;renderV3Sidebar(r);}
+    if(v3Btn)v3Btn.hidden=false;
+    if(v3Crumb){
+      v3Crumb.hidden=false;
+      const found=V3_GROUPS.flatMap(g=>g.items).find(([k])=>k===r);
+      v3Crumb.textContent=found?found[1]:'Inicio';
+    }
+    if(fab)fab.hidden=(r==='geny');
+    if(demoEl)demoEl.hidden=!S.ejemplo||r==='ruta'||(r==='inicio'&&!S.onboarded);
+    viewEl.innerHTML=r==='inicio'?inicioV3():(r==='ruta'?'':v3PageGuide(r))+VIEWS[r]();
+  }else if(guided){
+    if(v3Sb)v3Sb.hidden=true;
+    if(v3Bd)v3Bd.hidden=true;
+    if(v3Btn)v3Btn.hidden=true;
+    if(v3Crumb)v3Crumb.hidden=true;
     const pk=pillarOf(r);
     const visiblePillars=canUseGenyChart()?PILLARS:PILLARS.filter(([k])=>k!=='genychart');
     tabsEl.innerHTML=visiblePillars.map(([k,l,i,,c])=>`<button type="button" class="tab${k==='genychart'?' tab-gc':''}" style="--tc:${c}" data-go="${k}" ${k===pk?'aria-current="page"':''}><span class="g-tab-ic">${ic(i)}</span><span>${l}</span>${k==='genychart'?'<span class="tab-gc-dot" aria-hidden="true"></span>':''}</button>`).join('');
@@ -350,7 +595,11 @@ function render(){
     const backBtn=r==='geny'?'<div style="margin:14px 0 0"><button type="button" class="btn sm ghost" data-go="inicio">← Volver al inicio</button></div>':'';
     viewEl.innerHTML=r==='inicio'?subnavHtml(r)+inicioGuided():backBtn+subnavHtml(r)+VIEWS[r]();
   }else{
-    const visibleTabs=canUseGenyChart()?TABS:TABS.filter(([k])=>k!=='genychart');
+    if(v3Sb)v3Sb.hidden=true;
+    if(v3Bd)v3Bd.hidden=true;
+    if(v3Btn)v3Btn.hidden=true;
+    if(v3Crumb)v3Crumb.hidden=true;
+    const visibleTabs=TABS.filter(([k])=>k!=='ruta'&&(canUseGenyChart()||k!=='genychart'));
     tabsEl.innerHTML=visibleTabs.map(([k,l,i])=>`<button type="button" class="tab" data-go="${k}" ${k===r?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('');
     if(mob)mob.hidden=true;
     if(fab)fab.hidden=true;
@@ -363,6 +612,8 @@ function render(){
     catch(_){el.scrollIntoView({block:'nearest',inline:'nearest'})}
   });
   if(r==='geny')afterChat();
+  if(r==='ruta')rmMaybeLoad();
+  if(isV3()&&r==='inicio')rmMaybeLoad();
   if(r==='reto21')rkMaybe();
   if(r==='opciones')opcDraw();
   if(r==='replay')mountReplay();else if(typeof CH!=='undefined'&&CH){stopPlay();try{CH.chart.remove()}catch(e){}CH=null}
@@ -440,12 +691,712 @@ const BOT_PRO=`<svg viewBox="0 0 220 220" aria-label="Geny AI" role="img">
 <circle cx="110" cy="128" r="3" fill="#84EE2E"/>
 </svg>`;
 
-function ring(p,size=150,sw=16){const r=(size-sw)/2,c=2*Math.PI*r,pro=isGuided(),id=pro?'rgPro':'rg';return `<svg viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="#1B2631" stroke-width="${sw}" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="url(#${id})" stroke-width="${sw}" fill="none" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}"/><defs><linearGradient id="${id}"><stop offset="0" stop-color="${pro?'#10E88A':'#C8FF2E'}"/><stop offset="1" stop-color="${pro?'#84EE2E':'#3FD800'}"/></linearGradient></defs></svg>`}
+function ring(p,size=150,sw=16){const r=(size-sw)/2,c=2*Math.PI*r,pro=isModern(),id=pro?'rgPro':'rg';return `<svg viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="#1B2631" stroke-width="${sw}" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="url(#${id})" stroke-width="${sw}" fill="none" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}"/><defs><linearGradient id="${id}"><stop offset="0" stop-color="${pro?'#10E88A':'#C8FF2E'}"/><stop offset="1" stop-color="${pro?'#84EE2E':'#3FD800'}"/></linearGradient></defs></svg>`}
 const AREAS=[['fin','Finanzas','bars','var(--profit)'],['tra','Trading','candles','var(--violet)'],['men','Mentalidad','lotus','var(--cyan)'],['hab','Hábitos','bolt','var(--amber)']];
 const areaBars=s=>AREAS.map(([k,l,i,c])=>`<div class="area"><div class="lbl"><span style="color:${c}">${ic(i)}<span style="color:var(--fg)">${l}</span></span><span class="num">${s[k]}%</span></div><div class="bar"><i style="width:${s[k]}%;background:${c}"></i></div></div>`).join('');
 const PEDEM=[['planear','Planear','Definir mi plan de la semana'],['ejecutar','Ejecutar','Operar según mi estrategia'],['documentar','Documentar','Registrar mis operaciones'],['evaluar','Evaluar','Analizar mis resultados'],['mejorar','Mejorar','Ajustar y optimizar']];
 const pedemList=()=>`<ul class="pedem">${PEDEM.map(([k,l,d])=>`<li><button data-act="pedem" data-k="${k}" aria-pressed="${!!S.pedem[k]}"><span class="chk ${S.pedem[k]?'on':''}">${S.pedem[k]?ic('ok','',3):''}</span><span><b>${l}</b> – ${d}</span></button></li>`).join('')}</ul>`;
 const DAREAS=[['finanzas','Mis finanzas personales','wallet','var(--amber)'],['inversiones','Mis inversiones','bars','var(--profit)'],['trading','Mi trading','candles','var(--blue)'],['mentalidad','Mi mentalidad y hábitos','lotus','var(--magenta)'],['metas','Mis metas financieras','target','var(--violet)']];
+
+function v3SparklineSvg(vals,positive){
+  const col=positive?'#16A34A':'#DC2626';
+  const fill=positive?'rgba(22,163,74,0.16)':'rgba(220,38,38,0.16)';
+  if(!vals||vals.length<2){
+    return `<svg class="v3-spark" viewBox="0 0 100 36" aria-hidden="true"><line x1="2" y1="22" x2="98" y2="22" stroke="${col}" stroke-width="2" stroke-dasharray="3 3" opacity="0.45"/></svg>`;
+  }
+  const min=Math.min(...vals),max=Math.max(...vals),span=Math.max(1,max-min);
+  const pts=vals.map((v,i)=>{
+    const x=2+(i/(vals.length-1))*96;
+    const y=32-((v-min)/span)*26;
+    return [x,y];
+  });
+  const line=pts.map(p=>`${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const area=`2,34 ${line} 98,34`;
+  return `<svg class="v3-spark" viewBox="0 0 100 36" aria-hidden="true"><polygon points="${area}" fill="${fill}"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function v3GaugeSvg(winPct){
+  const p=Math.max(0,Math.min(100,Math.round(winPct||0)));
+  const r=26,circ=Math.PI*r,winLen=(circ*p)/100,lossLen=circ-winLen;
+  return `<svg class="v3-gauge" viewBox="0 0 70 40" aria-hidden="true">
+    <path d="M9 35 A26 26 0 0 1 61 35" fill="none" stroke="rgba(220,38,38,0.28)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M9 35 A26 26 0 0 1 61 35" fill="none" stroke="#16A34A" stroke-width="7" stroke-linecap="round" stroke-dasharray="${winLen.toFixed(1)} ${circ.toFixed(1)}"/>
+    <text x="35" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" opacity="0.88">${p}%</text>
+    <title>Ganadoras ${p}% · Perdedoras ${100-p}% (${Math.round(lossLen)}°)</title>
+  </svg>`;
+}
+function v3MiniRingSvg(pct){
+  const p=Math.max(0,Math.min(100,Math.round(pct||0)));
+  const r=18,c=2*Math.PI*r,d=(c*p)/100;
+  return `<svg class="v3-mini-ring" viewBox="0 0 46 46" aria-hidden="true">
+    <circle cx="23" cy="23" r="${r}" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5"/>
+    <circle cx="23" cy="23" r="${r}" fill="none" stroke="#6366F1" stroke-width="5" stroke-linecap="round" stroke-dasharray="${d.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 23 23)"/>
+  </svg>`;
+}
+function v3RetoDotsHtml(closedDays){
+  const n=Math.max(0,Math.min(21,Math.round(closedDays||0)));
+  let h='<div class="v3-reto-dots" aria-hidden="true">';
+  for(let i=1;i<=21;i++)h+=`<i class="${i<=n?'on':''}"></i>`;
+  h+='</div>';
+  return h;
+}
+function v3EquityChartSvg(trades){
+  const sorted=[...(trades||[])].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  if(!sorted.length){
+    return `<div class="v3-empty-viz">
+      <strong>Tu curva de resultados aparecerá aquí</strong>
+      <span>Registra tu primera operación para visualizar tu evolución en tiempo real.</span>
+      <button type="button" class="btn sm" data-act="nuevoTrade">+ Registrar primera operación</button>
+    </div>`;
+  }
+  const cum=[0];const labels=['Inicio'];
+  let run=0;
+  for(const tr of sorted){run+=pnl(tr);cum.push(+run.toFixed(2));labels.push(tr.fecha.slice(5));}
+  const W=600,H=220,PL=54,PR=18,PT=18,PB=30;
+  const min=Math.min(0,...cum),max=Math.max(0,...cum);
+  const pad=Math.max(20,(max-min)*0.12);
+  const lo=min-pad,hi=max+pad,span=Math.max(1,hi-lo);
+  const sx=i=>PL+(i/Math.max(1,cum.length-1))*(W-PL-PR);
+  const sy=v=>PT+(1-(v-lo)/span)*(H-PT-PB);
+  const positive=run>=0;
+  const col=positive?'#16A34A':'#DC2626';
+  const fillTop=positive?'rgba(22,163,74,0.22)':'rgba(220,38,38,0.22)';
+  const fillBot=positive?'rgba(22,163,74,0.01)':'rgba(220,38,38,0.01)';
+  const pts=cum.map((v,i)=>`${sx(i).toFixed(1)},${sy(v).toFixed(1)}`);
+  const area=`${sx(0).toFixed(1)},${sy(0).toFixed(1)} ${pts.join(' ')} ${sx(cum.length-1).toFixed(1)},${sy(0).toFixed(1)}`;
+  const ticks=4;
+  let grid='';
+  for(let i=0;i<=ticks;i++){
+    const v=lo+(span*i)/ticks;
+    const y=sy(v);
+    grid+=`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR}" y2="${y.toFixed(1)}" class="v3-grid-line"/>`;
+    grid+=`<text x="${PL-8}" y="${(y+3.5).toFixed(1)}" text-anchor="end" class="v3-axis-lbl">${money(Math.round(v))}</text>`;
+  }
+  const zeroY=sy(0);
+  const dots=cum.map((v,i)=>{
+    if(i===0)return '';
+    return `<circle cx="${sx(i).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="3.4" fill="${v>=0?'#16A34A':'#DC2626'}" stroke="var(--panel)" stroke-width="1.5"><title>${labels[i]}: ${money(v)}</title></circle>`;
+  }).join('');
+  const stepX=Math.max(1,Math.ceil(labels.length/6));
+  const xLabels=labels.map((lb,i)=>{
+    if(i%stepX!==0&&i!==labels.length-1)return '';
+    return `<text x="${sx(i).toFixed(1)}" y="${H-8}" text-anchor="middle" class="v3-axis-lbl">${lb}</text>`;
+  }).join('');
+  return `<svg class="v3-equity-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva de resultados acumulados">
+    <defs><linearGradient id="v3EqGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${fillTop}"/><stop offset="100%" stop-color="${fillBot}"/></linearGradient></defs>
+    ${grid}
+    <line x1="${PL}" y1="${zeroY.toFixed(1)}" x2="${W-PR}" y2="${zeroY.toFixed(1)}" class="v3-zero-line"/>
+    <polygon points="${area}" fill="url(#v3EqGrad)"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+    ${xLabels}
+  </svg>`;
+}
+function v3CalendarHtml(trades,year,month){
+  const months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;
+  const byDay=new Map();
+  let monthTotal=0,monthTrades=0;
+  for(const tr of (trades||[])){
+    if(!String(tr.fecha||'').startsWith(prefix))continue;
+    const p=pnl(tr);
+    const cur=byDay.get(tr.fecha)||{pnl:0,n:0};
+    cur.pnl+=p;cur.n+=1;
+    byDay.set(tr.fecha,cur);
+    monthTotal+=p;monthTrades+=1;
+  }
+  const first=new Date(year,month,1);
+  const startOffset=(first.getDay()+6)%7; // Lun=0 ... Dom=6
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const hoyStr=today();
+  const cells=[];
+  for(let i=0;i<startOffset;i++)cells.push('<div class="v3-cal-cell is-empty"></div>');
+  for(let d=1;d<=daysInMonth;d++){
+    const key=`${prefix}${String(d).padStart(2,'0')}`;
+    const info=byDay.get(key);
+    const cls=['v3-cal-cell'];
+    if(key===hoyStr)cls.push('is-today');
+    if(info)cls.push(info.pnl>0?'is-win':info.pnl<0?'is-loss':'is-even');
+    cells.push(`<div class="${cls.join(' ')}" title="${info?`${key}: ${money(+info.pnl.toFixed(2))} (${info.n} ops)`:key}">
+      <span class="v3-cal-day">${d}</span>
+      ${info?`<strong class="v3-cal-pnl num">${info.pnl>=0?'+':''}${Math.abs(info.pnl)>=1000?(info.pnl/1000).toFixed(1)+'k':Math.round(info.pnl)}</strong><small>${info.n} op${info.n===1?'':'s'}</small>`:''}
+    </div>`);
+  }
+  return `<div class="v3-cal-head">
+    <div>
+      <h2>Calendario de Operaciones</h2>
+      <span class="v3-card-sub">${months[month]} ${year} · ${monthTrades} op${monthTrades===1?'':'s'}</span>
+    </div>
+    <div class="v3-cal-controls">
+      <span class="v3-cal-total num ${monthTotal>0?'up':monthTotal<0?'down':''}">${monthTotal>=0?'+':''}${money(+monthTotal.toFixed(0))}</span>
+      <button type="button" class="v3-icon-btn" data-act="v3CalPrev" aria-label="Mes anterior">‹</button>
+      <button type="button" class="v3-icon-btn" data-act="v3CalNext" aria-label="Mes siguiente">›</button>
+    </div>
+  </div>
+  <div class="v3-cal-dow"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+  <div class="v3-cal-grid">${cells.join('')}</div>`;
+}
+
+async function rmMaybeLoad(force){
+  if(RM.loading||(RM.loaded&&!force))return;
+  RM.loading=true;RM.err='';
+  try{
+    const res=await fetch('/api/roadmap');
+    if(!res.ok)throw new Error('No se pudo cargar el Mapa de Ruta');
+    const json=await res.json();
+    RM.data=json;RM.loaded=true;
+    if(json.learningPath)RM.profileChoice=json.learningPath;
+    if(!RM.selectedLessonId&&json.resumeLessonId)RM.selectedLessonId=json.resumeLessonId;
+  }catch(e){RM.err=e?.message||'Error de conexión';}
+  RM.loading=false;
+  if(route()==='ruta'||(isV3()&&route()==='inicio'))render();
+}
+async function rmPost(payload){
+  const res=await fetch('/api/roadmap',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload),
+  });
+  if(!res.ok){
+    const errJ=await res.json().catch(()=>({}));
+    toast(errJ.error||'No se pudo guardar el avance');
+    return null;
+  }
+  const json=await res.json();
+  RM.data=json;RM.loaded=true;
+  if(json.learningPath)RM.profileChoice=json.learningPath;
+  if(json.graduated&&payload.action==='complete_simulator')RM.gradModal=true;
+  return json;
+}
+function rmEmbedHtml(url){
+  const clean=String(url||'').trim();
+  if(!clean)return `<div class="v3-video-empty"><strong>Video pendiente de asignar</strong><span>Tu equipo puede pegar el enlace de GHL, Vimeo, YouTube o Loom desde Admin → Mapa de Ruta.</span></div>`;
+  const yt=clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/);
+  if(yt)return `<iframe class="v3-video-frame" src="https://www.youtube.com/embed/${yt[1]}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  const vm=clean.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if(vm)return `<iframe class="v3-video-frame" src="https://player.vimeo.com/video/${vm[1]}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  const lm=clean.match(/loom\.com\/share\/([a-zA-Z0-9]+)/);
+  if(lm)return `<iframe class="v3-video-frame" src="https://www.loom.com/embed/${lm[1]}" allowfullscreen loading="lazy"></iframe>`;
+  if(/\.(mp4|webm|ogg)(\?|$)/i.test(clean))return `<video class="v3-video-frame" src="${esc(clean)}" controls preload="metadata"></video>`;
+  return `<iframe class="v3-video-frame" src="${esc(clean)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
+}
+function rmView(){
+  if(!isV3()){
+    if(!canUseV3()){
+      return `<div class="panel" style="max-width:560px;margin:48px auto;padding:32px;text-align:center">
+        <h1 style="margin:0 0 8px;font-size:22px">Mapa de Ruta</h1>
+        <p class="muted" style="margin:0 0 18px;font-size:14px">El Mapa de Ruta estará disponible muy pronto.</p>
+        <button type="button" class="btn" data-go="inicio">Volver al inicio</button>
+      </div>`;
+    }
+    return `<div class="panel" style="max-width:560px;margin:48px auto;padding:32px;text-align:center">
+      <h1 style="margin:0 0 8px;font-size:22px">Mapa de Ruta</h1>
+      <p class="muted" style="margin:0 0 18px;font-size:14px">El Mapa de Ruta interactivo pertenece a la Vista V3. Actívala para seguir tu camino paso a paso.</p>
+      <button type="button" class="btn" data-act="v3EnableForRuta">Activar Vista V3 y abrir Mapa</button>
+    </div>`;
+  }
+  if(RM.loading&&!RM.data){
+    return `<div class="v3-rm-shell"><div class="v3-rm-stage"><p class="muted" style="margin:0;text-align:center">Cargando tu Mapa de Ruta…</p></div></div>`;
+  }
+  if(RM.err&&!RM.data){
+    return `<div class="v3-rm-shell"><div class="v3-rm-stage" style="text-align:center"><p class="down" style="margin:0 0 12px">${esc(RM.err)}</p><button type="button" class="btn sm" data-act="rmReload">Reintentar</button></div></div>`;
+  }
+  const d=RM.data;
+  if(!d)return `<div class="v3-rm-shell"><div class="v3-rm-stage"><p class="muted" style="margin:0;text-align:center">Preparando tu ruta…</p></div></div>`;
+  const mods=d.modules||[];
+  const g=d.gamification||{xp:0,level:1,rankTitle:'Explorador',nextRankTitle:'Aprendiz Disciplinado',xpToNextLevel:250,levelPct:0,badges:[]};
+  const allLessons=mods.flatMap(m=>m.lessons.map(l=>({...l,mod:m})));
+  const hereLessonId=d.resumeLessonId||(allLessons.find(x=>!x.mod.lockedByPlan&&!x.mod.lockedByOrder&&x.progress?.status!=='completed')?.id)||allLessons[0]?.id||null;
+  const hereEntry=allLessons.find(x=>x.id===hereLessonId)||allLessons[0]||null;
+  const hereModIdx=Math.max(0,mods.findIndex(m=>m.lessons.some(l=>l.id===hereLessonId)));
+  const activeModIdx=(RM.selectedModuleIdx!=null&&mods[RM.selectedModuleIdx])?RM.selectedModuleIdx:hereModIdx;
+  const activeMod=mods[activeModIdx]||null;
+  const activeEntry=allLessons.find(x=>x.id===RM.selectedLessonId)||hereEntry||null;
+  const nextEntry=(()=>{
+    if(!activeEntry)return null;
+    const idx=allLessons.findIndex(x=>x.id===activeEntry.id);
+    if(idx<0)return null;
+    return allLessons.slice(idx+1).find(x=>!x.mod.lockedByPlan&&!x.mod.lockedByOrder)||null;
+  })();
+  const shortModTitle=t=>String(t||'').replace(/^M[óo]dulo\s*\d+\s*[·:\-–—]\s*/i,'').trim()||String(t||'');
+  const av=v3AvatarObj(S.avatar);
+  const badges=Array.isArray(g.badges)?g.badges:[];
+  const unlockedBadges=badges.filter(bg=>bg.unlocked).length;
+
+  // 1) Minimal Single-Row Top Strip
+  const topBarHtml=`<header class="v3-rm-bar" aria-label="Tu progreso en el Mapa de Ruta">
+    <div class="v3-rm-bar-l">
+      <button type="button" class="v3-rm-avbtn" data-act="rmOpenAvatar" title="Cambiar avatar (${esc(av.name)})" aria-label="Cambiar avatar, actual: ${esc(av.name)}">
+        ${av.svg}
+        <span class="v3-rm-avedit" aria-hidden="true">✎</span>
+      </button>
+      <div class="v3-rm-rankmeta">
+        <span class="v3-rm-ranktxt">Nivel ${g.level} · <strong>${esc(g.rankTitle)}</strong></span>
+        <div class="v3-rm-xpmini">
+          <div class="v3-xp-bar"><i style="width:${g.levelPct}%"></i></div>
+          <span class="num">${g.levelPct}%</span>
+        </div>
+      </div>
+    </div>
+    <div class="v3-rm-bar-r">
+      <span class="v3-xp-pill num">⚡ ${g.xp} XP</span>
+      <button type="button" class="btn sm ghost" data-act="rmOpenBadges">🏆 Logros (${unlockedBadges}/${badges.length})</button>
+      <button type="button" class="btn sm ghost" data-go="inicio">Salir a Geny Lab →</button>
+    </div>
+  </header>`;
+
+  // 2) Clean Horizontal Module Stepper
+  const stepperHtml=`<nav class="v3-rm-stepper" aria-label="Módulos del Mapa de Ruta">
+    ${mods.map((m,idx)=>{
+      const locked=m.lockedByPlan||m.lockedByOrder;
+      const cls=['v3-rm-step',idx===activeModIdx?'is-active':'',m.isCompleted?'is-done':'',locked?'is-locked':''].filter(Boolean).join(' ');
+      const orb=m.isCompleted?'✓':locked?'🔒':String(idx+1);
+      return `${idx>0?`<span class="v3-rm-sline${mods[idx-1].isCompleted?' is-done':''}" aria-hidden="true"></span>`:''}
+        <button type="button" class="${cls}" data-act="rmSelectMod" data-idx="${idx}" aria-current="${idx===activeModIdx?'step':'false'}">
+          <span class="v3-rm-sorb" aria-hidden="true">${orb}</span>
+          <span class="v3-rm-slbl">${esc(shortModTitle(m.title))}</span>
+        </button>`;
+    }).join('')}
+    <span class="v3-rm-sline${d.isGraduated?' is-done':''}" aria-hidden="true"></span>
+    <span class="v3-rm-sgoal${d.isGraduated?' is-done':''}" title="Graduación Geny Lab">🏆</span>
+  </nav>`;
+
+  // 3) Single-Module Scenic SVG Trail Stage
+  let stageHtml='';
+  if(activeMod){
+    const modLocked=activeMod.lockedByPlan||activeMod.lockedByOrder;
+    const modLessons=activeMod.lessons||[];
+    const hereIdxInMod=modLessons.findIndex(l=>l.id===hereLessonId);
+    const modHereLesson=hereIdxInMod>=0?modLessons[hereIdxInMod]:null;
+    const modCleanTitle=shortModTitle(activeMod.title);
+    const modDoneCount=modLessons.filter(l=>l.progress?.status==='completed').length;
+
+    let stageSubtitle='';
+    if(d.isGraduated&&activeModIdx===mods.length-1){
+      stageSubtitle=`🏆 ¡Completaste todo el Mapa de Ruta! Ya tienes ${g.xp} XP y el rango ${g.rankTitle}.`;
+    }else if(activeMod.lockedByPlan){
+      stageSubtitle='Este módulo es exclusivo de un plan superior de Geny Lab.';
+    }else if(activeMod.lockedByOrder){
+      stageSubtitle=`Completa el Módulo ${activeModIdx} para desbloquear este camino.`;
+    }else if(activeMod.isCompleted){
+      stageSubtitle=`✓ Completaste los ${modLessons.length} pasos de este módulo. Puedes repasar cualquiera cuando quieras.`;
+    }else if(modHereLesson){
+      stageSubtitle=`Paso ${hereIdxInMod+1} de ${modLessons.length} · Toca el punto iluminado para ${d.completedCount===0?'comenzar':'continuar'}.`;
+    }else{
+      stageSubtitle=`${modDoneCount} de ${modLessons.length} pasos completados.`;
+    }
+
+    let trailHtml='';
+    if(!modLessons.length){
+      trailHtml=`<div class="v3-rm-empty">Este módulo aún no tiene lecciones publicadas.</div>`;
+    }else{
+      const n=modLessons.length;
+      const pts=modLessons.map((_,i)=>{
+        const xPct=n===1?50:n===2?(i===0?28:72):(16+(68*i)/(n-1));
+        const yPct=n===1?50:n===2?(i===0?58:40):(i%2===0?58:38);
+        return {xPct,yPct,x:(xPct/100)*800,y:(yPct/100)*220};
+      });
+      const segs=[];
+      for(let i=0;i<pts.length-1;i++){
+        const a=pts[i],c=pts[i+1],mx=(a.x+c.x)/2;
+        const pathD=`M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${mx.toFixed(1)} ${a.y.toFixed(1)}, ${mx.toFixed(1)} ${c.y.toFixed(1)}, ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
+        const segDone=!modLocked&&modLessons[i].progress?.status==='completed';
+        segs.push({pathD,segDone});
+      }
+      const svgHtml=segs.length?`<svg class="v3-trail-svg" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
+        ${segs.map(s=>`<path d="${s.pathD}" class="v3-trail-path-base"/>`).join('')}
+        ${segs.filter(s=>s.segDone).map(s=>`<path d="${s.pathD}" class="v3-trail-path-done"/>`).join('')}
+      </svg>`:'';
+
+      const stonesHtml=modLessons.map((l,i)=>{
+        const pt=pts[i];
+        const done=l.progress?.status==='completed';
+        const isHere=hereLessonId===l.id&&!d.isGraduated&&!modLocked;
+        const stoneCls=['v3-stone',done?'is-done':'',isHere?'is-here':'',modLocked?'is-locked':''].filter(Boolean).join(' ');
+        const orbContent=isHere?av.svg:(done?'✓':modLocked?'🔒':String(i+1));
+        const pinLabel=d.completedCount===0?'📍 EMPIEZA AQUÍ':'📍 ESTÁS AQUÍ';
+        return `<button type="button" class="${stoneCls}" style="--x:${pt.xPct.toFixed(2)}%;--y:${pt.yPct.toFixed(2)}%" data-act="rmOpenLesson" data-id="${esc(l.id)}">
+          ${isHere?`<span class="v3-stone-pin">${pinLabel}</span>`:''}
+          <span class="v3-stone-orb" aria-hidden="true">${orbContent}</span>
+          <span class="v3-stone-lbl">${i+1}. ${esc(l.title)}</span>
+        </button>`;
+      }).join('');
+
+      trailHtml=`<div class="v3-trail-scene">${svgHtml}${stonesHtml}</div>`;
+    }
+
+    let ctaInner='';
+    if(d.isGraduated&&activeModIdx===mods.length-1){
+      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-go="inicio">Ir a Interfaz Avanzada →</button>
+        <span class="v3-rm-cta-meta">🏆 Bono de graduación +500 XP desbloqueado</span>`;
+    }else if(modHereLesson&&!modLocked){
+      const verb=(d.completedCount===0&&modHereLesson.progress?.status!=='watching'&&modHereLesson.progress?.status!=='practicing')?'Empezar':'Continuar';
+      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmOpenLesson" data-id="${esc(modHereLesson.id)}">▶ ${verb} Paso ${hereIdxInMod+1}: ${esc(modHereLesson.title)}</button>
+        <span class="v3-rm-cta-meta">${modHereLesson.durationMinutes} min · Video corto + práctica rápida · +150 XP</span>`;
+    }else if(activeMod.isCompleted){
+      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmGoHere">Ir a mi paso actual →</button>
+        <span class="v3-rm-cta-meta">✓ Módulo completado · +200 XP bono obtenido</span>`;
+    }else if(activeMod.lockedByPlan){
+      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="openPro">Ver planes disponibles</button>
+        <span class="v3-rm-cta-meta">Desbloquea este módulo y continúa sumando XP</span>`;
+    }else{
+      ctaInner=`<button type="button" class="btn v3-rm-primary-cta" data-act="rmGoHere">Volver a donde estoy →</button>
+        <span class="v3-rm-cta-meta">Completa el módulo anterior para abrir este camino</span>`;
+    }
+
+    stageHtml=`<section class="v3-rm-stage" aria-label="Módulo ${activeModIdx+1}: ${esc(modCleanTitle)}">
+      ${d.isGraduated&&activeModIdx===mods.length-1?`<div class="v3-rm-grad-chip">🏆 ¡Graduado de Geny Lab!</div>`:''}
+      <div class="v3-rm-stage-head">
+        <span class="v3-eyebrow">Módulo ${activeModIdx+1} de ${mods.length}${activeMod.lockedByPlan?' · Plan superior':activeMod.lockedByOrder?' · Bloqueado':activeMod.isCompleted?' · Completado':''}</span>
+        <h1>${esc(modCleanTitle)}</h1>
+        <p>${esc(stageSubtitle)}</p>
+      </div>
+      ${trailHtml}
+      <div class="v3-rm-cta-bar">
+        ${ctaInner}
+      </div>
+      <div class="v3-rm-stage-nav">
+        ${activeModIdx>0?`<button type="button" class="v3-rm-navlink" data-act="rmSelectMod" data-idx="${activeModIdx-1}">← Módulo anterior</button>`:'<span></span>'}
+        ${activeModIdx<mods.length-1?`<button type="button" class="v3-rm-navlink" data-act="rmSelectMod" data-idx="${activeModIdx+1}">Módulo siguiente →</button>`:'<span></span>'}
+      </div>
+    </section>`;
+  }
+
+  let lessonModalHtml='';
+  if(RM.modalOpen&&activeEntry){
+    const l=activeEntry,m=activeEntry.mod;
+    const cfg=l.simulatorConfig||{};
+    const isLocked=m.lockedByPlan||m.lockedByOrder;
+    const videoDone=l.progress?.videoWatched||l.progress?.status==='completed';
+    const simDone=l.progress?.simulatorPassed||l.progress?.status==='completed';
+    const rewardHtml=RM.lastReward&&RM.lastReward.lessonId===l.id?`<div class="v3-xp-reward">${esc(RM.lastReward.text)}</div>`:'';
+
+    let simHtml='';
+    if(isLocked){
+      simHtml=`<div class="v3-empty-viz"><strong>${m.lockedByPlan?'Zona exclusiva de otro plan':'Zona bloqueada por orden'}</strong><span>${m.lockedByPlan?'Mejora tu plan en Geny Lab para desbloquear estas misiones y sus puntos XP.':'Completa la zona anterior en el mapa para avanzar aquí.'}</span>${m.lockedByPlan?'<button type="button" class="btn sm" data-act="openPro">Ver planes</button>':''}</div>`;
+    }else if(l.simulatorType==='tool_mission'){
+      const dest=cfg.tool||'trading';
+      simHtml=`<div class="v3-sim-box">
+        <span class="v3-eyebrow">Paso 2 · Simulador de Práctica · +100 XP</span>
+        <h3>Misión práctica en ${esc(dest.toUpperCase())}</h3>
+        <p>${esc(cfg.instruction||'Abre la herramienta indicada, realiza tu práctica y vuelve aquí para reclamar tus +100 XP.')}</p>
+        <div class="inline" style="flex-wrap:wrap;gap:8px;margin-top:8px">
+          <button type="button" class="btn sm ghost" data-go="${esc(dest)}">Abrir herramienta →</button>
+          <button type="button" class="btn sm" data-act="rmPassSim" data-id="${esc(l.id)}">${simDone?'✓ Misión completada (+100 XP)':esc(cfg.checkLabel||'Completar misión (+100 XP)')}</button>
+        </div>
+      </div>`;
+    }else{
+      const opts=Array.isArray(cfg.options)?cfg.options:[];
+      const chosen=RM.simChoice;
+      simHtml=`<div class="v3-sim-box">
+        <span class="v3-eyebrow">Paso 2 · ${l.simulatorType==='scenario'?'Escenario de Decisión':'Quiz de Comprensión'} · +100 XP</span>
+        <h3>${esc(cfg.question||'Responde correctamente para ganar +100 XP')}</h3>
+        <div class="v3-quiz-opts">
+          ${opts.map((opt,i)=>`<button type="button" class="v3-quiz-opt${chosen===i?' selected':''}" data-act="rmPickOpt" data-id="${esc(l.id)}" data-idx="${i}"><span>${String.fromCharCode(65+i)}</span>${esc(opt)}</button>`).join('')}
+        </div>
+        ${RM.simFeedback?`<div class="v3-quiz-fb ${RM.simFeedback.ok?'ok':'bad'}">${esc(RM.simFeedback.msg)}</div>`:''}
+        ${simDone?'<div class="v3-quiz-fb ok" style="margin-top:6px">✓ Simulador aprobado — misión completada (+100 XP).</div>':''}
+      </div>`;
+    }
+
+    lessonModalHtml=`<div class="v3-modal-backdrop" data-act="rmBackdrop" role="dialog" aria-modal="true" aria-label="${esc(l.title)}">
+      <div class="v3-lesson-modal">
+        <div class="v3-lesson-modal-top">
+          <button type="button" class="btn sm ghost" data-act="rmCloseLesson">← Volver al Mapa</button>
+          <button type="button" class="x" data-act="rmCloseLesson" aria-label="Cerrar lección">✕</button>
+        </div>
+        <div class="v3-card-head">
+          <div>
+            <span class="v3-eyebrow">${esc(m.title)}</span>
+            <h2>${esc(l.title)}</h2>
+            <span class="v3-card-sub">${l.durationMinutes} min · ${esc(l.summary||'Micro-lección + práctica interactiva')}</span>
+          </div>
+          <div class="inline">
+            ${l.videoUrl?`<a href="${esc(l.videoUrl)}" target="_blank" rel="noopener noreferrer" class="btn sm ghost">Video ↗</a>`:''}
+          </div>
+        </div>
+        <div class="v3-xp-chips">
+          <span class="v3-xp-chip${videoDone?' done':''}">${videoDone?'✓':'○'} 1. Ver video (+50 XP)</span>
+          <span class="v3-xp-chip${simDone?' done':''}">${simDone?'✓':'○'} 2. Práctica (+100 XP)</span>
+        </div>
+        ${rewardHtml}
+        <div class="v3-video-wrap">${rmEmbedHtml(l.videoUrl)}</div>
+        <div class="v3-video-foot">
+          <span class="muted">${videoDone?'✓ Video completado (+50 XP)':'Paso 1 · Mira la micro-lección en video'}</span>
+          ${!isLocked?`<button type="button" class="btn sm ${videoDone?'ghost':''}" data-act="rmMarkVideo" data-id="${esc(l.id)}">${videoDone?'✓ Video visto':'Marcar video visto (+50 XP)'}</button>`:''}
+        </div>
+        ${simHtml}
+        <div class="v3-lesson-modal-foot">
+          <button type="button" class="btn sm ghost" data-act="rmCloseLesson">← Volver al Mapa</button>
+          ${simDone&&nextEntry?`<button type="button" class="btn sm" data-act="rmOpenLesson" data-id="${esc(nextEntry.id)}">Siguiente misión: ${esc(nextEntry.title)} →</button>`:''}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  let avatarModalHtml='';
+  if(RM.avatarModalOpen){
+    avatarModalHtml=`<div class="v3-modal-backdrop" data-act="rmBackdrop" role="dialog" aria-modal="true" aria-label="Elegir avatar">
+      <div class="v3-lesson-modal v3-avatar-modal">
+        <div class="v3-lesson-modal-top">
+          <div>
+            <span class="v3-eyebrow">Personalización · Geny Lab</span>
+            <h2 style="margin:2px 0 0;font-size:20px">Elige tu avatar de ruta</h2>
+          </div>
+          <button type="button" class="x" data-act="rmCloseAvatar" aria-label="Cerrar selector de avatar">✕</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px">Tu avatar te acompañará en el Mapa de Ruta y en el menú principal.</p>
+        <div class="v3-avatar-grid">
+          ${V3_AVATARS.map(item=>{
+            const sel=item.id===av.id;
+            return `<button type="button" class="v3-avatar-opt${sel?' selected':''}" data-act="rmPickAvatar" data-avatar="${esc(item.id)}">
+              ${sel?'<span class="v3-avatar-opt-check">✓ Activo</span>':''}
+              <span class="v3-avatar-opt-art">${item.svg}</span>
+              <strong>${esc(item.name)}</strong>
+              <small>${esc(item.trait)}</small>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  let badgesModalHtml='';
+  if(RM.badgesModalOpen){
+    badgesModalHtml=`<div class="v3-modal-backdrop" data-act="rmBackdrop" role="dialog" aria-modal="true" aria-label="Logros y puntos XP">
+      <div class="v3-lesson-modal v3-avatar-modal">
+        <div class="v3-lesson-modal-top">
+          <div>
+            <span class="v3-eyebrow">Gamificación · ${g.xp} XP totales</span>
+            <h2 style="margin:2px 0 0;font-size:20px">Tus logros (${unlockedBadges}/${badges.length})</h2>
+          </div>
+          <button type="button" class="x" data-act="rmCloseBadges" aria-label="Cerrar logros">✕</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px">${g.nextRankTitle?`Nivel ${g.level} (${esc(g.rankTitle)}) · Te faltan ${g.xpToNextLevel} XP para subir a ${esc(g.nextRankTitle)}.`:`¡Alcanzaste el rango máximo: ${esc(g.rankTitle)}!`}</p>
+        <div class="v3-badges-list">
+          ${badges.map(bg=>`<div class="v3-badge-row${bg.unlocked?' unlocked':''}">
+            <span class="v3-badge-row-ic">${bg.icon}</span>
+            <div class="v3-badge-row-txt">
+              <strong>${esc(bg.label)}</strong>
+              <small>${esc(bg.desc)}</small>
+            </div>
+            <span class="v3-badge-row-st">${bg.unlocked?'✓ Ganado':'Pendiente'}</span>
+          </div>`).join('')}
+        </div>
+        <div class="v3-xp-rules">
+          <span><b>+50 XP</b> video</span>
+          <span><b>+100 XP</b> práctica</span>
+          <span><b>+200 XP</b> módulo</span>
+          <span><b>+500 XP</b> graduación</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="v3-rm-shell">
+    ${topBarHtml}
+    ${stepperHtml}
+    ${stageHtml}
+    ${lessonModalHtml}
+    ${avatarModalHtml}
+    ${badgesModalHtml}
+  </div>`;
+}
+
+function v3OnboardingHtml(){
+  return `<div class="v3-onboard-wrap">
+    <div class="v3-onboard">
+      <span class="v3-eyebrow">Bienvenido a Geny Lab · Personaliza tu experiencia</span>
+      <h1>¿Cuál es tu perfil hoy?</h1>
+      <p>Elige tu punto de partida. Siempre podrás cambiar entre el Mapa de Ruta y la Interfaz Avanzada sin perder tu avance.</p>
+      <div class="v3-onboard-grid">
+        <button type="button" class="v3-onboard-card is-learn" data-act="rmChooseProfile" data-path="roadmap">
+          <span class="v3-ob-tag">Ruta de aprendizaje</span>
+          <h2>Nuevo / Poco conocimiento / Repaso</h2>
+          <p>Entra al <strong>Mapa de Ruta</strong> paso a paso: micro-lecciones en video + simuladores interactivos que desbloquean cada módulo.</p>
+          <span class="v3-ob-cta">Iniciar Módulo 1 →</span>
+        </button>
+        <button type="button" class="v3-onboard-card is-adv" data-act="rmChooseProfile" data-path="advanced">
+          <span class="v3-ob-tag">Ruta directa</span>
+          <h2>Con experiencia / Ya entrenado</h2>
+          <p>Accede de inmediato a la <strong>Interfaz Avanzada de Geny Lab</strong> con tu dashboard, bitácora, radar, simulador y Reto 1K - 10K.</p>
+          <span class="v3-ob-cta">Ir al Dashboard →</span>
+        </button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function inicioV3(){
+  if(!BOOT.learningPath&&!RM.profileChoice){
+    return v3OnboardingHtml();
+  }
+  const rc=retoCount(),d=Math.min(21,rc+1),f=finanzas(),t=tstats(),hoy=today();
+  const tradesHoy=S.trades.filter(x=>x.fecha===hoy).length,movsHoy=S.movs.filter(x=>x.fecha===hoy).length;
+  const rmData=RM.data;
+  const rmPct=rmData?.percent||0;
+  const rmResume=rmData?.resumeLessonTitle||'Comenzar Módulo 1';
+
+  // Weekly streak (last 7 days Mon..Sun)
+  const dayNames=['L','M','M','J','V','S','D'];
+  const now=new Date();
+  const dow=(now.getDay()+6)%7;
+  const weekStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow);
+  const weekDays=dayNames.map((lbl,i)=>{
+    const dt=new Date(weekStart.getFullYear(),weekStart.getMonth(),weekStart.getDate()+i);
+    const key=iso(dt.getTime());
+    const active=!!S.checks[key]||S.reto.hechos.includes(key)||S.trades.some(x=>x.fecha===key);
+    return {lbl,key,active,isToday:key===hoy};
+  });
+
+  // Compute current active streak
+  let streak=0;
+  for(let i=0;i<60;i++){
+    const k=daysAgo(i);
+    const hit=!!S.checks[k]||S.reto.hechos.includes(k)||S.trades.some(x=>x.fecha===k);
+    if(hit)streak++;else if(i>0)break;
+  }
+
+  // Habits matrix for 7 days
+  const habitRows=[['rutina','Rutina pre-mercado'],['plan','Seguir el plan'],['bitacora','Documentar trades'],['ejercicio','Energía / Ejercicio'],['lectura','Estudio / Lectura'],['impulso','Sin impulsos']];
+  const sortedT=[...S.trades].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const cumVals=[0];let runP=0;for(const tr of sortedT){runP+=pnl(tr);cumVals.push(runP);}
+  const quotes=[
+    'No encuentras tiempo. Construyes hábitos que trabajan a tu favor.',
+    'La consistencia nace de respetar tu plan en los días aburridos.',
+    'Protege tu capital y tu mente: mañana el mercado vuelve a abrir.',
+    'Documenta cada operación; tus datos son tu mejor mentor.'
+  ];
+  const quote=quotes[new Date().getDate()%quotes.length];
+
+  const todayPlan=[
+    {done:!!S.checks[hoy],lbl:'Chequeo emocional pre-mercado',go:'mentalidad'},
+    {done:tradesHoy>0,lbl:'Documentar operaciones en Bitácora',act:'nuevoTrade'},
+    {done:!!rmData?.resumeLessonId&&rmPct>=100,lbl:`Avanzar en estudio: ${rmResume}`,go:'ruta'},
+    {done:S.reto.hechos.includes(hoy),lbl:`Cerrar Día ${d} del Reto 1K - 10K`,go:'reto21'},
+    {done:movsHoy>0,lbl:'Actualizar finanzas en Mi Dinero',go:'dinero'}
+  ];
+
+  const barsH=[18,28,38,48,60,72,86,100];
+
+  return `<div class="v3-sigma">
+    <section class="v3-hero">
+      <div class="v3-hero-main">
+        <span class="v3-eyebrow">GENY LAB · ${hoy}${S.ejemplo?' · MODO EJEMPLO':''}</span>
+        <h1>DOMINA TU <span class="v3-lime">OPERATIVA.</span></h1>
+        <p class="v3-hero-sub">ENFOQUE · DISCIPLINA · CONSISTENCIA · HOLA, ${esc(S.nombre.toUpperCase())}</p>
+        <div class="v3-hero-actions">
+          <button type="button" class="btn sm" data-go="ruta">▶ ${rmPct>0?'Retomar estudio':'Abrir Mapa de Ruta'}</button>
+          <button type="button" class="btn sm ghost" data-act="nuevoTrade">+ Registrar operación</button>
+          ${S.ejemplo?`<button type="button" class="btn sm ghost" data-act="v3StartClean">Empezar con datos reales</button>`:''}
+        </div>
+      </div>
+      <div class="v3-hero-quote">
+        <span class="v3-side-lbl">Recordatorio del día</span>
+        <p>${esc(quote)}</p>
+        <span class="v3-q-check">✓</span>
+      </div>
+    </section>
+
+    <section class="v3-streak-row">
+      <div class="v3-card v3-weekly-card">
+        <span class="v3-side-lbl">Racha semanal</span>
+        <div class="v3-week-dots">
+          ${weekDays.map(w=>`<div class="v3-wd${w.active?' on':''}${w.isToday?' today':''}"><span class="v3-wd-c">${w.active?'✓':''}</span><small>${w.lbl}</small></div>`).join('')}
+        </div>
+      </div>
+      <div class="v3-card v3-streak-card">
+        <div>
+          <span class="v3-side-lbl">Racha actual</span>
+          <div class="v3-big-num num"><strong class="v3-lime">${streak}</strong><span>DÍAS</span></div>
+        </div>
+        <div class="v3-asc-bars" aria-hidden="true">${barsH.map((h,i)=>`<i style="height:${h}%;opacity:${0.35+(i/8)*0.65}"></i>`).join('')}</div>
+      </div>
+      <button type="button" class="v3-card v3-streak-card is-btn" data-go="reto21">
+        <div>
+          <span class="v3-side-lbl">Reto 1K - 10K</span>
+          <div class="v3-big-num num"><strong>${rc}</strong><span>/ 21 DÍAS</span></div>
+        </div>
+        <div class="v3-trophy">${ic('trophy')}</div>
+      </button>
+    </section>
+
+    <section class="v3-mid-row">
+      <div class="v3-card v3-equity-card">
+        <div class="v3-card-head">
+          <div>
+            <h2>Curva de Consistencia (P&amp;L)</h2>
+            <span class="v3-card-sub">Evolución acumulada en Bitácora</span>
+          </div>
+          <span class="v3-delta-pill num ${t.total>=0?'up':'down'}">${t.total>=0?'↑':'↓'} ${money(+t.total.toFixed(0))}</span>
+        </div>
+        ${v3EquityChartSvg(S.trades)}
+      </div>
+
+      <div class="v3-card v3-metrics-card">
+        <div class="v3-card-head"><h2>Métricas Clave</h2></div>
+        <div class="v3-m-list">
+          <div><span>${ic('target')}Tasa de acierto</span><strong class="num">${Math.round(t.wr*100)}%</strong></div>
+          <div><span>${ic('clip')}Apego al plan</span><strong class="num">${(t.plan*100).toFixed(0)}%</strong></div>
+          <div><span>${ic('candles')}Factor de ganancia</span><strong class="num">${t.pf===Infinity?'∞':t.pf.toFixed(2)}</strong></div>
+          <div><span>${ic('wallet')}Balance disponible</span><strong class="num ${f.bal<0?'down':'up'}">${money(Math.round(f.bal))}</strong></div>
+          <div><span>${ic('bars')}Tasa de ahorro</span><strong class="num">${(f.tasa*100).toFixed(1)}%</strong></div>
+          <div><span>${ic('cap')}Mapa de Ruta</span><strong class="num v3-lime">${rmPct}%</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="v3-bento-3">
+      <div class="v3-card v3-tracker">
+        <div class="v3-card-head"><h2>Mapa de Ruta</h2><span class="v3-card-sub">NV ${rmData?.gamification?.level||1} · ${rmData?.gamification?.xp||0} XP</span></div>
+        <div class="v3-tracker-flex">
+          <div class="v3-ring-lg">${v3MiniRingSvg(rmPct)}<strong>${rmPct}%</strong></div>
+          <div class="v3-tracker-info">
+            <span class="muted">📍 Estás en:</span>
+            <strong>${esc(rmResume)}</strong>
+            <button type="button" class="btn sm" data-go="ruta" style="margin-top:8px">Retomar mapa →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="v3-card v3-tracker">
+        <div class="v3-card-head"><h2>Hábitos Semanales</h2><button type="button" class="v3-link-btn" data-go="mentalidad">Check-in →</button></div>
+        <div class="v3-hmat">
+          <div class="v3-hmat-h"><span></span>${weekDays.map(w=>`<small>${w.lbl}</small>`).join('')}</div>
+          ${habitRows.map(([hk,hl])=>`<div class="v3-hmat-r"><span class="v3-hmat-l">${hl}</span>${weekDays.map(w=>`<i class="${S.checks[w.key]?.h?.[hk]?'on':''}">${S.checks[w.key]?.h?.[hk]?'✓':''}</i>`).join('')}</div>`).join('')}
+        </div>
+      </div>
+
+      <div class="v3-card v3-tracker">
+        <div class="v3-card-head"><h2>Disciplina Trading</h2><button type="button" class="v3-link-btn" data-go="trading">Bitácora →</button></div>
+        <div class="v3-tracker-flex">
+          <div class="v3-ring-lg">${v3MiniRingSvg(t.plan*100)}<strong>${(t.plan*100).toFixed(0)}%</strong></div>
+          <div class="v3-tracker-info">
+            <span class="muted">Operaciones</span>
+            <strong>${t.n} registradas</strong>
+            <div style="margin-top:6px">${v3GaugeSvg(t.wr*100)}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="v3-mid-row">
+      <div class="v3-card v3-cal-card">
+        ${v3CalendarHtml(S.trades,v3CalYear,v3CalMonth)}
+      </div>
+
+      <div class="v3-card v3-plan-card">
+        <div class="v3-card-head"><h2>Tu Plan de Hoy</h2><span class="v3-card-sub">ACCIONES</span></div>
+        <div class="v3-plan-list">
+          ${todayPlan.map(item=>`<button type="button" class="v3-plan-item${item.done?' done':''}" ${item.go?`data-go="${item.go}"`:`data-act="${item.act}"`}>
+            <span class="v3-pi-c">${item.done?'✓':''}</span>
+            <span>${esc(item.lbl)}</span>
+            <b>→</b>
+          </button>`).join('')}
+        </div>
+      </div>
+    </section>
+  </div>`;
+}
 
 function inicioGuided(){
   const s=scores(),rc=retoCount(),d=Math.min(21,rc+1),f=finanzas(),t=tstats(),hoy=today();
@@ -592,6 +1543,7 @@ function inicioGuided(){
 }
 
 const VIEWS={
+ruta(){return rmView()},
 inicio(){
   const s=scores(),d=retoDia(),pr=Math.round(S.reto.hechos.length/21*100);
   const paso=S.diag.hecho?5:S.diag.paso;
@@ -674,7 +1626,7 @@ dinero(){
     </form></div>
    <div style="display:grid;gap:18px;min-width:0">
     <div class="panel"><div class="ph"><h2>Gastos por categoría</h2></div>${Object.keys(cats).length?`<div class="cats">${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="area"><div class="lbl"><span>${esc(c)}</span><span class="num">${money(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%;background:var(--amber)"></i></div></div>`).join('')}</div>`:'<div class="empty">Registra tu primer gasto y verás aquí en qué se va tu dinero.</div>'}</div>
-    <div class="panel"><div class="ph"><h2>Movimientos</h2></div>${S.movs.length?`<div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Nota</th><th class="n">Monto</th><th></th></tr></thead><tbody>${[...S.movs].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(m=>`<tr><td class="num">${m.fecha}</td><td><span class="tag" style="color:${m.tipo==='ingreso'?'var(--profit)':m.tipo==='gasto'?'var(--loss)':'var(--cyan)'}">${m.tipo}</span></td><td>${esc(m.cat)}</td><td class="muted">${esc(m.nota)}</td><td class="n">${money(+m.monto)}</td><td><button class="x" data-act="del" data-col="movs" data-id="${m.id}" aria-label="Borrar">✕</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Aún no hay movimientos.${isGuided()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="focusInput" data-target="m-monto">Registrar primer movimiento</button></div>':''}</div>`}</div>
+    <div class="panel"><div class="ph"><h2>Movimientos</h2></div>${S.movs.length?`<div class="tbl"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Nota</th><th class="n">Monto</th><th></th></tr></thead><tbody>${[...S.movs].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(m=>`<tr><td class="num">${m.fecha}</td><td><span class="tag" style="color:${m.tipo==='ingreso'?'var(--profit)':m.tipo==='gasto'?'var(--loss)':'var(--cyan)'}">${m.tipo}</span></td><td>${esc(m.cat)}</td><td class="muted">${esc(m.nota)}</td><td class="n">${money(+m.monto)}</td><td><button class="x" data-act="del" data-col="movs" data-id="${m.id}" aria-label="Borrar">✕</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Aún no hay movimientos.${isModern()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="focusInput" data-target="m-monto">Registrar primer movimiento</button></div>':''}</div>`}</div>
    </div></div>`;
 },
 
@@ -696,7 +1648,7 @@ trading(){
    <div class="panel"><div class="ph"><h2>Resultado por emoción</h2></div>${Object.keys(emos).length?`<div class="tbl"><table><thead><tr><th>Emoción</th><th class="n">Trades</th><th class="n">P&amp;L</th></tr></thead><tbody>${Object.entries(emos).sort((a,b)=>b[1].p-a[1].p).map(([e,v])=>`<tr><td>${esc(e)}</td><td class="n">${v.n}</td><td class="n ${v.p>=0?'up':'down'}">${money(+v.p.toFixed(2))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin datos todavía.</div>'}</div>
   </div>
   <div class="panel" style="margin-bottom:18px"><div class="ph"><h2>Resultado por tipo y estrategia</h2></div>${Object.keys(tipos).length?`<div class="tbl"><table><thead><tr><th>Tipo</th><th class="n">Trades</th><th class="n">Acierto</th><th class="n">P&amp;L</th></tr></thead><tbody>${Object.entries(tipos).sort((a,b)=>b[1].p-a[1].p).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${Math.round(v.w/v.n*100)}%</td><td class="n ${v.p>=0?'up':'down'}">${money(+v.p.toFixed(2))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin datos todavía.</div>'}</div>
-  <div class="panel"><div class="ph"><h2>Bitácora</h2></div>${S.trades.length?`<div class="tbl"><table><thead><tr><th>Fecha</th><th>Activo</th><th>Tipo</th><th>Dir.</th><th class="n">Entrada</th><th class="n">Salida</th><th class="n">Cant.</th><th>Setup</th><th>Plan</th><th>Emoción</th><th>Nota</th><th class="n">P&amp;L</th><th></th></tr></thead><tbody>${[...S.trades].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(x=>{const p=pnl(x);return `<tr><td class="num">${x.fecha}</td><td><b>${esc(x.activo)}</b></td><td style="min-width:120px">${esc(tipoLbl(x))}${x.tipo==='opciones'&&(x.strikes||x.venc)?`<br><span class="muted" style="font-size:12px">${esc([x.strikes,x.venc&&'vence '+x.venc].filter(Boolean).join(' · '))}</span>`:''}</td><td><span class="tag">${x.tipo==='opciones'?(x.dir==='short'?'Crédito':'Débito'):(x.dir==='long'?'Compra':'Venta')}</span></td><td class="n">${x.entrada??'—'}</td><td class="n">${x.salida??'—'}</td><td class="n">${x.cantidad}</td><td>${esc(x.setup)}</td><td>${x.plan?'<span class="up">Sí</span>':'<span class="down">No</span>'}</td><td>${esc(x.emo)}</td><td class="muted" style="min-width:160px">${esc(x.nota)}</td><td class="n ${p>=0?'up':'down'}">${money(+p.toFixed(2))}</td><td><button class="x" data-act="del" data-col="trades" data-id="${x.id}" aria-label="Borrar">✕</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">Tu bitácora está vacía. Registra tu primera operación, aunque sea en simulador.${isGuided()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="nuevoTrade">Registrar mi primera operación</button></div>':''}</div>`}</div>
+  <div class="panel"><div class="ph"><h2>Bitácora</h2></div>${S.trades.length?`<div class="tbl"><table><thead><tr><th>Fecha</th><th>Activo</th><th>Tipo</th><th>Dir.</th><th class="n">Entrada</th><th class="n">Salida</th><th class="n">Cant.</th><th>Setup</th><th>Plan</th><th>Emoción</th><th>Nota</th><th class="n">P&amp;L</th><th></th></tr></thead><tbody>${[...S.trades].sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(x=>{const p=pnl(x);return `<tr><td class="num">${x.fecha}</td><td><b>${esc(x.activo)}</b></td><td style="min-width:120px">${esc(tipoLbl(x))}${x.tipo==='opciones'&&(x.strikes||x.venc)?`<br><span class="muted" style="font-size:12px">${esc([x.strikes,x.venc&&'vence '+x.venc].filter(Boolean).join(' · '))}</span>`:''}</td><td><span class="tag">${x.tipo==='opciones'?(x.dir==='short'?'Crédito':'Débito'):(x.dir==='long'?'Compra':'Venta')}</span></td><td class="n">${x.entrada??'—'}</td><td class="n">${x.salida??'—'}</td><td class="n">${x.cantidad}</td><td>${esc(x.setup)}</td><td>${x.plan?'<span class="up">Sí</span>':'<span class="down">No</span>'}</td><td>${esc(x.emo)}</td><td class="muted" style="min-width:160px">${esc(x.nota)}</td><td class="n ${p>=0?'up':'down'}">${money(+p.toFixed(2))}</td><td><button class="x" data-act="del" data-col="trades" data-id="${x.id}" aria-label="Borrar">✕</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty">Tu bitácora está vacía. Registra tu primera operación, aunque sea en simulador.${isModern()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="nuevoTrade">Registrar mi primera operación</button></div>':''}</div>`}</div>
   <p class="risk">Herramienta educativa. Los resultados pasados no garantizan resultados futuros; operar implica riesgo de pérdida de capital.</p>`;
 },
 
@@ -712,7 +1664,7 @@ metas(){
    <div>${S.metas.length?`<div class="goals">${S.metas.map(m=>{const p=clamp(m.actual/m.objetivo*100),dl=Math.ceil((new Date(m.fecha)-new Date(today()))/864e5);return `<div class="goal"><div class="t"><div><span class="tag">${esc(m.area)}</span><h3 style="margin-top:6px">${esc(m.titulo)}</h3></div><button class="x" data-act="del" data-col="metas" data-id="${m.id}" aria-label="Borrar meta">✕</button></div>
      <div class="lbl area"><div class="lbl"><span class="num">${(+m.actual).toLocaleString('es-CO')} / ${(+m.objetivo).toLocaleString('es-CO')}</span><span class="num">${p}%</span></div><div class="bar"><i style="width:${p}%;background:${p>=100?'var(--profit)':'var(--magenta)'}"></i></div></div>
      <span class="muted" style="font-size:13px">${p>=100?'¡Meta cumplida!':dl>=0?`Faltan ${dl} días`:`Venció hace ${-dl} días`}</span>
-     <div class="inline"><input type="number" step="any" id="upd-${m.id}" aria-label="Nuevo avance" placeholder="Nuevo avance"><button class="btn sm ghost" data-act="updMeta" data-id="${m.id}">Actualizar avance</button></div></div>`}).join('')}</div>`:`<div class="empty">Crea tu primera meta. Empieza por una que puedas medir esta semana.${isGuided()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="focusInput" data-target="g-titulo">Crear mi primera meta</button></div>':''}</div>`}</div>
+     <div class="inline"><input type="number" step="any" id="upd-${m.id}" aria-label="Nuevo avance" placeholder="Nuevo avance"><button class="btn sm ghost" data-act="updMeta" data-id="${m.id}">Actualizar avance</button></div></div>`}).join('')}</div>`:`<div class="empty">Crea tu primera meta. Empieza por una que puedas medir esta semana.${isModern()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="focusInput" data-target="g-titulo">Crear mi primera meta</button></div>':''}</div>`}</div>
   </div>`;
 },
 
@@ -1293,7 +2245,7 @@ function openBellPop(){
   const p=$('#pop'),bell=$('#bell');if(!p||!bell)return;
   if(!p.hidden&&p.dataset.k==='bell'){closePop();return}
   p.dataset.k='bell';
-  if(isGuided()){const a=avisosRich();p.innerHTML=`<h3>Avisos</h3>${a.length?`<div class="pop-list">${a.map(x=>`<button type="button" class="bell-item" ${x.go?`data-go="${x.go}"`:`data-act="${x.act}"`}><span>${esc(x.txt)}</span><b>Ir →</b></button>`).join('')}</div>`:'<p class="muted">Todo al día. Buen trabajo.</p>'}`;}
+  if(isModern()){const a=avisosRich();p.innerHTML=`<h3>Avisos</h3>${a.length?`<div class="pop-list">${a.map(x=>`<button type="button" class="bell-item" ${x.go?`data-go="${x.go}"`:`data-act="${x.act}"`}><span>${esc(x.txt)}</span><b>Ir →</b></button>`).join('')}</div>`:'<p class="muted">Todo al día. Buen trabajo.</p>'}`;}
   else{const a=avisos();p.innerHTML=`<h3>Avisos</h3>${a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="muted">Todo al día. Buen trabajo.</p>'}`;}
   p.hidden=false;bell.setAttribute('aria-expanded','true');$('#me')?.setAttribute('aria-expanded','false');
 }
@@ -1308,16 +2260,20 @@ document.addEventListener('click',e=>{
   const t=e.target instanceof Element?e.target:null;if(!t)return;
   if(t.closest('#bell')){openBellPop();return}
   if(t.closest('#me')){openMePop();return}
+  if(t.closest('#v3ThemeBtn')){toggleV3Theme();return}
+  if(t.closest('#v3MobBtn')){toggleV3Drawer();return}
+  if(t.closest('#v3Backdrop')||t.closest('#v3SideClose')){closeV3Drawer();return}
   if(t.closest('#genyFab')){closePop();openGenyDrawer();return}
   if(t.closest('#genyDrawerClose')){closeGenyDrawer();return}
   if(t.closest('#genyDrawerFull')){closeGenyDrawer(true);go('geny');return}
   const dChip=t.closest('#dChips button');if(dChip){const dq=$('#dQ');if(dq){dq.value=dChip.textContent;sendChat(true)}return}
   const qChip=t.closest('[data-quick-geny]');if(qChip){const prompt=qChip.dataset.quickGeny||'';closePop();openGenyDrawer().then(()=>{const dq=$('#dQ');if(dq&&prompt){dq.value=prompt;sendChat(true)}});return}
   const uiBtn=t.closest('#modeSwitch [data-ui]');if(uiBtn){closePop();setUiMode(uiBtn.dataset.ui);return}
-  const g=t.closest('[data-go]');if(g){closePop();if($('#genyDrawer')?.open)closeGenyDrawer(true);go(g.dataset.go);return}
+  const g=t.closest('[data-go]');if(g){closePop();closeV3Drawer();if($('#genyDrawer')?.open)closeGenyDrawer(true);go(g.dataset.go);return}
   const b=t.closest('[data-act]');if(!b)return;
   const a=b.dataset.act;
   if(a==='closeBg'&&t!==b)return;
+  if(a==='rmBackdrop'&&t!==b)return;
   if(b.closest('.pop')&&a!=='askReset')closePop();
   const A={
    closeBg:closeModal,close:closeModal,
@@ -1347,12 +2303,81 @@ document.addEventListener('click',e=>{
    chip(){$('#q').value=b.textContent;sendChat(false)},
    openGeny(){openGenyDrawer()},
    focusInput(){const el=document.getElementById(b.dataset.target||'');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus()}},
-   startFresh(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;S.onboarded=true;save();render();toast('¡Listo! Empiezas desde cero con tus propios datos')},
+   startFresh(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();render();toast('¡Listo! Empiezas desde cero con tus propios datos')},
+   v3StartClean(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();render();diagModal()},
+   v3StartReto(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();window.location.href='/reto21'},
+   v3OpenAccount(){closeV3Drawer();openMePop()},
+   v3CalPrev(){v3CalMonth--;if(v3CalMonth<0){v3CalMonth=11;v3CalYear--}render()},
+   v3CalNext(){v3CalMonth++;if(v3CalMonth>11){v3CalMonth=0;v3CalYear++}render()},
+   v3EnableForRuta(){setUiMode('v3')},
+   rmReload(){rmMaybeLoad(true)},
+   rmChooseProfile(){const lp=b.dataset.path==='advanced'?'advanced':'roadmap';RM.profileChoice=lp;BOOT.learningPath=lp;rmPost({action:'set_profile',learningPath:lp}).then(()=>{if(lp==='roadmap')go('ruta');else go('inicio');})},
+   rmSelectMod(){const i=parseInt(b.dataset.idx,10);if(!isNaN(i)){RM.selectedModuleIdx=i;render()}},
+   rmGoHere(){RM.selectedModuleIdx=null;render()},
+   rmOpenLesson(){
+     const id=b.dataset.id||RM.selectedLessonId;if(!id)return;
+     RM.selectedLessonId=id;
+     const mIdx=(RM.data?.modules||[]).findIndex(m=>m.lessons.some(l=>l.id===id));
+     if(mIdx>=0)RM.selectedModuleIdx=mIdx;
+     RM.simChoice=null;RM.simFeedback=null;RM.lastReward=null;
+     RM.modalOpen=true;RM.avatarModalOpen=false;RM.badgesModalOpen=false;
+     render();
+     rmPost({action:'touch_lesson',lessonId:id});
+   },
+   rmSelectLesson(){A.rmOpenLesson()},
+   rmCloseLesson(){RM.modalOpen=false;render()},
+   rmOpenAvatar(){RM.avatarModalOpen=true;RM.modalOpen=false;RM.badgesModalOpen=false;render()},
+   rmCloseAvatar(){RM.avatarModalOpen=false;render()},
+   rmOpenBadges(){RM.badgesModalOpen=true;RM.modalOpen=false;RM.avatarModalOpen=false;render()},
+   rmCloseBadges(){RM.badgesModalOpen=false;render()},
+   rmBackdrop(){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;render()},
+   rmPickAvatar(){const av=v3AvatarObj(b.dataset.avatar);S.avatar=av.id;save();RM.avatarModalOpen=false;toast('Avatar actualizado: '+av.name);render()},
+   rmMarkVideo(){
+     const id=b.dataset.id;if(!id)return;
+     rmPost({action:'complete_video',lessonId:id}).then(res=>{
+       const gained=res?.xpGained||0;
+       if(gained>0){RM.lastReward={lessonId:id,text:`⚡ +${gained} XP por completar el video`};toast(`⚡ +${gained} XP ganados · Ahora completa el simulador`);}
+       else toast('Video marcado como visto. Ahora completa el simulador.');
+       render();
+     });
+   },
+   rmPickOpt(){
+     const id=b.dataset.id,idx=+b.dataset.idx;
+     const lesson=(RM.data?.modules||[]).flatMap(m=>m.lessons).find(l=>l.id===id);
+     if(!lesson)return;
+     const cfg=lesson.simulatorConfig||{};
+     RM.simChoice=idx;
+     if(idx===Number(cfg.correctIndex||0)){
+       RM.simFeedback={ok:true,msg:`¡Correcto! ${cfg.explanation||''}`};
+       rmPost({action:'complete_simulator',lessonId:id}).then(res=>{
+         const gained=res?.xpGained||0;
+         if(res?.graduated){RM.lastReward={lessonId:id,text:`🏆 +${gained} XP · ¡Te graduaste del Mapa de Ruta!`};toast(`🏆 +${gained} XP · ¡Graduación completada!`);}
+         else if(res?.moduleUnlocked){RM.selectedModuleIdx=null;RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
+         else if(gained>0){RM.lastReward={lessonId:id,text:`⚡ +${gained} XP · Misión completada`};toast(`⚡ +${gained} XP · Misión completada`);}
+         else toast('✓ Misión completada');
+         render();
+       });
+     }else{
+       RM.simFeedback={ok:false,msg:'Casi… revisa el concepto y vuelve a intentarlo.'};
+       render();
+     }
+   },
+   rmPassSim(){
+     const id=b.dataset.id;if(!id)return;
+     rmPost({action:'complete_simulator',lessonId:id}).then(res=>{
+       const gained=res?.xpGained||0;
+       if(res?.graduated){RM.lastReward={lessonId:id,text:`🏆 +${gained} XP · ¡Te graduaste del Mapa de Ruta!`};toast(`🏆 +${gained} XP · ¡Graduación completada!`);}
+       else if(res?.moduleUnlocked){RM.selectedModuleIdx=null;RM.lastReward={lessonId:id,text:`🔥 +${gained} XP · ¡Nueva zona desbloqueada!`};toast(`🔥 +${gained} XP · ¡Nuevo módulo desbloqueado!`);}
+       else if(gained>0){RM.lastReward={lessonId:id,text:`⚡ +${gained} XP · Misión completada`};toast(`⚡ +${gained} XP · Misión completada`);}
+       else toast('✓ Misión completada');
+       render();
+     });
+   },
    keepDemo(){S.onboarded=true;save();render();toast('Explorando con el ejemplo. Arriba puedes limpiar los datos cuando quieras')},
-   clearDemo(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;S.onboarded=true;save();render();toast('Listo. Empiezas con tus propios datos')},
+   clearDemo(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();render();toast('Listo. Empiezas con tus propios datos')},
    askReset(){$('#pop').innerHTML=`<h3>¿Borrar todos tus datos?</h3><p class="muted" style="font-size:13px;margin:0 0 10px">Se eliminan bitácora, movimientos, metas y check-ins. No se puede deshacer.</p><div class="inline"><button type="button" class="btn sm danger" data-act="doReset">Sí, borrar</button><button type="button" class="btn sm ghost" data-act="closePop">Cancelar</button></div>`},
-   doReset(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;S.onboarded=true;save();closePop();render();toast('Datos borrados')},
-   loadDemo(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode;S=seed();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;save();closePop();render();toast('Datos de ejemplo cargados')},
+   doReset(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=blank();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;S.onboarded=true;save();closePop();render();toast('Datos borrados')},
+   loadDemo(){const n=S.nombre,jr=S.jr,al=S.alias,rk=S.enRanking,ui=S.uiMode,av=S.avatar;S=seed();S.nombre=n;if(jr)S.jr=jr;if(al)S.alias=al;if(rk!==undefined)S.enRanking=rk;if(ui)S.uiMode=ui;if(av)S.avatar=av;save();closePop();render();toast('Datos de ejemplo cargados')},
    saveName(){S.nombre=($('#nombre').value||'Trader').trim().slice(0,30);save();closePop();render();toast('Nombre guardado')},
    signOut(){if(window.__GENY_SIGNOUT__)window.__GENY_SIGNOUT__();else location.href='/login'},
    closePop
@@ -1395,7 +2420,7 @@ document.addEventListener('submit',e=>{
   }
   save();render();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closePop()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closePop();if(RM.modalOpen||RM.avatarModalOpen||RM.badgesModalOpen){RM.modalOpen=false;RM.avatarModalOpen=false;RM.badgesModalOpen=false;render()}}
   if(e.target.id==='q'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(false)}
   if(e.target.id==='dQ'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat(true)}});
 document.addEventListener('click',e=>{const t=e.target instanceof Element?e.target:null;if(!t||!t.closest('.icons'))closePop()});

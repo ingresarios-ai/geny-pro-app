@@ -1,5 +1,6 @@
 export type ToolKey =
   | 'geny'
+  | 'ruta'
   | 'reto21'
   | 'trading'
   | 'radar'
@@ -27,6 +28,13 @@ export const GENY_TOOLS: GenyToolDef[] = [
     label: 'Mi Geny (IA)',
     category: 'Inteligencia Artificial',
     description: 'Mentora IA conversacional y registro asistido',
+    color: '#8CFF2E',
+  },
+  {
+    key: 'ruta',
+    label: 'Mapa de Ruta',
+    category: 'Aprendizaje',
+    description: 'Módulos guiados, micro-videos y simuladores de práctica',
     color: '#8CFF2E',
   },
   {

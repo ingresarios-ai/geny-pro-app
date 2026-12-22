@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { evaluateMembershipAccess } from '@/lib/membership';
+import { resolvePlanForUser } from '@/lib/plans';
 import { GenyProApp } from '@/components/GenyProApp';
 
 export const dynamic = 'force-dynamic';
@@ -15,19 +16,26 @@ export default async function HomePage() {
     redirect('/login');
   }
 
-  const [{ data: profile }, { data: membership }, { data: appState }, { data: portalLinks }] =
-    await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-      supabase.from('memberships').select('*').eq('user_id', user.id).maybeSingle(),
-      supabase.from('user_app_state').select('state, reto21_closed_days').eq('user_id', user.id).maybeSingle(),
-      supabase.from('portal_links').select('*').eq('id', 1).maybeSingle(),
-    ]);
+  const [
+    { data: profile },
+    { data: membership },
+    { data: appState },
+    { data: portalLinks },
+    { data: plans },
+  ] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+    supabase.from('memberships').select('*').eq('user_id', user.id).maybeSingle(),
+    supabase.from('user_app_state').select('state, reto21_closed_days').eq('user_id', user.id).maybeSingle(),
+    supabase.from('portal_links').select('*').eq('id', 1).maybeSingle(),
+    supabase.from('membership_plans').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
+  ]);
 
   const access = evaluateMembershipAccess(profile, membership);
   if (!access.allowed) {
     redirect('/renovar');
   }
 
+  const resolvedPlan = resolvePlanForUser(plans || [], membership?.plan_name, profile?.role);
   const fullName = profile?.full_name || user.email?.split('@')[0] || 'Trader';
   const firstName = fullName.trim().split(/\s+/)[0].slice(0, 30) || 'Trader';
   const membershipLabel =
@@ -50,6 +58,11 @@ export default async function HomePage() {
       ? (appState.state as Record<string, unknown>)
       : null;
 
+  const learningPath =
+    profile?.learning_path === 'roadmap' || profile?.learning_path === 'advanced'
+      ? profile.learning_path
+      : null;
+
   return (
     <GenyProApp
       userId={user.id}
@@ -59,6 +72,10 @@ export default async function HomePage() {
       membershipLabel={membershipLabel}
       planTier={access.tier}
       planLabel={access.planLabel}
+      planSlug={resolvedPlan.slug}
+      allowedTools={resolvedPlan.allowedTools}
+      allowedRadarUniverses={resolvedPlan.radarUniverses}
+      learningPath={learningPath}
       upgradeUrl={upgradeUrl}
       retoDays={Number(appState?.reto21_closed_days || 0)}
       isGracePeriod={access.isGracePeriod}
@@ -73,4 +90,3 @@ export default async function HomePage() {
     />
   );
 }
-

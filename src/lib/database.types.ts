@@ -460,10 +460,13 @@ export type Database = {
           last_active_at: string | null
           last_active_date: string | null
           last_module: string
+          last_roadmap_lesson_id: string | null
+          learning_path: string | null
           phone: string
           ranking_alias: string
           ranking_opt_in: boolean
           reto21_active_cycle: number
+          roadmap_completed_at: string | null
           role: string
           stage: string
           updated_at: string
@@ -480,10 +483,13 @@ export type Database = {
           last_active_at?: string | null
           last_active_date?: string | null
           last_module?: string
+          last_roadmap_lesson_id?: string | null
+          learning_path?: string | null
           phone?: string
           ranking_alias?: string
           ranking_opt_in?: boolean
           reto21_active_cycle?: number
+          roadmap_completed_at?: string | null
           role?: string
           stage?: string
           updated_at?: string
@@ -500,10 +506,13 @@ export type Database = {
           last_active_at?: string | null
           last_active_date?: string | null
           last_module?: string
+          last_roadmap_lesson_id?: string | null
+          learning_path?: string | null
           phone?: string
           ranking_alias?: string
           ranking_opt_in?: boolean
           reto21_active_cycle?: number
+          roadmap_completed_at?: string | null
           role?: string
           stage?: string
           updated_at?: string
@@ -626,6 +635,206 @@ export type Database = {
             foreignKeyName: "ranking_entries_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membership_plans: {
+        Row: {
+          ai_daily_limit: number
+          allowed_tools: string[]
+          created_at: string
+          description: string
+          ghl_tag: string
+          id: string
+          is_active: boolean
+          name: string
+          price_annual: number
+          price_monthly: number
+          radar_universes: string[]
+          reto21_max_cycles: number | null
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          ai_daily_limit?: number
+          allowed_tools?: string[]
+          created_at?: string
+          description?: string
+          ghl_tag?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          price_annual?: number
+          price_monthly?: number
+          radar_universes?: string[]
+          reto21_max_cycles?: number | null
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          ai_daily_limit?: number
+          allowed_tools?: string[]
+          created_at?: string
+          description?: string
+          ghl_tag?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_annual?: number
+          price_monthly?: number
+          radar_universes?: string[]
+          reto21_max_cycles?: number | null
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      roadmap_modules: {
+        Row: {
+          allowed_plan_slugs: string[]
+          created_at: string
+          description: string
+          id: string
+          is_published: boolean
+          slug: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          allowed_plan_slugs?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          is_published?: boolean
+          slug: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allowed_plan_slugs?: string[]
+          created_at?: string
+          description?: string
+          id?: string
+          is_published?: boolean
+          slug?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      roadmap_lessons: {
+        Row: {
+          created_at: string
+          duration_minutes: number
+          id: string
+          is_published: boolean
+          module_id: string
+          simulator_config: Json
+          simulator_type: string
+          sort_order: number
+          summary: string
+          title: string
+          updated_at: string
+          video_provider: string
+          video_url: string
+        }
+        Insert: {
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          is_published?: boolean
+          module_id: string
+          simulator_config?: Json
+          simulator_type?: string
+          sort_order?: number
+          summary?: string
+          title: string
+          updated_at?: string
+          video_provider?: string
+          video_url?: string
+        }
+        Update: {
+          created_at?: string
+          duration_minutes?: number
+          id?: string
+          is_published?: boolean
+          module_id?: string
+          simulator_config?: Json
+          simulator_type?: string
+          sort_order?: number
+          summary?: string
+          title?: string
+          updated_at?: string
+          video_provider?: string
+          video_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roadmap_lessons_module_id_fkey"
+            columns: ["module_id"]
+            isOneToOne: false
+            referencedRelation: "roadmap_modules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roadmap_progress: {
+        Row: {
+          completed_at: string | null
+          id: string
+          last_accessed_at: string
+          lesson_id: string
+          simulator_passed: boolean
+          simulator_passed_at: string | null
+          status: string
+          user_id: string
+          video_watched: boolean
+          video_watched_at: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          id?: string
+          last_accessed_at?: string
+          lesson_id: string
+          simulator_passed?: boolean
+          simulator_passed_at?: string | null
+          status?: string
+          user_id: string
+          video_watched?: boolean
+          video_watched_at?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          id?: string
+          last_accessed_at?: string
+          lesson_id?: string
+          simulator_passed?: boolean
+          simulator_passed_at?: string | null
+          status?: string
+          user_id?: string
+          video_watched?: boolean
+          video_watched_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roadmap_progress_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "roadmap_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_roadmap_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -1058,3 +1267,7 @@ export type GenyChartSyncStateRow = Database["public"]["Tables"]["genychart_sync
 export type UserBrokerConnectionRow = Database["public"]["Tables"]["user_broker_connections"]["Row"];
 export type Reto21EntryRow = Database["public"]["Tables"]["reto21_entries"]["Row"];
 export type ToolUsageEventRow = Database["public"]["Tables"]["tool_usage_events"]["Row"];
+export type MembershipPlanRow = Database["public"]["Tables"]["membership_plans"]["Row"];
+export type RoadmapModuleRow = Database["public"]["Tables"]["roadmap_modules"]["Row"];
+export type RoadmapLessonRow = Database["public"]["Tables"]["roadmap_lessons"]["Row"];
+export type UserRoadmapProgressRow = Database["public"]["Tables"]["user_roadmap_progress"]["Row"];
