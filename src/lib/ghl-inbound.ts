@@ -4,6 +4,11 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { provisionOrUpdateMember } from '@/lib/provisioning';
 import { PLAN_NAMES, resolvePlanTier } from '@/lib/membership';
 import { resolvePublicAppUrl } from '@/lib/app-url';
+import {
+  MAX_WEBHOOK_BYTES,
+  shouldLogWebhookAuthFailure,
+  summarizeRejectedPayload,
+} from '@/lib/webhook-guard';
 import type { Json } from '@/lib/database.types';
 
 function safeEqual(a: string, b: string): boolean {
@@ -133,7 +138,8 @@ export async function handleGhlInboundWebhook(
   }
 
   const rawText = await request.text();
-  if (rawText.length > 262_144) {
+  const rawBytes = Buffer.byteLength(rawText, 'utf8');
+  if (rawBytes > MAX_WEBHOOK_BYTES) {
     return NextResponse.json(
       { error: 'Payload demasiado grande (máx. 256 KB)' },
       { status: 413 }
@@ -203,17 +209,19 @@ export async function handleGhlInboundWebhook(
   ).trim();
 
   if (!expectedSecret || !receivedSecret || !safeEqual(receivedSecret, expectedSecret)) {
-    await admin.from('webhook_logs').insert({
-      direction: 'inbound',
-      provider: 'ghl',
-      event_type: 'auth_failed',
-      status: 'failed',
-      http_status: 401,
-      payload: safePayload as Json,
-      error_message: expectedSecret
-        ? 'Secreto GHL inválido'
-        : 'GHL Inbound Secret no configurado en Admin',
-    });
+    if (shouldLogWebhookAuthFailure(request)) {
+      await admin.from('webhook_logs').insert({
+        direction: 'inbound',
+        provider: 'ghl',
+        event_type: 'auth_failed',
+        status: 'failed',
+        http_status: 401,
+        payload: summarizeRejectedPayload(safePayload, rawBytes) as Json,
+        error_message: expectedSecret
+          ? 'Secreto GHL inválido'
+          : 'GHL Inbound Secret no configurado en Admin',
+      });
+    }
     return NextResponse.json({ error: 'Secreto GHL no válido' }, { status: 401 });
   }
 

@@ -750,7 +750,12 @@ export function AdminUsersClient({
       'PnL Total',
       'Win Rate %',
     ];
-    const escCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      const isNumeric = typeof val === 'number' || /^-?\d+(?:\.\d+)?$/.test(str);
+      const safe = !isNumeric && /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const rows = filtered.map((r) =>
       [
         r.fullName,

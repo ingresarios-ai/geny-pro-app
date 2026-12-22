@@ -1271,7 +1271,7 @@ function rmEmbedHtml(url){
   const lm=clean.match(/loom\.com\/share\/([a-zA-Z0-9]+)/);
   if(lm)return `<iframe class="v3-video-frame" src="https://www.loom.com/embed/${lm[1]}" allowfullscreen loading="lazy"></iframe>`;
   if(/\.(mp4|webm|ogg)(\?|$)/i.test(clean))return `<video class="v3-video-frame" src="${esc(clean)}" controls preload="metadata"></video>`;
-  return `<iframe class="v3-video-frame" src="${esc(clean)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
+  return `<iframe class="v3-video-frame" src="${esc(clean)}" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-forms" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen" allowfullscreen loading="lazy"></iframe>`;
 }
 function syncRmModalPortal(html){
   let root=document.getElementById('v3RmModalRoot');

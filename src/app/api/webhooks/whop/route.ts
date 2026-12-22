@@ -3,6 +3,11 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { provisionOrUpdateMember } from '@/lib/provisioning';
 import { resolvePublicAppUrl } from '@/lib/app-url';
+import {
+  MAX_WEBHOOK_BYTES,
+  shouldLogWebhookAuthFailure,
+  summarizeRejectedPayload,
+} from '@/lib/webhook-guard';
 import type { Json } from '@/lib/database.types';
 
 export const maxDuration = 60;
@@ -83,6 +88,13 @@ export async function POST(request: Request) {
   }
 
   const rawBody = await request.text();
+  const rawBytes = Buffer.byteLength(rawBody, 'utf8');
+  if (rawBytes > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: 'Payload demasiado grande (máx. 256 KB)' },
+      { status: 413 }
+    );
+  }
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(rawBody);
@@ -107,17 +119,19 @@ export async function POST(request: Request) {
   ).trim();
 
   if (!verifyWhopRequest(rawBody, request.headers, secret)) {
-    await admin.from('webhook_logs').insert({
-      direction: 'inbound',
-      provider: 'whop',
-      event_type: String(body.action || body.type || 'unknown'),
-      status: 'failed',
-      http_status: 401,
-      payload: body as Json,
-      error_message: secret
-        ? 'Firma de webhook Whop inválida'
-        : 'Whop Webhook Secret no configurado en Admin',
-    });
+    if (shouldLogWebhookAuthFailure(request)) {
+      await admin.from('webhook_logs').insert({
+        direction: 'inbound',
+        provider: 'whop',
+        event_type: String(body.action || body.type || 'unknown'),
+        status: 'failed',
+        http_status: 401,
+        payload: summarizeRejectedPayload(body, rawBytes) as Json,
+        error_message: secret
+          ? 'Firma de webhook Whop inválida'
+          : 'Whop Webhook Secret no configurado en Admin',
+      });
+    }
     return NextResponse.json({ error: 'Firma Whop inválida' }, { status: 401 });
   }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { evaluateMembershipAccess } from '@/lib/membership';
 import { VALID_TOOL_KEYS } from '@/lib/tools';
 
 const VISIT_COOLDOWN_MS = 10 * 60 * 1000;
@@ -25,16 +26,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Herramienta inválida' }, { status: 400 });
     }
 
-    if (tool === 'genychart') {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle();
+    const [{ data: profile }, { data: membership }] = await Promise.all([
+      supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+      supabase
+        .from('memberships')
+        .select('status, source, plan_name, expires_at, grace_until')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ]);
 
-      if (profile?.role !== 'admin') {
-        return NextResponse.json({ error: 'Solo administradores' }, { status: 403 });
-      }
+    if (!evaluateMembershipAccess(profile, membership).allowed) {
+      return NextResponse.json({ error: 'Membresía inactiva' }, { status: 403 });
+    }
+
+    if (tool === 'genychart' && profile?.role !== 'admin') {
+      return NextResponse.json({ error: 'Solo administradores' }, { status: 403 });
     }
 
     // Public client telemetry only records deduplicated visits; real actions are recorded server-side.

@@ -42,6 +42,7 @@ export function isSafePublicHttpsUrl(rawUrl: string): boolean {
     return false;
   }
   if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
   const host = parsed.hostname.toLowerCase();
   if (
     !host ||
@@ -49,11 +50,13 @@ export function isSafePublicHttpsUrl(rawUrl: string): boolean {
     host === 'localhost' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    host.startsWith('[')
+    host.startsWith('[') ||
+    host.startsWith('0x') ||
+    /^\d+$/.test(host)
   ) {
     return false;
   }
-  // Block IPv4 loopback, link-local, 0.0.0.0/8, and RFC1918 private ranges
+  // Block IPv4 loopback, link-local, 0.0.0.0/8, CGNAT, RFC1918 private, benchmark, and multicast/reserved ranges
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     const parts = host.split('.').map(Number);
     if (parts.some((n) => n < 0 || n > 255)) return false;
@@ -62,9 +65,12 @@ export function isSafePublicHttpsUrl(rawUrl: string): boolean {
       a === 0 ||
       a === 10 ||
       a === 127 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19))
     ) {
       return false;
     }

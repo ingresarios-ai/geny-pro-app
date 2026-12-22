@@ -3,6 +3,11 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { provisionOrUpdateMember } from '@/lib/provisioning';
 import { resolvePublicAppUrl } from '@/lib/app-url';
+import {
+  MAX_WEBHOOK_BYTES,
+  shouldLogWebhookAuthFailure,
+  summarizeRejectedPayload,
+} from '@/lib/webhook-guard';
 import type { Json } from '@/lib/database.types';
 
 export const maxDuration = 60;
@@ -24,6 +29,13 @@ export async function POST(request: Request) {
   }
 
   const rawText = await request.text();
+  const rawBytes = Buffer.byteLength(rawText, 'utf8');
+  if (rawBytes > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { error: 'Payload demasiado grande (máx. 256 KB)' },
+      { status: 413 }
+    );
+  }
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(rawText);
@@ -56,17 +68,19 @@ export async function POST(request: Request) {
     'hottok' in body ? { ...body, hottok: '[REDACTED]' } : body;
 
   if (!expectedToken || !receivedToken || !safeEqual(receivedToken, expectedToken)) {
-    await admin.from('webhook_logs').insert({
-      direction: 'inbound',
-      provider: 'hotmart',
-      event_type: String(body.event || 'unknown'),
-      status: 'failed',
-      http_status: 401,
-      payload: safePayload as Json,
-      error_message: expectedToken
-        ? 'X-Hotmart-Hottok inválido'
-        : 'Hotmart Hottok no configurado en Admin',
-    });
+    if (shouldLogWebhookAuthFailure(request)) {
+      await admin.from('webhook_logs').insert({
+        direction: 'inbound',
+        provider: 'hotmart',
+        event_type: String(body.event || 'unknown'),
+        status: 'failed',
+        http_status: 401,
+        payload: summarizeRejectedPayload(safePayload, rawBytes) as Json,
+        error_message: expectedToken
+          ? 'X-Hotmart-Hottok inválido'
+          : 'Hotmart Hottok no configurado en Admin',
+      });
+    }
     return NextResponse.json({ error: 'Token Hottok no válido' }, { status: 401 });
   }
 
