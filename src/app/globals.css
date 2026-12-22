@@ -4519,7 +4519,7 @@ html[data-ui="v3"][data-v3-theme="light"] {
   100% { transform: translate3d(-1%, 1%, 0) scale(1.02); }
 }
 @keyframes v3FadeUp {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
   to { opacity: 1; transform: none; }
 }
 @keyframes v3ModalPop {
@@ -4576,12 +4576,14 @@ html[data-ui="v3"] .v3-guide {
   -webkit-backdrop-filter: var(--v3-glass-blur);
 }
 
-/* Fluid Entrances */
-html[data-ui="v3"] #view > * {
-  animation: v3FadeUp 0.42s var(--v3-ease) both;
+/* Keep frosted sidebar container visible on frame 0 before JS hydrates links */
+html[data-ui="v3"] #v3Sidebar[hidden] {
+  display: flex;
 }
-html[data-ui="v3"] #view > .v3-rm-shell {
-  animation: none;
+
+/* Fluid Entrances (only on real route switches, never on initial paint or clicks inside same view) */
+html[data-ui="v3"] #view[data-anim="1"] > :not(.v3-rm-shell) {
+  animation: v3FadeUp 0.22s var(--v3-ease) both;
 }
 html[data-ui="v3"] .v3-lesson-modal {
   animation: v3ModalPop 0.34s var(--v3-ease) both;
@@ -5153,7 +5155,7 @@ html[data-ui="v3"][data-v3-theme="light"] .modal {
 
 @media (prefers-reduced-motion: reduce) {
   html[data-ui="v3"] body::before,
-  html[data-ui="v3"] #view > *,
+  html[data-ui="v3"] #view[data-anim="1"] > :not(.v3-rm-shell),
   html[data-ui="v3"] .v3-lesson-modal,
   html[data-ui="v3"] .v3-stone-pin,
   html[data-ui="v3"] .v3-road-orb.is-here {

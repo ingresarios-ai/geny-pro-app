@@ -109,6 +109,8 @@ export function V3RetoShell({
       document.documentElement.dataset.v3Theme = storedTheme;
       try {
         localStorage.setItem(`genyUiMode:${userId}`, 'v3');
+        localStorage.setItem('genyUiLastMode', 'v3');
+        localStorage.setItem('genyV3LastTheme', storedTheme);
       } catch {
         // ignore storage errors
       }
@@ -117,12 +119,13 @@ export function V3RetoShell({
       delete document.documentElement.dataset.v3Theme;
       if (effectiveMode === 'classic' || effectiveMode === 'guided') {
         document.documentElement.dataset.ui = effectiveMode;
+        try {
+          localStorage.setItem('genyUiLastMode', effectiveMode);
+        } catch {
+          // ignore storage errors
+        }
       }
     }
-
-    return () => {
-      delete document.documentElement.dataset.v3Theme;
-    };
   }, [userId, isStaff, initialUiMode]);
 
   useEffect(() => {
@@ -140,6 +143,7 @@ export function V3RetoShell({
     document.documentElement.dataset.v3Theme = next;
     try {
       localStorage.setItem(`genyV3Theme:${userId}`, next);
+      localStorage.setItem('genyV3LastTheme', next);
     } catch {
       // ignore
     }
@@ -148,6 +152,7 @@ export function V3RetoShell({
   function switchBackTo(mode: 'guided' | 'classic') {
     try {
       localStorage.setItem(`genyUiMode:${userId}`, mode);
+      localStorage.setItem('genyUiLastMode', mode);
     } catch {
       // ignore
     }
@@ -157,6 +162,12 @@ export function V3RetoShell({
   }
 
   async function handleSignOut() {
+    try {
+      localStorage.removeItem('genyUiLastMode');
+      localStorage.removeItem('genyV3LastTheme');
+    } catch {
+      // ignore
+    }
     const supabase = createClient();
     await supabase.auth.signOut();
     window.location.href = '/login';

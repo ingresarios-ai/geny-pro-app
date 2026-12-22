@@ -182,7 +182,7 @@ const lsUi=(()=>{try{const v=localStorage.getItem(UI_KEY);return (v==='classic'|
 let uiMode=lsUi||S.uiMode||'guided';
 if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='guided';
 if(uiMode==='v3'&&!canUseV3())uiMode='guided';
-try{localStorage.setItem(UI_KEY,uiMode)}catch(e){}
+try{localStorage.setItem(UI_KEY,uiMode);localStorage.setItem('genyUiLastMode',uiMode);}catch(e){}
 if(S.uiMode!==uiMode)S.uiMode=uiMode;
 let previewForceSave=false;
 if(canUseV3()){
@@ -191,6 +191,7 @@ if(canUseV3()){
     if(qs.get('preview')==='v3'){
       uiMode='v3';
       localStorage.setItem(UI_KEY,'v3');
+      localStorage.setItem('genyUiLastMode','v3');
       S.uiMode='v3';
       localStorage.setItem(LS_KEY,JSON.stringify(S));
       previewForceSave=true;
@@ -205,6 +206,7 @@ else if(!S.avatar)S.avatar='estratega';
 if(typeof BOOT.rankingAlias==='string')S.alias=BOOT.rankingAlias;
 let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return null}})()||'dark';
 if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='dark';
+try{localStorage.setItem('genyV3LastTheme',v3Theme);}catch(e){}
 let v3CalYear=new Date().getFullYear();
 let v3CalMonth=new Date().getMonth();
 let RM={loaded:false,loading:false,err:'',data:null,selectedLessonId:null,simChoice:null,simFeedback:null,lastReward:null,gradModal:false,profileChoice:BOOT.learningPath||null,modalOpen:false,avatarModalOpen:false,badgesModalOpen:false,didAutoScroll:false,onboardStep:(BOOT.rankingAlias?2:1),avatarCat:'all',draftAvatar:null,draftAlias:null,savingIdentity:false};
@@ -764,7 +766,7 @@ function toggleV3Drawer(){
 }
 function toggleV3Theme(){
   v3Theme=v3Theme==='dark'?'light':'dark';
-  try{localStorage.setItem(V3_THEME_KEY,v3Theme)}catch(e){}
+  try{localStorage.setItem(V3_THEME_KEY,v3Theme);localStorage.setItem('genyV3LastTheme',v3Theme);}catch(e){}
   syncUiModeAttr();
   render();
 }
@@ -785,7 +787,7 @@ function setUiMode(m){
   const next=m==='classic'?'classic':(m==='v3'&&canUseV3())?'v3':'guided';
   if(next===uiMode)return;
   uiMode=next;
-  try{localStorage.setItem(UI_KEY,uiMode)}catch(e){}
+  try{localStorage.setItem(UI_KEY,uiMode);localStorage.setItem('genyUiLastMode',uiMode);}catch(e){}
   S.uiMode=uiMode;
   if(uiMode==='classic'&&$('#genyDrawer')?.open)closeGenyDrawer?.(true);
   closeV3Drawer();
@@ -922,10 +924,13 @@ function renderV3Sidebar(active){
     </div>`;
 }
 
+let lastRenderedRoute=null;
 function render(){
   const tabsEl=$('#tabs'),viewEl=$('#view');
   if(!tabsEl||!viewEl)return;
   const r=route();
+  viewEl.dataset.anim=(lastRenderedRoute!==null&&lastRenderedRoute!==r)?'1':'0';
+  lastRenderedRoute=r;
   if(r==='reto21'){window.location.replace('/reto21');return}
   if(r!=='genychart')trackToolUsage(r,'visit');
   syncUiModeAttr();

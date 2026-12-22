@@ -35,13 +35,22 @@ export const viewport: Viewport = {
   themeColor: '#070A0E',
 };
 
+const UI_BOOT_SCRIPT = `(function(){try{var p=location.pathname||'/';if(p!=='/'&&p!=='/reto21'&&p.indexOf('/reto21/')!==0)return;var m=localStorage.getItem('genyUiLastMode');if(!m){for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('genyUiMode:')===0){m=localStorage.getItem(k);break;}}}if(m==='classic'||m==='guided'||m==='v3'){document.documentElement.dataset.ui=m;}if(m==='v3'){var t=localStorage.getItem('genyV3LastTheme');if(!t){for(var j=0;j<localStorage.length;j++){var k2=localStorage.key(j);if(k2&&k2.indexOf('genyV3Theme:')===0){t=localStorage.getItem(k2);break;}}}document.documentElement.dataset.v3Theme=(t==='light'?'light':'dark');}}catch(_){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${syne.variable} ${dmSans.variable} ${dmMono.variable}`}>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className={`${syne.variable} ${dmSans.variable} ${dmMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: UI_BOOT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

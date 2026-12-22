@@ -68,6 +68,12 @@ export function GenyProApp({
 }: GenyProAppProps) {
   useEffect(() => {
     window.__GENY_SIGNOUT__ = async () => {
+      try {
+        localStorage.removeItem('genyUiLastMode');
+        localStorage.removeItem('genyV3LastTheme');
+      } catch {
+        // ignore storage errors
+      }
       const supabase = createClient();
       await supabase.auth.signOut();
       window.location.href = '/login';
@@ -328,7 +334,7 @@ export function GenyProApp({
         strategy="afterInteractive"
       />
       <Script
-        src="/geny-engine.js?v=20261222o"
+        src="/geny-engine.js?v=20261222p"
         strategy="afterInteractive"
         onReady={() => {
           if (typeof window.bootGenyPro === 'function') {
