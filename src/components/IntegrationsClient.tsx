@@ -1360,7 +1360,7 @@ export function IntegrationsClient({
             {genychartStatus?.sync ? (
               <div
                 style={{
-                  background: '#070A0E',
+                  background: 'var(--panel2)',
                   border: '1px solid var(--line)',
                   borderRadius: 10,
                   padding: '10px 12px',
@@ -1717,7 +1717,7 @@ export function IntegrationsClient({
             <pre
               className="num"
               style={{
-                background: '#070A0E',
+                background: 'var(--panel2)',
                 border: '1px solid var(--line)',
                 borderRadius: 8,
                 padding: 12,
@@ -1736,7 +1736,7 @@ export function IntegrationsClient({
                 <pre
                   className="num"
                   style={{
-                    background: '#070A0E',
+                    background: 'var(--panel2)',
                     border: '1px solid var(--line)',
                     borderRadius: 8,
                     padding: 10,

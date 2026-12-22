@@ -165,6 +165,13 @@ export function AdminShell({
   const [simulating, setSimulating] = useState(false);
   const initial = (userName || userEmail || 'A').trim().charAt(0).toUpperCase() || 'A';
 
+  useEffect(() => {
+    document.documentElement.dataset.adminTheme = 'editorial';
+    return () => {
+      delete document.documentElement.dataset.adminTheme;
+    };
+  }, []);
+
   async function handleSimulateStudent() {
     if (simulating) return;
     setSimulating(true);
@@ -234,6 +241,11 @@ export function AdminShell({
           </button>
         </div>
 
+        <div className="adm-mode-banner" role="status">
+          <span className="adm-mode-dot" aria-hidden="true" />
+          <span>MODO ADMIN · PANEL DE CONTROL</span>
+        </div>
+
         <Suspense fallback={null}>
           <AdminSidebarNav isAdmin={isAdmin} onNavigate={() => setMobileOpen(false)} />
         </Suspense>
@@ -258,8 +270,8 @@ export function AdminShell({
 
           <button
             type="button"
-            className="btn sm ghost"
-            style={{ width: '100%', borderColor: 'rgba(140,255,46,0.35)', color: 'var(--lime)' }}
+            className="btn sm ghost adm-sim-btn"
+            style={{ width: '100%' }}
             onClick={handleSimulateStudent}
             disabled={simulating}
             title="Reinicia solo tu perfil de prueba (sin afectar alumnos) para volver a elegir Novato o Avanzado"

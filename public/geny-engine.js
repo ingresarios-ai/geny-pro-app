@@ -204,8 +204,8 @@ if(canUseV3()){
 if(BOOT.avatarId)S.avatar=BOOT.avatarId;
 else if(!S.avatar)S.avatar='estratega';
 if(typeof BOOT.rankingAlias==='string')S.alias=BOOT.rankingAlias;
-let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return null}})()||'dark';
-if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='dark';
+let v3Theme=(()=>{try{return localStorage.getItem(V3_THEME_KEY)}catch(e){return null}})()||'light';
+if(v3Theme!=='light'&&v3Theme!=='dark')v3Theme='light';
 try{localStorage.setItem('genyV3LastTheme',v3Theme);}catch(e){}
 let v3CalYear=new Date().getFullYear();
 let v3CalMonth=new Date().getMonth();
@@ -909,7 +909,7 @@ function renderV3Sidebar(active){
       <p>Disciplina hoy.<br>Libertad mañana.<br>Consistencia siempre.</p>
     </div>
     <div class="v3-side-foot">
-      ${isStaff?`<a href="/admin" class="v3-admin-link">${ic('clip')}<span>Panel Admin</span></a>`:''}
+      ${isStaff?`<a href="/admin" class="v3-admin-link">Panel Admin</a>`:''}
       <div class="v3-user-card">
         <div class="v3-user-av" aria-hidden="true">${v3AvatarSvg(S.avatar)}</div>
         <div class="v3-user-meta">

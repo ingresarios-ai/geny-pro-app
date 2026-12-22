@@ -14,7 +14,6 @@ import {
   Moon,
   PlayCircle,
   Radar,
-  ShieldCheck,
   Sparkles,
   Sun,
   Target,
@@ -83,12 +82,12 @@ export function V3RetoShell({
 }: V3RetoShellProps) {
   const isStaff = role === 'admin' || role === 'mentor';
   const [isV3, setIsV3] = useState<boolean>(isStaff && initialUiMode === 'v3');
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     let localMode: string | null = null;
-    let storedTheme: 'light' | 'dark' = 'dark';
+    let storedTheme: 'light' | 'dark' = 'light';
     try {
       localMode = localStorage.getItem(`genyUiMode:${userId}`);
       const t = localStorage.getItem(`genyV3Theme:${userId}`);
@@ -271,8 +270,7 @@ export function V3RetoShell({
         <div className="v3-side-foot">
           {isStaff ? (
             <a href="/admin" className="v3-admin-link">
-              <ShieldCheck size={15} />
-              <span>Panel Admin</span>
+              Panel Admin
             </a>
           ) : null}
           <div className="v3-user-card">
