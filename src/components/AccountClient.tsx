@@ -513,6 +513,7 @@ export function AccountClient(props: AccountClientProps) {
                       ))}
                     </optgroup>
                   </select>
+                  <small>Se usa para sincronizar tu código de área.</small>
                 </label>
 
                 <div className="acc-field">

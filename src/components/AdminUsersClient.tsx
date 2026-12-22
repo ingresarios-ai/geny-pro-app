@@ -14,6 +14,14 @@ import {
   todayDateInput,
 } from '@/lib/membership';
 import {
+  DIAL_CODE_OPTIONS,
+  FEATURED_COUNTRIES,
+  OTHER_COUNTRIES,
+  normalizePhoneNumber,
+  resolveCountry,
+  splitNormalizedPhone,
+} from '@/lib/countries';
+import {
   UserPlus,
   Download,
   Upload,
@@ -302,24 +310,6 @@ export interface AdminUserRecord {
   winRate: number;
 }
 
-const COUNTRIES = [
-  'Colombia',
-  'México',
-  'Estados Unidos',
-  'Argentina',
-  'Chile',
-  'Perú',
-  'Ecuador',
-  'España',
-  'Costa Rica',
-  'Panamá',
-  'República Dominicana',
-  'Guatemala',
-  'Uruguay',
-  'Bolivia',
-  'Otro',
-];
-
 export function AdminUsersClient({
   initialRecords,
   isAdmin,
@@ -360,16 +350,18 @@ export function AdminUsersClient({
   const [planFilter, setPlanFilter] = useState('all');
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [csvText, setCsvText] = useState('');
 
-  // New user form state
+  // New user form state (no geolocation in Admin)
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newPhone, setNewPhone] = useState('');
+  const [newPhoneDial, setNewPhoneDial] = useState('');
+  const [newPhoneLocal, setNewPhoneLocal] = useState('');
   const [newCountry, setNewCountry] = useState('');
   const [newRole, setNewRole] = useState<'student' | 'mentor' | 'admin'>('student');
   const [newSource, setNewSource] = useState<'manual' | 'hotmart' | 'whop' | 'ghl'>('manual');
@@ -436,10 +428,35 @@ export function AdminUsersClient({
     });
   }, [initialRecords, query, statusFilter, sourceFilter, stageFilter, planFilter, planChoices]);
 
+  function handleNewCountryChange(nextCountryName: string) {
+    const prevCountry = resolveCountry(newCountry);
+    const nextCountry = resolveCountry(nextCountryName);
+    setNewCountry(nextCountryName);
+    if (nextCountry && (!newPhoneDial || !newPhoneLocal || newPhoneDial === prevCountry?.dialCode)) {
+      setNewPhoneDial(nextCountry.dialCode);
+    }
+  }
+
+  function handleNewPhoneInput(raw: string) {
+    if (raw.trim().startsWith('+') || raw.trim().startsWith('00')) {
+      const parsed = splitNormalizedPhone(raw, newPhoneDial);
+      if (parsed.dialCode) setNewPhoneDial(parsed.dialCode);
+      setNewPhoneLocal(parsed.localNumber.slice(0, 15));
+      return;
+    }
+    setNewPhoneLocal(raw.replace(/\D/g, '').slice(0, 15));
+  }
+
   async function handleCreateUser(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setCreateError('');
     if (newStartsAt && newExpires && newExpires < newStartsAt) {
-      setErrorMsg('La fecha de baja no puede ser anterior a la fecha de alta.');
+      setCreateError('La fecha de baja no puede ser anterior a la fecha de alta.');
+      return;
+    }
+    const normalizedPhone = normalizePhoneNumber(newPhoneDial, newPhoneLocal);
+    if (!normalizedPhone.ok) {
+      setCreateError(normalizedPhone.error);
       return;
     }
     setBusy(true);
@@ -453,7 +470,7 @@ export function AdminUsersClient({
         body: JSON.stringify({
           fullName: newName,
           email: newEmail,
-          phone: newPhone,
+          phone: normalizedPhone.value,
           country: newCountry,
           role: newRole,
           status: 'active',
@@ -467,16 +484,19 @@ export function AdminUsersClient({
       });
       const data = await res.json();
       if (!res.ok || data.results?.[0]?.ok === false) {
-        setErrorMsg(data.error || data.results?.[0]?.error || 'No se pudo dar de alta al usuario.');
+        setCreateError(data.error || data.results?.[0]?.error || 'No se pudo dar de alta al usuario.');
         setBusy(false);
         return;
       }
 
       const r0 = data.results?.[0];
       setCreateOpen(false);
+      setCreateError('');
       setNewName('');
       setNewEmail('');
-      setNewPhone('');
+      setNewPhoneDial('');
+      setNewPhoneLocal('');
+      setNewCountry('');
       const today = todayDateInput();
       setNewStartsAt(today);
       setNewExpires(addOneYearDateInput(today));
@@ -488,7 +508,7 @@ export function AdminUsersClient({
       );
       router.refresh();
     } catch {
-      setErrorMsg('Error de red al crear el usuario.');
+      setCreateError('Error de red al crear el usuario.');
     } finally {
       setBusy(false);
     }
@@ -803,6 +823,7 @@ export function AdminUsersClient({
                   const today = todayDateInput();
                   setNewStartsAt(today);
                   setNewExpires(addOneYearDateInput(today));
+                  setCreateError('');
                   setCreateOpen(true);
                 }}
               >
@@ -1058,10 +1079,18 @@ export function AdminUsersClient({
       {/* Modal: Alta individual */}
       <NativeDialog
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setCreateOpen(false);
+          setCreateError('');
+        }}
         title="Dar de alta alumno o miembro del equipo"
       >
         <form className="f" onSubmit={handleCreateUser}>
+          {createError ? (
+            <p className="r21alert" style={{ margin: 0 }}>
+              {createError}
+            </p>
+          ) : null}
           <label htmlFor="adm-new-name">
             Nombre completo
             <input
@@ -1091,32 +1120,59 @@ export function AdminUsersClient({
           </label>
 
           <div className="r2">
-            <label htmlFor="adm-new-phone">
-              WhatsApp (opcional)
-              <input
-                id="adm-new-phone"
-                name="phone"
-                type="tel"
-                value={newPhone}
-                onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="+57 300 000 0000"
-              />
-            </label>
-            <label htmlFor="adm-new-country">
-              País
+            <div className="adm-field">
+              <label htmlFor="adm-new-country">País</label>
               <select
                 id="adm-new-country"
                 value={newCountry}
-                onChange={(e) => setNewCountry(e.target.value)}
+                onChange={(e) => handleNewCountryChange(e.target.value)}
               >
                 <option value="">Elige…</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                <optgroup label="Países principales">
+                  {FEATURED_COUNTRIES.map((c) => (
+                    <option key={c.iso2} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Otros países">
+                  {OTHER_COUNTRIES.map((c) => (
+                    <option key={c.iso2} value={c.name}>
+                      {c.flag} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
-            </label>
+            </div>
+
+            <div className="adm-field">
+              <label htmlFor="adm-new-phone">WhatsApp (opcional)</label>
+              <div className="adm-phone-row">
+                <select
+                  id="adm-new-phone-dial"
+                  aria-label="Código de área (lada)"
+                  value={newPhoneDial}
+                  onChange={(e) => setNewPhoneDial(e.target.value)}
+                >
+                  <option value="">Lada…</option>
+                  {DIAL_CODE_OPTIONS.map((opt) => (
+                    <option key={opt.dialCode} value={opt.dialCode} title={opt.label}>
+                      {opt.shortLabel}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="adm-new-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  value={newPhoneLocal}
+                  onChange={(e) => handleNewPhoneInput(e.target.value)}
+                  maxLength={25}
+                  placeholder="Solo dígitos"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="r2">
@@ -1215,7 +1271,14 @@ export function AdminUsersClient({
           </label>
 
           <div className="inline" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
-            <button type="button" className="btn sm ghost" onClick={() => setCreateOpen(false)}>
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => {
+                setCreateOpen(false);
+                setCreateError('');
+              }}
+            >
               Cancelar
             </button>
             <button type="submit" className="btn sm" disabled={busy}>

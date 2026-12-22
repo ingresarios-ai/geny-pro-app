@@ -344,16 +344,25 @@
 .acc-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 13px;
+  gap: 14px 16px;
+  align-items: start;
 }
 
 .acc-field {
   display: grid;
-  gap: 5px;
+  align-content: start;
+  gap: 6px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
   min-width: 0;
+}
+
+.acc-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.25;
 }
 
 .acc-field.span-2 {
@@ -363,7 +372,9 @@
 .acc-field input,
 .acc-field select {
   width: 100%;
-  padding: 10px 12px;
+  height: 42px;
+  padding: 0 12px;
+  line-height: 1.2;
   border-radius: 11px;
   border: 1px solid var(--line);
   background: var(--panel2);
@@ -385,12 +396,13 @@
 
 .acc-phone-row {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 106px minmax(0, 1fr);
   gap: 8px;
+  align-items: center;
 }
 
 .acc-phone-row select {
-  padding-inline: 8px;
+  padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
 

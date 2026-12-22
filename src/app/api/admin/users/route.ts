@@ -2,7 +2,30 @@ import { NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { provisionOrUpdateMember } from '@/lib/provisioning';
 import { resolvePublicAppUrl } from '@/lib/app-url';
+import {
+  normalizePhoneNumber,
+  resolveCountry,
+  splitNormalizedPhone,
+} from '@/lib/countries';
 import type { Database } from '@/lib/database.types';
+
+function normalizeAdminCountry(raw?: string): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  return resolveCountry(clean)?.name || clean;
+}
+
+function normalizeAdminPhone(raw?: string, countryName?: string): string {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  if (clean.startsWith('+') || clean.startsWith('00')) {
+    const fallbackDial = resolveCountry(countryName)?.dialCode || '';
+    const parsed = splitNormalizedPhone(clean, fallbackDial);
+    const norm = normalizePhoneNumber(parsed.dialCode, parsed.localNumber);
+    if (norm.ok) return norm.value;
+  }
+  return clean;
+}
 
 export const maxDuration = 60;
 
@@ -107,11 +130,14 @@ export async function POST(request: Request) {
       continue;
     }
 
+    const normalizedCountry = normalizeAdminCountry(item.country);
+    const normalizedPhone = normalizeAdminPhone(item.phone, normalizedCountry);
+
     const res = await provisionOrUpdateMember(db, adminClient, settings, {
       email,
       fullName: item.fullName,
-      phone: item.phone,
-      country: item.country,
+      phone: normalizedPhone,
+      country: normalizedCountry,
       role: item.role || 'student',
       status: item.status || 'active',
       source: item.source || 'manual',
@@ -338,8 +364,10 @@ export async function PATCH(request: Request) {
   const profilePatch: Database['public']['Tables']['profiles']['Update'] = {};
   if (wantsEmailChange) profilePatch.email = normalizedNewEmail;
   if (body.fullName !== undefined) profilePatch.full_name = body.fullName.trim() || 'Trader';
-  if (body.phone !== undefined) profilePatch.phone = body.phone.trim();
-  if (body.country !== undefined) profilePatch.country = body.country.trim();
+  if (body.country !== undefined) profilePatch.country = normalizeAdminCountry(body.country);
+  if (body.phone !== undefined) {
+    profilePatch.phone = normalizeAdminPhone(body.phone, profilePatch.country ?? body.country);
+  }
   if (body.role) profilePatch.role = body.role;
   if (body.dailyAiLimitOverride !== undefined) {
     profilePatch.daily_ai_limit_override = body.dailyAiLimitOverride;

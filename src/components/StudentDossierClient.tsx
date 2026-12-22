@@ -20,6 +20,14 @@ import {
   resolvePlanTier,
 } from '@/lib/membership';
 import {
+  DIAL_CODE_OPTIONS,
+  FEATURED_COUNTRIES,
+  OTHER_COUNTRIES,
+  normalizePhoneNumber,
+  resolveCountry,
+  splitNormalizedPhone,
+} from '@/lib/countries';
+import {
   ArrowLeft,
   MessageCircle,
   Send,
@@ -118,11 +126,20 @@ export function StudentDossierClient({
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Editable membership & account state
+  // Editable membership & account state (no geolocation in Admin)
+  const savedCountryMatch = resolveCountry(profile.country);
+  const legacyCountry =
+    !savedCountryMatch && profile.country.trim() ? profile.country.trim() : '';
+  const initialPhoneParts = splitNormalizedPhone(
+    profile.phone,
+    savedCountryMatch?.dialCode || ''
+  );
+
   const [fullName, setFullName] = useState(profile.full_name);
   const [email, setEmail] = useState(profile.email);
-  const [phone, setPhone] = useState(profile.phone);
-  const [country, setCountry] = useState(profile.country);
+  const [country, setCountry] = useState(savedCountryMatch?.name || profile.country || '');
+  const [phoneDial, setPhoneDial] = useState(initialPhoneParts.dialCode);
+  const [phoneLocal, setPhoneLocal] = useState(initialPhoneParts.localNumber);
   const [role, setRole] = useState(profile.role);
   const [aiLimit, setAiLimit] = useState(
     profile.daily_ai_limit_override != null ? String(profile.daily_ai_limit_override) : ''
@@ -182,7 +199,30 @@ export function StudentDossierClient({
     });
   });
 
-  const cleanWhatsapp = phone.replace(/[^\d]/g, '');
+  const cleanWhatsapp =
+    phoneLocal.replace(/\D/g, '').length >= 6
+      ? `${phoneDial || ''}${phoneLocal}`.replace(/[^\d]/g, '')
+      : '';
+
+  function handleCountryChange(nextCountryName: string) {
+    const prevCountry = resolveCountry(country);
+    const nextCountry = resolveCountry(nextCountryName);
+    setCountry(nextCountryName);
+    if (nextCountry && (!phoneDial || !phoneLocal || phoneDial === prevCountry?.dialCode)) {
+      setPhoneDial(nextCountry.dialCode);
+    }
+  }
+
+  function handlePhoneInput(raw: string) {
+    if (raw.trim().startsWith('+') || raw.trim().startsWith('00')) {
+      const parsed = splitNormalizedPhone(raw, phoneDial);
+      if (parsed.dialCode) setPhoneDial(parsed.dialCode);
+      setPhoneLocal(parsed.localNumber.slice(0, 15));
+      return;
+    }
+    setPhoneLocal(raw.replace(/\D/g, '').slice(0, 15));
+  }
+
   const effectiveStatus = resolveEffectiveMembershipStatus(
     status,
     role,
@@ -193,6 +233,11 @@ export function StudentDossierClient({
     e.preventDefault();
     if (startsAt && expiresAt && expiresAt < startsAt) {
       setErrorMsg('La fecha de baja no puede ser anterior a la fecha de alta.');
+      return;
+    }
+    const normalizedPhone = normalizePhoneNumber(phoneDial, phoneLocal);
+    if (!normalizedPhone.ok) {
+      setErrorMsg(normalizedPhone.error);
       return;
     }
     setBusy(true);
@@ -207,7 +252,7 @@ export function StudentDossierClient({
           userId: profile.id,
           fullName,
           email: email !== profile.email ? email : undefined,
-          phone,
+          phone: normalizedPhone.value,
           country,
           role,
           dailyAiLimitOverride: aiLimit === '' ? null : Number(aiLimit),
@@ -512,23 +557,67 @@ export function StudentDossierClient({
             </div>
 
             <div className="r2">
-              <label>
-                WhatsApp
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={!isAdmin}
-                />
-              </label>
-              <label>
-                País
-                <input
+              <div className="adm-field">
+                <label htmlFor="dossier-country">País</label>
+                <select
+                  id="dossier-country"
                   value={country}
-                  onChange={(e) => setCountry(e.target.value)}
+                  onChange={(e) => handleCountryChange(e.target.value)}
                   disabled={!isAdmin}
-                />
-              </label>
+                >
+                  <option value="">Selecciona país…</option>
+                  {legacyCountry ? (
+                    <option value={legacyCountry}>{legacyCountry} (valor previo)</option>
+                  ) : null}
+                  <optgroup label="Países principales">
+                    {FEATURED_COUNTRIES.map((c) => (
+                      <option key={c.iso2} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Otros países">
+                    {OTHER_COUNTRIES.map((c) => (
+                      <option key={c.iso2} value={c.name}>
+                        {c.flag} {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+
+              <div className="adm-field">
+                <label htmlFor="dossier-phone-local">WhatsApp</label>
+                <div className="adm-phone-row">
+                  <select
+                    id="dossier-phone-dial"
+                    aria-label="Código de área (lada)"
+                    value={phoneDial}
+                    onChange={(e) => setPhoneDial(e.target.value)}
+                    disabled={!isAdmin}
+                  >
+                    <option value="">Lada…</option>
+                    {DIAL_CODE_OPTIONS.map((opt) => (
+                      <option key={opt.dialCode} value={opt.dialCode} title={opt.label}>
+                        {opt.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    id="dossier-phone-local"
+                    type="tel"
+                    inputMode="numeric"
+                    value={phoneLocal}
+                    onChange={(e) => handlePhoneInput(e.target.value)}
+                    maxLength={25}
+                    placeholder="Solo dígitos"
+                    disabled={!isAdmin}
+                  />
+                </div>
+                {phoneDial && phoneLocal ? (
+                  <small className="num">Normalizado: {phoneDial} {phoneLocal}</small>
+                ) : null}
+              </div>
             </div>
 
             <div className="r2">
@@ -575,7 +664,7 @@ export function StudentDossierClient({
                 />
               </label>
 
-              <div style={{ display: 'grid', gap: 5, alignContent: 'start' }}>
+              <div className="adm-field">
                 <div
                   style={{
                     display: 'flex',
@@ -584,8 +673,8 @@ export function StudentDossierClient({
                     gap: 8,
                   }}
                 >
-                  <label htmlFor="dossier-expires-at">
-                    Fecha de baja (vacío = sin límite)
+                  <label htmlFor="dossier-expires-at" style={{ whiteSpace: 'nowrap' }}>
+                    Fecha de baja
                   </label>
                   {isAdmin && startsAt ? (
                     <button
@@ -597,7 +686,7 @@ export function StudentDossierClient({
                         border: 0,
                         padding: 0,
                         color: 'var(--lime)',
-                        fontSize: 12,
+                        fontSize: 11.5,
                         textDecoration: 'underline',
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
@@ -613,7 +702,9 @@ export function StudentDossierClient({
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   disabled={!isAdmin}
+                  title="Déjalo vacío para acceso sin límite"
                 />
+                <small>Vacío = sin límite</small>
               </div>
             </div>
 
