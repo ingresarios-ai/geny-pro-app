@@ -881,9 +881,10 @@ function renderV3Sidebar(active){
   if(!sb)return;
   const isStaff=BOOT.role==='admin'||BOOT.role==='mentor';
   const initial=(S.nombre||BOOT.firstName||BOOT.email||'G').trim().charAt(0).toUpperCase()||'G';
-  const groupsHtml=V3_GROUPS.map(grp=>{
+  const groupsHtml=V3_GROUPS.map((grp,gIdx)=>{
     const items=canUseGenyChart()?grp.items:grp.items.filter(([k])=>k!=='genychart');
-    return `<div class="v3-side-group"><div class="v3-side-lbl">${esc(grp.label)}</div><nav class="v3-side-nav" aria-label="${esc(grp.label)}">${items.map(([k,lbl,ico])=>{
+    const catKey=gIdx===0?'ruta':gIdx===1?'trading':'finanzas';
+    return `<div class="v3-side-group" data-cat="${catKey}"><div class="v3-side-lbl">${esc(grp.label)}</div><nav class="v3-side-nav" aria-label="${esc(grp.label)}">${items.map(([k,lbl,ico])=>{
       const allowed=canUseTool(k);
       return `<button type="button" data-go="${k}" ${k===active?'aria-current="page"':''} class="${allowed?'':'is-locked'}">${ic(ico)}<span>${esc(lbl)}</span>${!allowed?ic('lock','v3-lock-ic',2):''}</button>`;
     }).join('')}</nav></div>`;
@@ -1426,7 +1427,7 @@ function rmView(){
       if(it.kind==='milestone'){
         const statusTxt=it.completed?' · ✓':it.lockedByPlan?' · 🔒 Plan superior':it.lockedByOrder?' · 🔒':'';
         const cls=['v3-road-milestone',it.completed?'is-done':'',it.lockedByPlan||it.lockedByOrder?'is-locked':''].filter(Boolean).join(' ');
-        return `<div class="${cls}" style="top:${it.y}px"><span class="v3-road-ms-pill">MÓDULO ${it.idx+1} · ${esc(it.title)}${statusTxt}</span></div>`;
+        return `<div class="${cls}" data-mod="${it.idx%4}" style="top:${it.y}px"><span class="v3-road-ms-pill">MÓDULO ${it.idx+1} · ${esc(it.title)}${statusTxt}</span></div>`;
       }
       const l=it.lesson;
       const sideCls=it.xPct<=50?'side-r':'side-l';
@@ -1830,7 +1831,7 @@ function inicioV3(){
     </section>
 
     <section class="v3-bento-3">
-      <div class="v3-card v3-tracker">
+      <div class="v3-card v3-tracker is-ruta">
         <div class="v3-card-head"><h2>Mapa de Ruta</h2><span class="v3-card-sub">NV ${rmData?.gamification?.level||1} · ${rmData?.gamification?.xp||0} XP</span></div>
         <div class="v3-tracker-flex">
           <div class="v3-ring-lg">${v3MiniRingSvg(rmPct)}<strong>${rmPct}%</strong></div>
@@ -1842,7 +1843,7 @@ function inicioV3(){
         </div>
       </div>
 
-      <div class="v3-card v3-tracker">
+      <div class="v3-card v3-tracker is-habits">
         <div class="v3-card-head"><h2>Hábitos Semanales</h2><button type="button" class="v3-link-btn" data-go="mentalidad">Check-in →</button></div>
         <div class="v3-hmat">
           <div class="v3-hmat-h"><span></span>${weekDays.map(w=>`<small>${w.lbl}</small>`).join('')}</div>
@@ -1850,7 +1851,7 @@ function inicioV3(){
         </div>
       </div>
 
-      <div class="v3-card v3-tracker">
+      <div class="v3-card v3-tracker is-trading">
         <div class="v3-card-head"><h2>Disciplina Trading</h2><button type="button" class="v3-link-btn" data-go="trading">Bitácora →</button></div>
         <div class="v3-tracker-flex">
           <div class="v3-ring-lg">${v3MiniRingSvg(t.plan*100)}<strong>${(t.plan*100).toFixed(0)}%</strong></div>
