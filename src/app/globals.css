@@ -4888,19 +4888,32 @@ html[data-ui="v3"][data-v3-theme="dark"] .v3-hmat-r i.on {
 }
 
 /* Editorial Buttons */
-html[data-ui="v3"] .btn {
+html[data-ui="v3"] .btn,
+html[data-ui="v3"][data-v3-theme="light"] .btn:not(.ghost):not(.danger) {
   background: var(--lime-fill);
   color: #11110e;
   font-weight: 700;
   letter-spacing: -0.025em;
   border-radius: 10px;
   border: 1px solid transparent;
-  box-shadow: 0 2px 1px rgba(122, 130, 0, 0.12);
+  box-shadow: 0 2px 1px rgba(122, 130, 0, 0.14);
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
-html[data-ui="v3"] .btn:hover:not(:disabled) {
+html[data-ui="v3"] .btn:hover:not(:disabled),
+html[data-ui="v3"][data-v3-theme="light"] .btn:not(.ghost):not(.danger):hover:not(:disabled) {
   background: #badb00;
+  color: #11110e;
   filter: none;
+}
+html[data-ui="v3"][data-v3-theme="light"] .msgs .msg.u {
+  background: #eff4c8;
+  color: #151511;
+  border-color: #cbed00;
+}
+html[data-ui="v3"][data-v3-theme="light"] .msgs .msg.b {
+  background: #f4f2e8;
+  color: #151511;
+  border-color: #e4e1d6;
 }
 html[data-ui="v3"] .btn:active:not(:disabled) {
   transform: scale(0.987);
@@ -4971,22 +4984,39 @@ html[data-ui="v3"][data-v3-theme="dark"] .v3-xp-pill {
   border-color: rgba(203, 237, 0, 0.45);
   color: #cbed00;
 }
-html[data-ui="v3"] .v3-xp-bar {
+html[data-ui="v3"] .v3-rm-avedit {
+  background: #cbed00;
+  color: #11110e;
+}
+html[data-ui="v3"] .v3-rm-bar.is-sticky,
+html[data-ui="v3"][data-v3-theme="light"] .v3-rm-bar.is-sticky {
+  background: rgba(255, 254, 250, 0.94);
+  border-color: var(--line);
+}
+html[data-ui="v3"][data-v3-theme="dark"] .v3-rm-bar.is-sticky {
+  background: rgba(25, 25, 20, 0.94);
+}
+html[data-ui="v3"] .v3-xp-bar,
+html[data-ui="v3"][data-v3-theme="light"] .v3-xp-bar {
   background: #e8e6dd;
 }
 html[data-ui="v3"] .v3-xp-bar i {
-  background: #889331;
-  box-shadow: none;
+  background: #cbed00;
+  box-shadow: inset 0 0 0 1px rgba(152, 178, 17, 0.45);
 }
 html[data-ui="v3"][data-v3-theme="dark"] .v3-xp-bar i {
   background: #cbed00;
+  box-shadow: none;
 }
-html[data-ui="v3"] .v3-road-board {
+html[data-ui="v3"] .v3-road-board,
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-board {
+  --v3-road-base: #d4d1c2;
   background-color: #fbfaf3;
   background-image: radial-gradient(#dcd9cc 1px, transparent 1px);
   background-size: 26px 26px;
 }
 html[data-ui="v3"][data-v3-theme="dark"] .v3-road-board {
+  --v3-road-base: rgba(255, 254, 250, 0.16);
   background-color: #191914;
   background-image: radial-gradient(rgba(255, 254, 250, 0.08) 1px, transparent 1px);
 }
@@ -4996,12 +5026,17 @@ html[data-ui="v3"] .v3-road-track {
 html[data-ui="v3"][data-v3-theme="dark"] .v3-road-track {
   stroke: #34332a;
 }
-html[data-ui="v3"] .v3-road-done {
-  stroke: #889331;
-  filter: none;
-}
-html[data-ui="v3"][data-v3-theme="dark"] .v3-road-done {
+html[data-ui="v3"] .v3-road-done,
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-done,
+html[data-ui="v3"] .v3-trail-path-done,
+html[data-ui="v3"][data-v3-theme="light"] .v3-trail-path-done {
   stroke: #cbed00;
+  filter: drop-shadow(0 0 1.2px rgba(102, 114, 0, 0.65));
+}
+html[data-ui="v3"][data-v3-theme="dark"] .v3-road-done,
+html[data-ui="v3"][data-v3-theme="dark"] .v3-trail-path-done {
+  stroke: #cbed00;
+  filter: drop-shadow(0 0 6px rgba(203, 237, 0, 0.35));
 }
 html[data-ui="v3"] .v3-road-ms-pill {
   background: var(--cream);
@@ -5014,16 +5049,19 @@ html[data-ui="v3"][data-v3-theme="dark"] .v3-road-ms-pill {
   border-color: #3a392e;
   color: #d7dc7e;
 }
-html[data-ui="v3"] .v3-road-node.is-done .v3-road-orb {
+html[data-ui="v3"] .v3-road-node.is-done .v3-road-orb,
+html[data-ui="v3"][data-v3-theme="light"] .v3-road-node.is-done .v3-road-orb,
+html[data-ui="v3"] .v3-stone.is-done .v3-stone-orb,
+html[data-ui="v3"][data-v3-theme="light"] .v3-stone.is-done .v3-stone-orb {
   background: #cbed00;
-  border-color: #98b211;
+  border-color: #9cb600;
   color: #11110e;
-  box-shadow: none;
+  box-shadow: 0 4px 12px rgba(162, 189, 0, 0.25);
 }
 html[data-ui="v3"] .v3-road-orb.is-here {
   background: var(--panel);
-  border-color: #889331;
-  box-shadow: 0 0 0 5px rgba(203, 237, 0, 0.35);
+  border-color: #cbed00;
+  box-shadow: 0 0 0 5px rgba(203, 237, 0, 0.38);
 }
 html[data-ui="v3"] .v3-road-node.is-locked :is(.v3-road-orb, .v3-road-lbl) {
   cursor: not-allowed;
@@ -5036,15 +5074,18 @@ html[data-ui="v3"] .v3-road-node.is-locked:hover .v3-road-lbl {
   color: inherit;
   border-color: transparent;
 }
-html[data-ui="v3"] .v3-stone-pin {
-  background: var(--lime-fill);
+html[data-ui="v3"] .v3-stone-pin,
+html[data-ui="v3"][data-v3-theme="light"] .v3-stone-pin {
+  background: #cbed00;
   color: #11110e;
-  box-shadow: 0 2px 6px rgba(72, 48, 2, 0.12);
+  border: 1px solid #a2bd00;
+  box-shadow: 0 4px 12px rgba(162, 189, 0, 0.28);
 }
-html[data-ui="v3"] .v3-here-card {
-  background: #eff4c8;
-  border: 1px solid #98b211;
-  box-shadow: 0 4px 16px rgba(72, 48, 2, 0.08);
+html[data-ui="v3"] .v3-here-card,
+html[data-ui="v3"][data-v3-theme="light"] .v3-here-card {
+  background: #fffefa;
+  border: 1.5px solid #cbed00;
+  box-shadow: 0 8px 24px rgba(72, 48, 2, 0.08), 0 0 0 3px rgba(203, 237, 0, 0.16);
   color: #151511;
 }
 html[data-ui="v3"] .v3-here-card .v3-here-meta {
@@ -5052,7 +5093,8 @@ html[data-ui="v3"] .v3-here-card .v3-here-meta {
 }
 html[data-ui="v3"][data-v3-theme="dark"] .v3-here-card {
   background: #24261a;
-  border-color: #98b211;
+  border-color: #cbed00;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
   color: #f9f8f1;
 }
 html[data-ui="v3"][data-v3-theme="dark"] .v3-here-card .v3-here-meta {
