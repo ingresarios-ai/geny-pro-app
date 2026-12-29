@@ -1951,6 +1951,58 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
 .tfs.rd-uni-group {
   flex-wrap: wrap;
 }
+.rd-custom-bar {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+}
+.rd-custom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rd-custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.rd-custom-row input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.rd-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rd-qchip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.rd-qchip:hover {
+  border-color: var(--lime);
+}
+.rd-qchip.is-in {
+  background: #cbed00;
+  border-color: #98b211;
+  color: #11110e;
+}
 .tfs button.is-pro-locked,
 .btn.is-pro-locked {
   display: inline-flex;

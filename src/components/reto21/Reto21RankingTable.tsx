@@ -140,7 +140,7 @@ export function Reto21RankingTable({
                 <td className="n num" style={{ color: 'var(--cyan)', fontWeight: 700 }}>
                   {(trader.score * 100).toFixed(2)}%
                 </td>
-                <td className="n num">{trader.diasOperados}/21</td>
+                <td className="n num">{trader.diasOperados}</td>
                 <td className="n num">{trader.totalTrades}</td>
                 <td
                   className={`n num ${

@@ -500,7 +500,7 @@ export function StudentDossierClient({
 
         <div className="adm-kpi">
           <span className="lbl">Reto 1K - 10K</span>
-          <span className="val">{appState?.reto21_closed_days ?? 0}/21</span>
+          <span className="val">{appState?.reto21_closed_days ?? 0} sesiones</span>
           <span className="sub">{profile.active_days_count} días activos totales</span>
         </div>
 
@@ -1058,7 +1058,7 @@ export function StudentDossierClient({
                   <div className="ph">
                     <h2>Mapa del Reto 1K - 10K · Ciclo #{displayCycle}</h2>
                     <span className="num muted">
-                      {effectiveV2.length}/21 reportes · Neto{' '}
+                      {effectiveV2.length} {effectiveV2.length === 1 ? 'sesión' : 'sesiones'} · Neto{' '}
                       <b className={netV2 >= 0 ? 'up' : 'down'}>
                         {netV2 >= 0 ? '+' : '-'}${Math.abs(netV2).toFixed(0)}
                       </b>
@@ -1149,7 +1149,7 @@ export function StudentDossierClient({
               <>
                 <div className="ph">
                   <h2>Mapa del Reto 1K - 10K y Reglas Rotas</h2>
-                  <span className="num muted">{appState?.reto21_closed_days ?? 0}/21 cerrados</span>
+                  <span className="num muted">{appState?.reto21_closed_days ?? 0} sesiones</span>
                 </div>
 
                 <div className="days21" style={{ marginBottom: 14 }}>

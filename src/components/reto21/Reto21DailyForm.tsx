@@ -311,7 +311,7 @@ export function Reto21DailyForm({
         onOpenProModal();
         return;
       }
-      setErr(`Ya completaste los 21 días del Ciclo #${cycleNumber}. Inicia un nuevo ciclo arriba.`);
+      setErr(`No se pudo guardar esta sesión en el Reto #${cycleNumber}.`);
       return;
     }
 

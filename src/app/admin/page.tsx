@@ -224,7 +224,7 @@ export default async function AdminDashboardPage() {
           <span className="val" style={{ color: 'var(--lime)' }}>
             {graduatedCount}
           </span>
-          <span className="sub">Completaron los 21 días</span>
+          <span className="sub">21+ sesiones en Reto 1K - 10K</span>
         </div>
 
         <div className="adm-kpi">
@@ -313,7 +313,7 @@ export default async function AdminDashboardPage() {
                         )}
                       </td>
                       <td data-label="Etapa">
-                        {r.stage === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : r.stage} · <span className="num">{r.retoDays}/21</span>
+                        {r.stage === 'Graduado Reto 21' ? 'Graduado Reto 1K - 10K' : r.stage} · <span className="num">{r.retoDays} ses.</span>
                       </td>
                       <td className="n" data-label="Acción">
                         <Link href={`/admin/alumnos/${r.id}`} className="btn sm ghost">

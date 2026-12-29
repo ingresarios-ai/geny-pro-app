@@ -129,7 +129,7 @@ export function Reto21ReportModal({
               <span className="tag num">Score {(trader.score * 100).toFixed(2)}%</span>
               {getAccountTypeBadge(trader.accountType)}
               <span className="muted" style={{ fontSize: 12 }}>
-                {trader.diasOperados}/21 días operados · {trader.participations} reportes
+                {trader.diasOperados} {trader.diasOperados === 1 ? 'sesión operada' : 'sesiones operadas'} · {trader.participations} reportes
               </span>
             </div>
           </div>

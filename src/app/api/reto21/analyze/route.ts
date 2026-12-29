@@ -288,7 +288,7 @@ El objetivo es proporcionar un feedback breve (máximo 3 párrafos cortos), acci
 
 Aquí están los datos del trader:
 - Métricas Clave:
-  - Días operados: ${Number(trader.diasOperados || 0)} de 21 (reportes totales: ${Number(trader.participations || 0)})
+  - Sesiones operadas: ${Number(trader.diasOperados || 0)} (reportes totales: ${Number(trader.participations || 0)})
   - Profit Factor: ${pfValue}
   - Batting Average (Efectividad): ${wrPct}%
   - Ganancia/Pérdida Promedio por Trade: ${avgPlStr}

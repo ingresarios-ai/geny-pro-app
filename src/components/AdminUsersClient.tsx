@@ -983,7 +983,7 @@ export function AdminUsersClient({
                     </td>
 
                     <td className="n" data-label="Reto 1K - 10K">
-                      {r.isPendingClaim ? '—' : `${r.retoDays}/21`}
+                      {r.isPendingClaim ? '—' : `${r.retoDays} ses.`}
                     </td>
 
                     <td className="n" data-label="Bitácora">

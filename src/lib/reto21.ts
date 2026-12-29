@@ -370,7 +370,7 @@ export function rankTraders(traders: TraderStats[]): RankedTrader[] {
     avgPlNorm = Math.max(0.0, Math.min(avgPlNorm, 1.0));
 
     const eficiencia = pfNorm * 0.4 + wr * 0.3 + avgPlNorm * 0.3;
-    const factorConsistencia = Math.pow(t.diasOperados / 21, 2);
+    const factorConsistencia = Math.pow(Math.min(1, t.diasOperados / 21), 2);
     const score = eficiencia * factorConsistencia;
 
     return {

@@ -699,7 +699,7 @@ export function AccountClient(props: AccountClientProps) {
                 </div>
                 <div className="acc-kpi">
                   <span>Reto 1K - 10K</span>
-                  <strong className="num">{retoDays}/21</strong>
+                  <strong className="num">{retoDays} {retoDays === 1 ? 'sesión' : 'sesiones'}</strong>
                 </div>
                 <div className="acc-kpi">
                   <span>Operaciones</span>

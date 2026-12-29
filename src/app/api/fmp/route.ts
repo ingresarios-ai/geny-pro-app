@@ -33,7 +33,7 @@ const INTERVAL_CONFIG = {
 type ChartInterval = keyof typeof INTERVAL_CONFIG;
 
 const DEFAULT_RADAR_SYMBOLS = [
-  'SPY', 'QQQ', 'IWM', 'NVDA', 'TSLA', 'AAPL', 'AMZN', 'MSFT', 'META', 'GOOGL',
+  'SPX', 'XSP', 'SPY', 'QQQ', 'IWM', 'NVDA', 'TSLA', 'AAPL', 'AMZN', 'MSFT', 'META', 'GOOGL',
   'AMD', 'PLTR', 'NFLX', 'AVGO', 'MU', 'INTC', 'BAC', 'JPM', 'COIN', 'MSTR',
   'SOFI', 'UBER', 'TLT', 'GLD', 'SLV', 'XLF', 'XLE', 'SMH', 'BABA', 'DIS',
   'DIA', 'EEM', 'FXI', 'HYG', 'KRE', 'ARKK', 'XBI', 'GDX', 'BA', 'XOM',
@@ -51,17 +51,36 @@ function extractFmpRows(raw: unknown): unknown[] | null {
   return null;
 }
 
+const INDEX_YAHOO_ALIASES: Record<string, string[]> = {
+  SPX: ['^GSPC', '^SPX'],
+  GSPC: ['^GSPC'],
+  XSP: ['^XSP'],
+  NDX: ['^NDX'],
+  RUT: ['^RUT'],
+  VIX: ['^VIX'],
+  DJI: ['^DJI'],
+  DJX: ['^DJI'],
+  OEX: ['^OEX'],
+  TNX: ['^TNX'],
+  IXIC: ['^IXIC'],
+};
+
 function buildYahooSymbolCandidates(symbol: string): string[] {
-  const candidates = [symbol];
-  if (symbol.includes('.')) {
-    candidates.push(symbol.replace(/\./g, '-'));
+  const clean = symbol.toUpperCase().trim();
+  const candidates: string[] = [];
+  if (INDEX_YAHOO_ALIASES[clean]) {
+    candidates.push(...INDEX_YAHOO_ALIASES[clean]);
   }
-  const cryptoMatch = symbol.match(/^([A-Z]{2,6})USDT?$/);
+  candidates.push(clean);
+  if (clean.includes('.')) {
+    candidates.push(clean.replace(/\./g, '-'));
+  }
+  const cryptoMatch = clean.match(/^([A-Z]{2,6})USDT?$/);
   if (cryptoMatch) {
     candidates.push(`${cryptoMatch[1]}-USD`);
   }
-  if (/^[A-Z]{6}$/.test(symbol)) {
-    candidates.push(`${symbol}=X`);
+  if (/^[A-Z]{6}$/.test(clean)) {
+    candidates.push(`${clean}=X`);
   }
   return Array.from(new Set(candidates));
 }
@@ -454,8 +473,11 @@ export async function GET(request: Request) {
 
   if (fmpKey && chartInterval === '1day') {
     try {
+      const fmpSym = INDEX_YAHOO_ALIASES[sym]?.[0] || sym;
+      const fmpParams = new URLSearchParams(p);
+      if (fmpSym !== sym) fmpParams.set('symbol', fmpSym);
       const fmpRes = await fetch(
-        `${base}${path}?${p.toString()}&apikey=${encodeURIComponent(fmpKey)}`,
+        `${base}${path}?${fmpParams.toString()}&apikey=${encodeURIComponent(fmpKey)}`,
         { signal: AbortSignal.timeout(12000) }
       );
       if (fmpRes.ok) {

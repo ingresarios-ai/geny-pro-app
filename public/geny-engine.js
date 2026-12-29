@@ -1764,7 +1764,7 @@ function inicioV3(){
     {done:!!S.checks[hoy],lbl:'Chequeo emocional pre-mercado',go:'mentalidad'},
     {done:tradesHoy>0,lbl:'Documentar operaciones en Bitácora',act:'nuevoTrade'},
     {done:!!rmData?.resumeLessonId&&rmPct>=100,lbl:`Avanzar en estudio: ${rmResume}`,go:'ruta'},
-    {done:S.reto.hechos.includes(hoy),lbl:`Cerrar Día ${d} del Reto 1K - 10K`,go:'reto21'},
+    {done:S.reto.hechos.includes(hoy),lbl:'Registrar sesión en Reto 1K - 10K',go:'reto21'},
     {done:movsHoy>0,lbl:'Actualizar finanzas en Mi Dinero',go:'dinero'}
   ];
 
@@ -1806,7 +1806,7 @@ function inicioV3(){
       <button type="button" class="v3-card v3-streak-card is-btn" data-go="reto21">
         <div>
           <span class="v3-side-lbl">Reto 1K - 10K</span>
-          <div class="v3-big-num num"><strong>${rc}</strong><span>/ 21 DÍAS</span></div>
+          <div class="v3-big-num num"><strong>${rc}</strong><span>${rc===1?'SESIÓN':'SESIONES'}</span></div>
         </div>
         <div class="v3-trophy">${ic('trophy')}</div>
       </button>
@@ -1921,7 +1921,7 @@ function inicioGuided(){
     steps=[
       {done:d1,ico:'clip',col:'#19D3F3',tag:'PASO 1 · DIAGNÓSTICO',t:'Calibra tu perfil y meta',p:d1?'Perfil calibrado. Puedes repetir tu diagnóstico cuando quieras.':'Responde 4 bloques breves (1 min) para adaptar tu plan y metas.',btn:`<button type="button" class="btn sm ${d1?'ghost':''}" data-act="diag">${ic('clip')}${d1?'Repetir diagnóstico':'Hacer diagnóstico'}</button>`},
       {done:d2,ico:'candles',col:'#2B9AFF',tag:'PASO 2 · PRIMER REGISTRO',t:'Carga finanzas u operación',p:d2?'Ya tienes registros reales en tu cuenta.':'Registra tu capital en Mi Dinero o documenta tu primer trade en bitácora.',btn:`<div class="inline"><button type="button" class="btn sm ${d1&&!d2?'':'ghost'}" data-go="dinero">${ic('wallet')}Finanzas</button><button type="button" class="btn sm ghost" data-act="nuevoTrade">${ic('candles')}+ Operación</button></div>`},
-      {done:d3,ico:'cal',col:'#F7B731',tag:`PASO 3 · RETO 1K - 10K · DÍA ${d}/21`,t:`Misión de hoy (Día ${d})`,p:esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${d1&&d2&&!d3?'':'ghost'}" data-go="reto21">${ic('cal')}Abrir Reto 1K - 10K</button>`}
+      {done:d3,ico:'cal',col:'#F7B731',tag:'PASO 3 · RETO 1K - 10K · CONTINUO',t:'Registra tu primera sesión',p:'Cada sesión registrada suma hacia tu meta continua de $1K a $10K.',btn:`<button type="button" class="btn sm ${d1&&d2&&!d3?'':'ghost'}" data-go="reto21">${ic('cal')}Abrir Reto 1K - 10K</button>`}
     ];
   }else{
     const c1=!!S.checks[hoy],c2=tradesHoy>0||movsHoy>0,c3=S.reto.hechos.includes(hoy);
@@ -1930,7 +1930,7 @@ function inicioGuided(){
     steps=[
       {done:c1,ico:'lotus',col:'#19D3F3',tag:'PASO 1 · PRE-MERCADO',t:'Check-in de mentalidad',p:c1?`Check-in de hoy listo (control emocional ${S.checks[hoy]?.control||'–'}/5).`:'Mide tu ánimo, energía y control en 1 minuto antes de operar.',btn:`<button type="button" class="btn sm ${c1?'ghost':''}" data-go="mentalidad">${ic('lotus')}${c1?'Ver check-in':'Hacer check-in'}</button>`},
       {done:c2,ico:'candles',col:'#2B9AFF',tag:'PASO 2 · EJECUCIÓN',t:'Bitácora y flujo diario',p:c2?`Hoy llevas ${tradesHoy} operaci${tradesHoy===1?'ón':'ones'} y ${movsHoy} movimiento(s).`:'Documenta tus trades con emoción o registra tus movimientos del día.',btn:`<div class="inline"><button type="button" class="btn sm ${c1&&!c2?'':'ghost'}" data-act="nuevoTrade">${ic('candles')}+ Operación</button><button type="button" class="btn sm ghost" data-go="dinero">${ic('wallet')}+ Finanzas</button></div>`},
-      {done:c3,ico:'cal',col:'#F7B731',tag:`PASO 3 · CIERRE · DÍA ${d}/21`,t:`Cierre del Reto 1K - 10K`,p:c3?'Sesión de hoy auditada y cerrada.':esc(MISIONES[d-1]),btn:`<button type="button" class="btn sm ${c1&&c2&&!c3?'':'ghost'}" data-go="reto21">${ic('cal')}${c3?'Ver bitácora':'Cerrar día '+d}</button>`}
+      {done:c3,ico:'cal',col:'#F7B731',tag:'PASO 3 · CIERRE · RETO CONTINUO',t:'Cierre del Reto 1K - 10K',p:c3?'Sesión de hoy auditada y cerrada.':'Documenta tu sesión de hoy en el camino continuo hacia $10,000.',btn:`<button type="button" class="btn sm ${c1&&c2&&!c3?'':'ghost'}" data-go="reto21">${ic('cal')}${c3?'Ver bitácora':'Registrar sesión'}</button>`}
     ];
   }
   const curIdx=steps.findIndex(x=>!x.done);
@@ -1972,9 +1972,9 @@ function inicioGuided(){
       </button>
       <button type="button" class="g-kpi" style="--kc:var(--amber)" data-go="reto21">
         <div class="g-kpi-head"><span class="g-kpi-ic">${ic('cal')}</span><span class="g-eyebrow">RETO 1K - 10K</span><span class="g-kpi-go" aria-hidden="true">→</span></div>
-        <b class="num">Día ${d} / 21</b>
-        <small class="num">${rc} de 21 cerrados (${retoPct}%)</small>
-        <div class="bar g-kpi-bar"><i style="width:${retoPct}%;background:var(--amber)"></i></div>
+        <b class="num">${rc} ${rc===1?'sesión':'sesiones'}</b>
+        <small class="num">Reto continuo hacia $10,000</small>
+        <div class="bar g-kpi-bar"><i style="width:${Math.min(100,rc*5)}%;background:var(--amber)"></i></div>
       </button>
     </div>
 
@@ -2050,7 +2050,7 @@ inicio(){
   <section class="center">
     <div class="hello">
       <div><h1>¡Hola, ${esc(S.nombre)}!</h1><p>Soy Geny, tu mentora de inteligencia financiera. ¿Qué quieres hacer hoy?</p></div>
-      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 1K - 10K">${ic('cal','cal')}<span class="rt"><h3>Reto 1K - 10K</h3><span class="muted" style="color:var(--muted)">Día ${d} de 21</span><span class="row"><span class="bar"><i style="width:${pr}%;background:var(--lime)"></i></span><b class="num">${pr}%</b></span></span>${ic('chev','',2)}</button>
+      <button type="button" class="panel glow reto" data-go="reto21" aria-label="Abrir la bitácora del Reto 1K - 10K">${ic('cal','cal')}<span class="rt"><h3>Reto 1K - 10K</h3><span class="muted" style="color:var(--muted)">${S.reto.hechos.length} ${S.reto.hechos.length===1?'sesión registrada':'sesiones registradas'}</span><span class="row"><span class="bar"><i style="width:${Math.min(100,S.reto.hechos.length*5)}%;background:var(--lime)"></i></span><b class="num">Continuo</b></span></span>${ic('chev','',2)}</button>
     </div>
     <div class="actions">
       <button type="button" class="act" style="--c:#6A4BFF" data-go="geny">${ic('chat')}Conversar con Geny</button>
@@ -2185,10 +2185,8 @@ progreso(){
     <p class="muted" style="font-size:13px;margin:14px 0 0">Finanzas: tasa de ahorro y constancia de registro. Trading: disciplina con el plan y bitácora completa. Mentalidad: tus check-ins. Hábitos: hábitos cumplidos en 7 días.</p></div>
    <div class="panel"><div class="ph"><h2>Plan PEDEM de la semana</h2><button type="button" class="btn sm ghost" data-act="pedemReset">Nueva semana</button></div>${pedemList()}</div>
   </div>
-  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 1K - 10K</h2><span class="num muted">${rc}/21 días</span></div>
-   <div class="days21">${Array.from({length:21},(_,i)=>`<div class="d21 ${i<rc?'on':i===rc&&!done?'today':''}" title="${esc(MISIONES[i])}">${i+1}</div>`).join('')}</div>
-   ${rc>=21?`<div class="mission"><h3>¡Reto 1K - 10K completado! 🏆</h3><p>${isPro()?'Terminaste las 21 sesiones de este ciclo. Puedes revisar tu ranking y abrir un nuevo ciclo directamente en Reto 1K - 10K.':`Completaste el ciclo único incluido en tu plan <b>${esc(planLabel())}</b>. Actualiza a <b>Geny Lab Pro</b> para abrir nuevos ciclos ilimitados.`}</p><button type="button" class="btn sm" data-go="reto21">Ir a Reto 1K - 10K</button></div>`:
-   `<div class="mission"><h3>Misión del día ${d}</h3><p>${esc(MISIONES[d-1])}</p>${done?'<span class="up">Día registrado. Consulta tu progreso y ranking en Reto 1K - 10K.</span>':`<button type="button" class="btn" data-go="reto21">Registrar día ${d} en Reto 1K - 10K</button>`}</div>`}</div>`;
+  <div class="panel" style="margin-top:18px"><div class="ph"><h2>Reto 1K - 10K</h2><span class="num muted">${rc} ${rc===1?'sesión':'sesiones'} · continuo</span></div>
+   <div class="mission"><h3>Tu camino continuo de $1K a $10K</h3><p>El reto no tiene un límite de 21 días: cada sesión documentada te acerca a tu meta de capital y disciplina.</p>${done?'<span class="up">Sesión de hoy registrada. Consulta tu progreso y ranking en Reto 1K - 10K.</span>':'<button type="button" class="btn" data-go="reto21">Registrar sesión en Reto 1K - 10K</button>'}</div></div>`;
 }};
 
 /* ---------- modales ---------- */
@@ -2317,8 +2315,8 @@ function endSesion(completa){
 function openProModal(featureKey='general'){
   const copyMap={
     reto21:{
-      title:'Ciclos ilimitados del Reto 1K - 10K',
-      desc:'En Geny Lab Core cuentas con 1 ciclo completo del Reto 1K - 10K para construir tu base. Con Geny Lab Pro puedes reiniciar nuevos ciclos las veces que necesites y comparar tu evolución en el historial.'
+      title:'Retos continuos ilimitados',
+      desc:'En Geny Lab Core cuentas con tu Reto 1K - 10K continuo. Con Geny Lab Pro puedes abrir múltiples retos en paralelo y comparar tu evolución en el historial.'
     },
     radar_top30:{
       title:'Radar ampliado: Las 30 más líquidas',
@@ -2342,7 +2340,7 @@ function openProModal(featureKey='general'){
   modal(`<div class="ph"><div class="pro-modal-head"><span class="g-eyebrow">EXCLUSIVO EN PRO</span><h2>${esc(info.title)}</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>
   <p style="margin:4px 0 14px;color:var(--muted);font-size:14px;line-height:1.5">${esc(info.desc)}</p>
   <ul class="pro-modal-list">
-   <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 1K - 10K ilimitado:</b> repite ciclos todas las veces que necesites y conserva el historial de cada ciclo.</span></li>
+   <li>${ic('ok','pro-ok',2.4)}<span><b>Reto 1K - 10K ilimitado:</b> abre múltiples retos continuos cuando quieras y conserva tu historial completo.</span></li>
    <li>${ic('ok','pro-ok',2.4)}<span><b>Radar completo:</b> acceso a Las 30 y 60 más líquidas además de «Mi lista» personalizada.</span></li>
    <li>${ic('ok','pro-ok',2.4)}<span><b>Acceso total Geny Lab:</b> todas las herramientas avanzadas de la plataforma sin restricciones.</span></li>
   </ul>
@@ -3090,7 +3088,7 @@ function contexto(){
   const s=scores(),f=finanzas(),t=tstats();
   return `DATOS ACTUALES DEL USUARIO (${today()}):
 Nombre: ${S.nombre}. Progreso: general ${s.gen}%, finanzas ${s.fin}%, trading ${s.tra}%, mentalidad ${s.men}%, hábitos ${s.hab}%.
-Reto 1K - 10K: ${S.reto.hechos.length}/21 misiones. Misión actual: ${MISIONES[retoDia()-1]}
+Reto 1K - 10K: ${S.reto.hechos.length} sesiones registradas (reto continuo hacia $10,000).
 PEDEM semana: ${PEDEM.map(([k,l])=>l+(S.pedem[k]?' ✓':' pendiente')).join(', ')}.
 Finanzas: ingresos ${f.ing}, gastos ${f.gas}, ahorro ${f.aho}, tasa ahorro ${(f.tasa*100).toFixed(1)}%.
 Movimientos recientes: ${S.movs.slice(-15).map(m=>`${m.fecha} ${m.tipo} ${m.cat} ${m.monto}`).join('; ')||'ninguno'}.
@@ -3815,13 +3813,14 @@ addEventListener('resize',()=>{if(route()==='opciones')opcDraw()});
 // y volatilidad (rango de la volatilidad histórica de 20 días en 1 año) y sugiere la estrategia que mejor encaja.
 // S.radar = preferencias; los resultados del escaneo viven en este navegador (localStorage 'genyRadar').
 I.radar='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>';
-const RD_N={SPY:'S&P 500',QQQ:'Nasdaq 100',IWM:'Russell 2000',DIA:'Dow Jones',TLT:'Bonos del Tesoro 20+ años',GLD:'Oro',SLV:'Plata',XLF:'Sector financiero',XLE:'Sector energía',XLK:'Sector tecnología',SMH:'Semiconductores',EEM:'Mercados emergentes',FXI:'China',HYG:'Bonos de alto rendimiento',KRE:'Bancos regionales',ARKK:'ARK Innovation',XBI:'Biotecnología',USO:'Petróleo',GDX:'Mineras de oro',EWZ:'Brasil',NVDA:'Nvidia',TSLA:'Tesla',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',META:'Meta',GOOGL:'Alphabet',AMD:'AMD',PLTR:'Palantir',NFLX:'Netflix',AVGO:'Broadcom',MU:'Micron',INTC:'Intel',BAC:'Bank of America',JPM:'JPMorgan',COIN:'Coinbase',MSTR:'Strategy',SOFI:'SoFi',UBER:'Uber',DIS:'Disney',BA:'Boeing',XOM:'Exxon Mobil',CVX:'Chevron',WMT:'Walmart',COST:'Costco',PYPL:'PayPal',CRM:'Salesforce',ORCL:'Oracle',QCOM:'Qualcomm',TSM:'TSMC',BABA:'Alibaba',NIO:'NIO',F:'Ford',GM:'General Motors',C:'Citigroup',WFC:'Wells Fargo',GS:'Goldman Sachs',PFE:'Pfizer',LLY:'Eli Lilly',UNH:'UnitedHealth',V:'Visa',HOOD:'Robinhood',SHOP:'Shopify'};
+const RD_INDEX_SYMS=new Set(['SPX','^GSPC','^SPX','XSP','^XSP','NDX','^NDX','RUT','^RUT','VIX','^VIX','DJI','DJX','^DJI','OEX','^OEX','TNX','^TNX']);
+const RD_N={SPX:'S&P 500 Index',XSP:'Mini-SPX Index',NDX:'Nasdaq 100 Index',RUT:'Russell 2000 Index',VIX:'Volatilidad CBOE',DJI:'Dow Jones Index',DJX:'Dow Jones 1/100',TNX:'Bono 10 años EE.UU.',SPY:'S&P 500',QQQ:'Nasdaq 100',IWM:'Russell 2000',DIA:'Dow Jones',TLT:'Bonos del Tesoro 20+ años',GLD:'Oro',SLV:'Plata',XLF:'Sector financiero',XLE:'Sector energía',XLK:'Sector tecnología',SMH:'Semiconductores',EEM:'Mercados emergentes',FXI:'China',HYG:'Bonos de alto rendimiento',KRE:'Bancos regionales',ARKK:'ARK Innovation',XBI:'Biotecnología',USO:'Petróleo',GDX:'Mineras de oro',EWZ:'Brasil',NVDA:'Nvidia',TSLA:'Tesla',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',META:'Meta',GOOGL:'Alphabet',AMD:'AMD',PLTR:'Palantir',NFLX:'Netflix',AVGO:'Broadcom',MU:'Micron',INTC:'Intel',BAC:'Bank of America',JPM:'JPMorgan',COIN:'Coinbase',MSTR:'Strategy',SOFI:'SoFi',UBER:'Uber',DIS:'Disney',BA:'Boeing',XOM:'Exxon Mobil',CVX:'Chevron',WMT:'Walmart',COST:'Costco',PYPL:'PayPal',CRM:'Salesforce',ORCL:'Oracle',QCOM:'Qualcomm',TSM:'TSMC',BABA:'Alibaba',NIO:'NIO',F:'Ford',GM:'General Motors',C:'Citigroup',WFC:'Wells Fargo',GS:'Goldman Sachs',PFE:'Pfizer',LLY:'Eli Lilly',UNH:'UnitedHealth',V:'Visa',HOOD:'Robinhood',SHOP:'Shopify'};
 const RD_ETF=['SPY','QQQ','IWM','DIA','TLT','GLD','SLV','XLF','XLE','XLK','SMH','EEM','FXI','HYG','KRE','ARKK','XBI','USO','GDX','EWZ'];
-const RD_T10=['SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL'];
-const RD_T30=['SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL','AMD','PLTR','NFLX','AVGO','MU','INTC','BAC','JPM','COIN','MSTR','SOFI','UBER','TLT','GLD','SLV','XLF','XLE','SMH','BABA','DIS'];
+const RD_T10=['SPX','XSP','SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL'];
+const RD_T30=['SPX','XSP','SPY','QQQ','IWM','NVDA','TSLA','AAPL','AMZN','MSFT','META','GOOGL','AMD','PLTR','NFLX','AVGO','MU','INTC','BAC','JPM','COIN','MSTR','SOFI','UBER','TLT','GLD','SLV','XLF','XLE','SMH','BABA','DIS'];
 const RD_T60=[...RD_T30,'DIA','EEM','FXI','HYG','KRE','ARKK','XBI','GDX','BA','XOM','CVX','WMT','COST','PYPL','CRM','ORCL','QCOM','TSM','NIO','F','GM','C','WFC','GS','PFE','LLY','UNH','V','HOOD','SHOP'];
 const RD_CORE_UNIS=['top10','etf'];
-const RD_UNIS=[['top10','Las 10 más líquidas',false],['etf','Solo ETF (20)',false],['top30','Las 30 más líquidas',true],['top60','Las 60 más líquidas',true],['mia','Mi lista',true]];
+const RD_UNIS=[['top10','Top líquidas (incl. SPX/XSP)',false],['etf','Solo ETF (20)',false],['top30','Las 30 más líquidas',true],['top60','Las 60 más líquidas',true],['mia','Mi lista',true]];
 function rdAllowedSet(){
   if(BOOT.role==='admin'||BOOT.role==='mentor')return new Set(['top10','etf','top30','top60','mia']);
   if(Array.isArray(BOOT.allowedRadarUniverses)&&BOOT.allowedRadarUniverses.length>0){
@@ -3833,7 +3832,7 @@ const rdCanUni=u=>rdAllowedSet().has(u);
 const RD={rows:{},earn:{},at:'',src:'',busy:false,done:0,total:0,err:''};
 try{const c=JSON.parse(localStorage.getItem('genyRadar:'+(BOOT.userId||'anon')));if(c&&c.rows){RD.rows=c.rows;RD.earn=c.earn||{};RD.at=c.at||'';RD.src=c.src||''}}catch(e){}
 const rdSave=()=>{try{localStorage.setItem('genyRadar:'+(BOOT.userId||'anon'),JSON.stringify({rows:RD.rows,earn:RD.earn,at:RD.at,src:RD.src}))}catch(e){}};
-function rdPref(){if(!S.radar)S.radar={f:'d',uni:rdCanUni('top30')?'top30':([...rdAllowedSet()][0]||'top10'),fb:'all',fk:'all',noE:false,lista:''};if(!rdCanUni(S.radar.uni))S.radar.uni=[...rdAllowedSet()][0]||'top10';return S.radar}
+function rdPref(){if(!S.radar)S.radar={f:'d',uni:rdCanUni('top30')?'top30':([...rdAllowedSet()][0]||'top10'),prevUni:rdCanUni('top30')?'top30':'top10',fb:'all',fk:'all',noE:false,lista:''};if(!S.radar.prevUni||S.radar.prevUni==='mia')S.radar.prevUni=rdCanUni('top30')?'top30':'top10';if(!rdCanUni(S.radar.uni))S.radar.uni=[...rdAllowedSet()][0]||'top10';return S.radar}
 function rdUni(){const p=rdPref();
   if(p.uni==='mia'){if(!rdCanUni('mia'))return RD_T10;const l=[...new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean))].slice(0,40);return l}
   if(p.uni==='top10')return RD_T10;
@@ -3885,7 +3884,7 @@ function rdPick(m,f){
   let sc=30;
   if(T.dir!=='n'){sc+=Math.abs(T.sc)===3?22:14;sc+=O.dir===T.dir?18:O.dir==='n'?4:-14;if((T.dir==='a'&&m.rsi>75)||(T.dir==='b'&&m.rsi<25))sc-=8}
   else{sc+=O.dir==='n'?16:4;if(T.sc===0)sc+=8;if(m.sq&&kind==='c')sc+=10}
-  sc+=Math.abs(vr-50)/50*25;if(ern)sc-=15;if(m.dv<2e8)sc-=5;
+  sc+=Math.abs(vr-50)/50*25;if(ern)sc-=15;if(m.dv<2e8&&!RD_INDEX_SYMS.has(m.s))sc-=5;
   const dirT=T.dir==='a'?'Tendencia alcista':T.dir==='b'?'Tendencia bajista':'Precio lateral',volT=vr>=70?'cara':vr>=50?'algo cara':vr<=25?'barata':'más bien barata';
   const conf=T.dir==='n'?'':O.dir===T.dir?`, confirmada en ${oN}`:O.dir==='n'?'':`, aunque el ${oN} va en contra`;
   const why=`${dirT} en ${fN}${conf}. Volatilidad ${volT} (VR ${vr}): ${kind==='v'?'conviene cobrar prima con riesgo definido':'conviene comprar prima con riesgo limitado'}.${extra}`;
@@ -3918,7 +3917,24 @@ VIEWS.radar=function(){
   <div class="panel" style="margin-bottom:18px"><div class="rd-ctl">
     <div>Marco de tiempo<div class="tfs" role="group" aria-label="Marco de tiempo">${tf([['d','Diario · operar a 3 o 4 semanas'],['w','Semanal · operar a 6 u 8 semanas']],p.f,'f')}</div></div>
     <div>Universo<div class="tfs rd-uni-group" role="group" aria-label="Universo">${RD_UNIS.map(([v,l])=>!rdCanUni(v)?`<button type="button" class="is-pro-locked" data-rd="uniLocked" data-v="${v}" aria-disabled="true" title="Disponible en Geny Lab Pro">${l} ${proPill('Solo en Pro')}</button>`:`<button type="button" data-rd="uni" data-v="${v}" aria-pressed="${p.uni===v}">${l}</button>`).join('')}</div></div>
-    ${rdCanUni('mia')&&p.uni==='mia'?`<label>Mis símbolos, separados por coma<input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="AAPL, NVDA, SPY" style="width:240px"></label>`:''}
+    ${rdCanUni('mia')&&p.uni==='mia'?(()=>{
+      const curSet=new Set(String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean));
+      const quick=['SPX','XSP','SPY','QQQ','NDX','NVDA','TSLA','VIX'];
+      return `<div class="rd-custom-bar">
+        <div class="rd-custom-head">
+          <strong>Tu lista personalizada</strong>
+          <button type="button" class="btn sm ghost" data-rd="backMain">← Volver a listas precargadas</button>
+        </div>
+        <div class="rd-custom-row">
+          <input type="text" id="rd-lista" value="${esc(p.lista||'')}" placeholder="Ej: SPX, XSP, SPY, QQQ, NVDA, TSLA" aria-label="Mis símbolos separados por coma">
+          <button type="button" class="btn sm" data-rd="scan" ${RD.busy?'disabled':''}>${RD.busy?'Escaneando…':'Escanear mi lista'}</button>
+        </div>
+        <div class="rd-quick-chips" aria-label="Agregar símbolos frecuentes">
+          <span class="muted" style="font-size:12px">Agregar rápido:</span>
+          ${quick.map(sym=>`<button type="button" class="rd-qchip${curSet.has(sym)?' is-in':''}" data-rd="addSym" data-s="${sym}">${curSet.has(sym)?'✓ ':''}${sym}</button>`).join('')}
+        </div>
+      </div>`;
+    })():''}
     <div>Sesgo<div class="tfs" role="group" aria-label="Sesgo">${tf([['all','Todos'],['a','Alcistas'],['b','Bajistas'],['n','Laterales']],p.fb,'fb')}</div></div>
     <div>Tipo de estrategia<div class="tfs" role="group" aria-label="Tipo de estrategia">${tf([['all','Todas'],['c','Comprar prima'],['v','Vender prima']],p.fk,'fk')}</div></div>
     <label class="ck"><input type="checkbox" id="rd-noe" ${p.noE?'checked':''}>Ocultar las que reportan resultados antes de vencer</label>
@@ -3928,7 +3944,7 @@ VIEWS.radar=function(){
    ${RD.err?`<p class="r21alert" style="margin:14px 0 0">${esc(RD.err)}</p>`:''}
    ${RD.at&&!RD.busy?`<p class="hint" style="margin-top:12px">Último escaneo: ${new Date(RD.at).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. Precios de cierre diario (${esc(RD.src||'Yahoo Finance')}); ${all} de ${u.length} símbolos de este universo con datos.</p>`:''}
   </div>
-  ${!all?`<div class="empty">${RD.busy?'Leyendo un año de precios de cada símbolo. Tarda cerca de un minuto.':u.length?'Todavía no hay un escaneo de este universo. Toca «Escanear el mercado» y en un minuto tienes el mapa completo.':'Escribe tus símbolos arriba y toca «Escanear el mercado».'}</div>`:`
+  ${!all?`<div class="empty">${RD.busy?'Leyendo un año de precios de cada símbolo. Tarda cerca de un minuto.':u.length?'Todavía no hay un escaneo de este universo. Toca «Escanear el mercado» y en un minuto tienes el mapa completo.':'Escribe tus símbolos arriba (o elige un chip rápido como SPX / XSP) y toca «Escanear mi lista».'}${!RD.busy&&p.uni==='mia'?`<div class="inline" style="justify-content:center;margin-top:12px">${u.length?'<button type="button" class="btn sm" data-rd="scan">Escanear mi lista</button>':''}<button type="button" class="btn sm ghost" data-rd="backMain">← Volver a listas precargadas</button></div>`:''}</div>`:`
   ${mk.length?`<div class="rd-mkt"><span style="color:var(--fg);font-family:var(--display);font-weight:700">Pulso del mercado</span>${mk.map(m=>`<span><b>${m.s}</b> ${m.px.toFixed(2)} <span class="${m.chg>=0?'up':'down'}">${m.chg>=0?'+':''}${m.chg.toFixed(1)}%</span> · diario ${rdT(m.td)} semanal ${rdT(m.tw)} · VR <b>${m.vr}</b></span>`).join('')}</div>`:''}
   ${L.length?`<div class="rd-top">${L.slice(0,3).map(card).join('')}</div>
   <div class="panel"><div class="ph"><h2>Todas las oportunidades</h2><span class="muted" style="font-size:13px">${L.length} de ${all} · ordenadas por puntaje</span></div>
@@ -3949,7 +3965,9 @@ VIEWS.radar=function(){
 const RD_MSG={server_not_connected:'Los precios no están disponibles por ahora. Intenta de nuevo en unos minutos.',needs_reauth:'Los precios no están disponibles por ahora. Intenta de nuevo en unos minutos.',
   not_granted:'El radar necesita tu permiso para leer precios de FMP. Actívalo en el menú de permisos de esta app.',approval_required:'El radar necesita tu permiso para leer precios de FMP. Actívalo en el menú de permisos de esta app.',blocked_by_policy:'Tu organización no permite que esta app use el conector FMP.'};
 async function rdScan(){
-  if(RD.busy)return;const list=rdUni();
+  if(RD.busy)return;
+  const rdInp=$('#rd-lista');if(rdInp&&rdPref().uni==='mia'){rdPref().lista=rdInp.value.toUpperCase().slice(0,300);save();}
+  const list=rdUni();
   if(!list.length){toast('Escribe al menos un símbolo en tu lista');return}
   let mcp=null;try{mcp=window.claude?.use?await claude.use('mcp'):null}catch(e){}
   if(!mcp){RD.err='Los precios no están disponibles por ahora. Intenta de nuevo en unos minutos.';render();return}
@@ -3980,17 +3998,31 @@ document.addEventListener('click',e=>{
   const b=t.closest('[data-rd]');if(!b)return;const p=rdPref(),a=b.dataset.rd;
   if(a==='scan')rdScan();
   else if(a==='abrir')rdAbrir(b.dataset.s);
-  else if(a==='uni'){const v=b.dataset.v;if(!rdCanUni(v)){openProModal('radar_'+v);return}p.uni=v;save();render()}
+  else if(a==='uni'){const v=b.dataset.v;if(!rdCanUni(v)){openProModal('radar_'+v);return}if(v==='mia'&&p.uni!=='mia')p.prevUni=p.uni;else if(v!=='mia')p.prevUni=v;p.uni=v;save();render()}
+  else if(a==='backMain'){p.uni=(p.prevUni&&p.prevUni!=='mia'&&rdCanUni(p.prevUni))?p.prevUni:(rdCanUni('top30')?'top30':([...rdAllowedSet()][0]||'top10'));save();render()}
+  else if(a==='addSym'){const sym=(b.dataset.s||'').toUpperCase().trim();if(!sym)return;const cur=String(p.lista||'').toUpperCase().split(/[^A-Z0-9.^=-]+/).filter(Boolean);const set=new Set(cur);if(set.has(sym))set.delete(sym);else set.add(sym);p.lista=[...set].slice(0,40).join(', ');save();render()}
   else if(a==='uniLocked'){openProModal('radar_'+(b.dataset.v||'top30'))}
   else if(a==='geny'){const L=rdLista().slice(0,5);if(!L.length)return;const dn={a:'alcista',b:'bajista',n:'lateral'};
     const t=`Este es mi radar de opciones en marco ${p.f==='w'?'semanal':'diario'}. ${L.map(({m,k},i)=>`${i+1}) ${m.s} a ${m.px.toFixed(2)}: diario ${dn[(m.td||{dir:'n'}).dir]}, semanal ${dn[(m.tw||{dir:'n'}).dir]}, rango de volatilidad ${m.vr}, movimiento esperado ±${k.em.toFixed(2)} a ${k.dte} días, estrategia sugerida ${k.tpl}${k.ern?', reporta resultados el '+rdFd(k.ern):''}, puntaje ${k.score}`).join('. ')}. Ayúdame a convertirlo en mi plan PEDEM de la semana: qué vigilar en cada una, cuánto arriesgar por operación y qué NO debo hacer.`;
     go('geny');setTimeout(()=>{const q=$('#q');if(q){q.value=t;q.focus()}},60)}
   else if(['f','fb','fk'].includes(a)){p[a]=b.dataset.v;save();render()}
 });
+document.addEventListener('input',e=>{
+  if(e.target.id!=='rd-lista')return;
+  rdPref().lista=e.target.value.toUpperCase().slice(0,300);
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.id!=='rd-lista'||e.key!=='Enter')return;
+  e.preventDefault();
+  rdPref().lista=e.target.value.toUpperCase().slice(0,300);
+  save();
+  rdScan();
+});
 document.addEventListener('change',e=>{
   const id=e.target.id;if(id!=='rd-noe'&&id!=='rd-lista')return;const p=rdPref();
-  if(id==='rd-noe')p.noE=e.target.checked;else p.lista=e.target.value.toUpperCase().slice(0,300);
-  save();render()});
+  if(id==='rd-noe'){p.noE=e.target.checked;save();render();}
+  else{p.lista=e.target.value.toUpperCase().slice(0,300);save();}
+});
 
   addEventListener('hashchange', () => {
     if (Date.now() - lastModAt >= 120000) {

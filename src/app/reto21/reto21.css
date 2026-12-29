@@ -455,14 +455,73 @@
   gap: 8px;
 }
 
-.r21v2-streak {
+.r21v2-cap-wrap {
   display: grid;
-  grid-template-columns: repeat(21, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.r21v2-cap-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 12.5px;
+}
+
+.r21v2-cap-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.r21v2-cap-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #cbed00 0%, #10b981 65%, #06b6d4 100%);
+  transition: width 0.35s ease;
+}
+
+.r21v2-cap-milestones {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.r21v2-cap-ms {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.r21v2-cap-ms.reached {
+  color: #11110e;
+  background: #cbed00;
+  border-color: #98b211;
+}
+
+.r21v2-streak {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 5px;
 }
 
 .r21v2-seg {
-  height: 12px;
+  width: 18px;
+  min-width: 18px;
+  height: 11px;
+  flex: none;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: #0a1016;

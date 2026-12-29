@@ -41,7 +41,7 @@ export const GENY_TOOLS: GenyToolDef[] = [
     key: 'reto21',
     label: 'Reto 1K - 10K',
     category: 'Disciplina',
-    description: 'Reto de 21 días, bitácora diaria y ranking',
+    description: 'Reto continuo de $1K a $10K, bitácora diaria y ranking',
     color: '#F7B731',
   },
   {

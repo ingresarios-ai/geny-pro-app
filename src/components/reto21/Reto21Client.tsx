@@ -537,10 +537,16 @@ export function Reto21Client({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const daySlots = useMemo(() => {
-    const arr = Array.from({ length: 21 }, (_, idx) => cycleEntries[idx] || null);
-    return arr;
-  }, [cycleEntries]);
+  const retoNetPnl = (myCycleStats?.totalGains || 0) - (myCycleStats?.totalLosses || 0);
+  const retoCapital = 1000 + retoNetPnl;
+  const retoCapitalPct = Math.max(0, Math.min(100, ((retoCapital - 1000) / 9000) * 100));
+  const capitalMilestones = [
+    { label: '$1K', value: 1000 },
+    { label: '$2.5K', value: 2500 },
+    { label: '$5K', value: 5000 },
+    { label: '$7.5K', value: 7500 },
+    { label: '$10K', value: 10000 },
+  ];
 
   return (
     <div className="r21v2-shell">
@@ -554,11 +560,11 @@ export function Reto21Client({
               <h1 style={{ fontSize: 22, margin: 0 }}>Reto 1K - 10K · Ingresarios</h1>
               <span className={`plan-pill ${isPro ? 'pro' : 'core'}`}>{planLabel}</span>
               <span className="tag num">
-                {isPro ? `Ciclo #${viewingCycle}` : 'Ciclo 1 de 1 · Core'}
+                {isPro ? `Reto #${viewingCycle}` : 'Reto continuo · Core'}
               </span>
             </div>
             <p className="muted" style={{ fontSize: 12.5, margin: '2px 0 0' }}>
-              Registro diario de disciplina, rendimiento cuantitativo y Ranking de la Tribu
+              Reto continuo a tu propio ritmo: cada sesión suma hacia tu meta de $10,000
             </p>
           </div>
         </div>
@@ -566,14 +572,15 @@ export function Reto21Client({
         <div className="r21v2-actions">
           {isPro && cycleSummaries.length > 1 ? (
             <select
-              aria-label="Seleccionar ciclo"
+              aria-label="Seleccionar reto"
               className="r21v2-cycle-select"
               value={viewingCycle}
               onChange={(e) => setViewingCycle(Number(e.target.value))}
             >
               {cycleSummaries.map((c) => (
                 <option key={c.cycleNumber} value={c.cycleNumber}>
-                  Ciclo #{c.cycleNumber} ({c.participations}/21)
+                  Reto #{c.cycleNumber} ({c.participations}{' '}
+                  {c.participations === 1 ? 'sesión' : 'sesiones'})
                 </option>
               ))}
             </select>
@@ -584,7 +591,7 @@ export function Reto21Client({
               className="btn sm ghost"
               onClick={() => setNewCycleModalOpen(true)}
             >
-              <Plus size={14} /> Nuevo ciclo
+              <Plus size={14} /> Nuevo reto
             </button>
           ) : (
             <button
@@ -592,7 +599,7 @@ export function Reto21Client({
               className="btn sm ghost is-pro-locked"
               onClick={() => setProModalOpen(true)}
             >
-              <Plus size={14} /> Nuevo ciclo
+              <Plus size={14} /> Nuevo reto
               <span className="pro-badge">
                 <Lock size={11} /> Solo en Pro
               </span>
@@ -601,54 +608,73 @@ export function Reto21Client({
         </div>
       </header>
 
-      {/* Compact 21-segment horizontal progress strip */}
+      {/* Continuous Reto 1K - 10K capital & session progress strip */}
       <section className="r21v2-strip" aria-label="Progreso del Reto 1K - 10K">
         <div className="r21v2-strip-left">
           <div className="r21v2-strip-meta">
             <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--fg)' }}>
-              Progreso Ciclo #{viewingCycle}:{' '}
+              Reto continuo #{viewingCycle}:{' '}
               <span className="num" style={{ color: 'var(--lime)' }}>
-                {cycleEntries.length}/21 días
+                {cycleEntries.length} {cycleEntries.length === 1 ? 'sesión' : 'sesiones'}
               </span>
             </span>
             <span className="muted" style={{ fontSize: 12 }}>
-              {myCycleStats?.diasOperados ?? 0} operados · Haz clic en un día para verlo o editarlo
+              {myCycleStats?.diasOperados ?? 0} operadas · Capital estimado:{' '}
+              <b className="num" style={{ color: 'var(--fg)' }}>
+                {formatMoney(retoCapital)}
+              </b>{' '}
+              / $10,000 ({retoCapitalPct.toFixed(0)}%)
             </span>
           </div>
-          <div className="r21v2-streak">
-            {daySlots.map((slot, idx) => {
-              const pnl = slot ? slot.totalGains - slot.totalLosses : 0;
-              const statusCls = !slot
-                ? ''
-                : !slot.didTrade
+
+          <div className="r21v2-cap-wrap">
+            <div className="r21v2-cap-track" aria-hidden="true">
+              <div className="r21v2-cap-fill" style={{ width: `${retoCapitalPct}%` }} />
+            </div>
+            <div className="r21v2-cap-milestones">
+              {capitalMilestones.map((ms) => (
+                <span
+                  key={ms.label}
+                  className={`r21v2-cap-ms${retoCapital >= ms.value ? ' reached' : ''}`}
+                >
+                  {ms.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {cycleEntries.length > 0 ? (
+            <div className="r21v2-streak">
+              {cycleEntries.map((slot, idx) => {
+                const pnl = slot.totalGains - slot.totalLosses;
+                const statusCls = !slot.didTrade
                   ? 'notrade'
                   : pnl >= 0
                     ? 'win'
                     : 'loss';
-              const activeCls = slot && slot.entryDate === selectedDate ? 'active' : '';
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={!slot}
-                  className={`r21v2-seg ${statusCls} ${activeCls}`}
-                  onClick={() => {
-                    if (!slot) return;
-                    setSelectedDate(slot.entryDate);
-                    setMainTab('today');
-                  }}
-                  title={
-                    slot
-                      ? `Día ${idx + 1} (${slot.entryDate}) · ${
-                          slot.didTrade ? formatMoney(pnl) : 'Sin operar'
-                        }`
-                      : `Día ${idx + 1}: pendiente`
-                  }
-                  aria-label={`Día ${idx + 1}`}
-                />
-              );
-            })}
-          </div>
+                const activeCls = slot.entryDate === selectedDate ? 'active' : '';
+                return (
+                  <button
+                    key={slot.id || slot.entryDate}
+                    type="button"
+                    className={`r21v2-seg ${statusCls} ${activeCls}`}
+                    onClick={() => {
+                      setSelectedDate(slot.entryDate);
+                      setMainTab('today');
+                    }}
+                    title={`Sesión ${idx + 1} (${slot.entryDate}) · ${
+                      slot.didTrade ? formatMoney(pnl) : 'Sin operar'
+                    }`}
+                    aria-label={`Sesión ${idx + 1}`}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Registra tu primera sesión para comenzar tu historial continuo.
+            </span>
+          )}
         </div>
 
         <div className="r21v2-strip-right">
@@ -677,17 +703,17 @@ export function Reto21Client({
         </div>
       </section>
 
-      {cycleEntries.length >= 21 ? (
+      {retoCapital >= 10000 ? (
         <div className="mission" style={{ marginBottom: 18 }}>
           <h3>
             {isPro
-              ? `¡Completaste el Ciclo #${viewingCycle} del Reto 1K - 10K! 🏆`
-              : '¡Completaste tu Reto 1K - 10K! 🏆'}
+              ? `¡Alcanzaste los $10,000 en tu Reto #${viewingCycle}! 🏆`
+              : '¡Alcanzaste los $10,000 en el Reto 1K - 10K! 🏆'}
           </h3>
           <p>
             {isPro
-              ? 'Terminaste los 21 reportes de este ciclo. Puedes revisar tu reporte con IA o abrir un nuevo ciclo cuando estés listo.'
-              : 'Terminaste el ciclo único incluido en Geny Lab Core. Conservas tus métricas y lugar en el ranking; pasa a Geny Lab Pro para abrir nuevos ciclos ilimitados.'}
+              ? 'Superaste la meta de capital de este reto continuo. Puedes seguir registrando sesiones aquí o abrir un nuevo reto cuando quieras.'
+              : 'Alcanzaste la meta de $10,000 en tu Reto 1K - 10K. Puedes seguir registrando tu historial o pasar a Geny Lab Pro para abrir múltiples retos en paralelo.'}
           </p>
           {isPro ? (
             <button
@@ -695,7 +721,7 @@ export function Reto21Client({
               className="btn sm"
               onClick={() => setNewCycleModalOpen(true)}
             >
-              Iniciar Ciclo #{activeCycle + 1}
+              Iniciar Reto #{activeCycle + 1}
             </button>
           ) : (
             <button
@@ -703,7 +729,7 @@ export function Reto21Client({
               className="btn sm is-pro-locked"
               onClick={() => setProModalOpen(true)}
             >
-              Desbloquear ciclos ilimitados
+              Desbloquear retos ilimitados
               <span className="pro-badge">
                 <Lock size={11} /> Exclusivo Pro
               </span>
@@ -719,7 +745,8 @@ export function Reto21Client({
           aria-selected={mainTab === 'today'}
           onClick={() => setMainTab('today')}
         >
-          <Flame size={16} /> Registrar hoy ({cycleEntries.length}/21)
+          <Flame size={16} /> Registrar hoy ({cycleEntries.length}{' '}
+          {cycleEntries.length === 1 ? 'sesión' : 'sesiones'})
         </button>
         <button
           type="button"
@@ -745,7 +772,7 @@ export function Reto21Client({
             cycleNumber={viewingCycle}
             selectedDate={selectedDate}
             existingEntry={existingForSelectedDate}
-            isCycleFullForNewDate={cycleEntries.length >= 21}
+            isCycleFullForNewDate={false}
             isPro={isPro}
             onDateChange={setSelectedDate}
             onSaved={handleSavedEntry}
@@ -778,7 +805,7 @@ export function Reto21Client({
                   <span className="r21v2-kpi-sub">
                     {viewingCycle === activeCycle && myCommunityTrader
                       ? `Rank #${myCommunityTrader.rank} en General`
-                      : 'Eficiencia × (días/21)²'}
+                      : 'Eficiencia × constancia'}
                   </span>
                 </div>
 
@@ -834,7 +861,7 @@ export function Reto21Client({
 
             <div className="panel">
               <div className="ph">
-                <h2>Historial de días ({cycleEntries.length}/21)</h2>
+                <h2>Historial de sesiones ({cycleEntries.length})</h2>
                 {loadingPersonal ? (
                   <span className="muted" style={{ fontSize: 12 }}>
                     Cargando…
@@ -844,7 +871,7 @@ export function Reto21Client({
 
               {cycleEntries.length === 0 ? (
                 <div className="empty" style={{ padding: 24 }}>
-                  Aún no tienes reportes en el Ciclo #{viewingCycle}. Completa los 3 pasos de la izquierda para empezar.
+                  Aún no tienes reportes en el Reto #{viewingCycle}. Completa los 3 pasos de la izquierda para empezar.
                 </div>
               ) : (
                 <div className="r21v2-day-list">
@@ -1089,7 +1116,7 @@ export function Reto21Client({
                       {t.isCurrentUser ? <span className="plan-pill pro">Tú</span> : null}
                     </div>
                     <div className="muted num" style={{ fontSize: 12 }}>
-                      {t.diasOperados}/21 días · PF{' '}
+                      {t.diasOperados} {t.diasOperados === 1 ? 'sesión' : 'sesiones'} · PF{' '}
                       {formatProfitFactor(t.profitFactor, t.totalGains, t.totalLosses)} · Neto{' '}
                       <b className={net >= 0 ? 'up' : 'down'}>{formatMoney(net)}</b>
                     </div>
@@ -1388,13 +1415,13 @@ export function Reto21Client({
         >
           <div className="r21v2-modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div className="ph">
-              <h2>¿Iniciar Ciclo #{activeCycle + 1} del Reto 1K - 10K?</h2>
+              <h2>¿Iniciar Reto #{activeCycle + 1} del Reto 1K - 10K?</h2>
               <button type="button" className="x" onClick={() => setNewCycleModalOpen(false)}>
                 <X size={18} />
               </button>
             </div>
             <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.5 }}>
-              Conservaremos todos los reportes del Ciclo #{activeCycle} en tu historial para que puedas compararlos cuando quieras, y empezarás un nuevo ciclo de 21 días en blanco.
+              Conservaremos todas las sesiones del Reto #{activeCycle} en tu historial para que puedas compararlas cuando quieras, y abrirás un nuevo reto continuo desde $1,000.
             </p>
             <div className="inline" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
               <button
@@ -1410,7 +1437,7 @@ export function Reto21Client({
                 disabled={cycleBusy}
                 onClick={handleStartNewCycle}
               >
-                {cycleBusy ? 'Creando ciclo…' : `Sí, iniciar Ciclo #${activeCycle + 1}`}
+                {cycleBusy ? 'Creando reto…' : `Sí, iniciar Reto #${activeCycle + 1}`}
               </button>
             </div>
           </div>
@@ -1427,19 +1454,19 @@ export function Reto21Client({
             <div className="ph">
               <div className="pro-modal-head">
                 <span className="g-eyebrow">EXCLUSIVO EN PRO</span>
-                <h2>Ciclos ilimitados del Reto 1K - 10K</h2>
+                <h2>Retos continuos ilimitados</h2>
               </div>
               <button type="button" className="x" onClick={() => setProModalOpen(false)}>
                 <X size={18} />
               </button>
             </div>
             <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.5 }}>
-              En <b>Geny Lab Core</b> cuentas con 1 ciclo completo de 21 días. Actualiza a <b>Geny Lab Pro</b> para repetir ciclos todas las veces que necesites y comparar tu progreso entre cohortes.
+              En <b>Geny Lab Core</b> cuentas con tu Reto 1K - 10K continuo. Actualiza a <b>Geny Lab Pro</b> para abrir múltiples retos en paralelo y comparar tu progreso entre periodos.
             </p>
             <ul className="pro-modal-list">
               <li>
                 <span>✓</span>
-                <span><b>Reto 1K - 10K ilimitado:</b> abre nuevos ciclos con historial completo en todas tus categorías.</span>
+                <span><b>Reto 1K - 10K ilimitado:</b> abre nuevos retos continuos con historial completo en todas tus categorías.</span>
               </li>
               <li>
                 <span>✓</span>

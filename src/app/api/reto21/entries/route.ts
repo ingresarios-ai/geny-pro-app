@@ -23,10 +23,9 @@ async function syncRetoProgress(
     .eq('user_id', userId)
     .eq('cycle_number', cycleNumber);
 
-  const distinctDays = Math.min(
-    21,
-    new Set((cycleRows || []).map((r) => String(r.entry_date).slice(0, 10))).size
-  );
+  const distinctDays = new Set(
+    (cycleRows || []).map((r) => String(r.entry_date).slice(0, 10))
+  ).size;
 
   const db = createAdminClient() || supabase;
 
@@ -260,29 +259,6 @@ export async function POST(request: Request) {
   const entryDate = String(body.entryDate || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
     return NextResponse.json({ error: 'Fecha inválida (formato requerido YYYY-MM-DD)' }, { status: 400 });
-  }
-
-  // Enforce max 21 days per cycle unless updating an existing day
-  const { data: existingCycleRows } = await supabase
-    .from('reto21_entries')
-    .select('id, entry_date')
-    .eq('user_id', user.id)
-    .eq('cycle_number', cycleNumber);
-
-  const existingForDate = (existingCycleRows || []).find(
-    (r) => String(r.entry_date).slice(0, 10) === entryDate
-  );
-
-  if (!existingForDate && (existingCycleRows || []).length >= 21) {
-    return NextResponse.json(
-      {
-        error:
-          access.tier === 'core'
-            ? 'Ya completaste los 21 días de tu ciclo incluido en Geny Lab Core. Pasa a Geny Lab Pro para abrir nuevos ciclos.'
-            : `Ya completaste los 21 días del Ciclo #${cycleNumber}. Inicia un nuevo ciclo para seguir registrando.`,
-      },
-      { status: 400 }
-    );
   }
 
   const didTrade = body.didTrade !== false;
