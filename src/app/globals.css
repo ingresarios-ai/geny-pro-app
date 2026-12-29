@@ -1951,6 +1951,44 @@ html[data-ui="guided"] nav.tabs .tab[aria-current="page"]::after {
 .tfs.rd-uni-group {
   flex-wrap: wrap;
 }
+.rd-data-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 194, 26, 0.38);
+  background: rgba(255, 194, 26, 0.08);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg);
+}
+.rd-data-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: rgba(255, 194, 26, 0.2);
+  border: 1px solid rgba(255, 194, 26, 0.45);
+  color: var(--amber);
+}
+html[data-ui="v3"] .rd-data-notice {
+  background: var(--v3-amber-bg);
+  border-color: var(--v3-amber-bd);
+  color: var(--fg);
+}
+html[data-ui="v3"] .rd-data-pill {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  border-color: #d97706;
+  color: #2e1900;
+}
 .rd-custom-bar {
   flex: 1 1 100%;
   display: grid;

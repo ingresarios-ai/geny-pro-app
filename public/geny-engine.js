@@ -3914,6 +3914,10 @@ VIEWS.radar=function(){
     <td class="n pt">${k.score}</td><td><button class="btn sm ghost" data-rd="abrir" data-s="${esc(m.s)}">Armar</button></td></tr>`;
   return `<div class="vhead"><div><h1>Radar de oportunidades</h1><p>Escanea las acciones y ETF con las opciones más líquidas y encuentra, para cada una, la estrategia que mejor encaja con su tendencia y su volatilidad.</p></div>
    <div class="inline"><button class="btn sm ghost" data-rd="geny" ${L.length?'':'disabled'}>Pedirle a Geny el plan de la semana</button><button class="btn" data-rd="scan" ${RD.busy?'disabled':''}>${RD.busy?'Escaneando…':all?'Volver a escanear':'Escanear el mercado'}</button></div></div>
+  <div class="rd-data-notice" role="note">
+    <span class="rd-data-pill">Data de referencia · Cierre diario</span>
+    <span>Los precios y volatilidad del Radar son de referencia (no tiempo real). Confirma siempre el precio exacto, spread e IV en vivo en tu bróker antes de ejecutar.</span>
+  </div>
   <div class="panel" style="margin-bottom:18px"><div class="rd-ctl">
     <div>Marco de tiempo<div class="tfs" role="group" aria-label="Marco de tiempo">${tf([['d','Diario · operar a 3 o 4 semanas'],['w','Semanal · operar a 6 u 8 semanas']],p.f,'f')}</div></div>
     <div>Universo<div class="tfs rd-uni-group" role="group" aria-label="Universo">${RD_UNIS.map(([v,l])=>!rdCanUni(v)?`<button type="button" class="is-pro-locked" data-rd="uniLocked" data-v="${v}" aria-disabled="true" title="Disponible en Geny Lab Pro">${l} ${proPill('Solo en Pro')}</button>`:`<button type="button" data-rd="uni" data-v="${v}" aria-pressed="${p.uni===v}">${l}</button>`).join('')}</div></div>
