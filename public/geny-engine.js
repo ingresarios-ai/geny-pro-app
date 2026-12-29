@@ -1349,8 +1349,8 @@ function rmView(){
     </div>
     <div class="v3-rm-bar-r">
       <span class="v3-xp-pill num">⚡ ${g.xp} XP</span>
-      <button type="button" class="btn sm ghost" data-act="rmScrollHere">📍 Mi posición</button>
-      <button type="button" class="btn sm ghost" data-act="rmOpenBadges">🏆 Logros (${unlockedBadges}/${badges.length})</button>
+      <button type="button" class="btn sm ghost v3-rm-pos-btn" data-act="rmScrollHere">📍 Mi posición</button>
+      <button type="button" class="btn sm ghost v3-rm-badge-btn" data-act="rmOpenBadges">🏆 Logros (${unlockedBadges}/${badges.length})</button>
       <button type="button" class="btn sm ghost" data-go="inicio">Salir →</button>
     </div>
   </header>`;
@@ -1397,6 +1397,7 @@ function rmView(){
           modLocked,
           lessonLocked,
           stepNum:lessonIdx+1,
+          modIdx:mIdx,
           lesson:l,
           mod:m,
         };
@@ -1419,6 +1420,14 @@ function rmView(){
     }
 
     const svgHtml=`<svg class="v3-road-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="v3RoadGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#cbed00"/>
+          <stop offset="38%" stop-color="#8cff2e"/>
+          <stop offset="72%" stop-color="#10b981"/>
+          <stop offset="100%" stop-color="#06b6d4"/>
+        </linearGradient>
+      </defs>
       ${segs.map(s=>`<path d="${s.dStr}" class="v3-road-base"/>`).join('')}
       ${segs.filter(s=>s.segDone).map(s=>`<path d="${s.dStr}" class="v3-road-done"/>`).join('')}
     </svg>`;
@@ -1449,7 +1458,7 @@ function rmView(){
       const lockedAttr=it.lessonLocked?' aria-disabled="true"':'';
       const lockedByPlan=Boolean(it.mod.lockedByPlan||l.lockedByPlan);
       const lockedLabel=it.lessonLocked?(lockedByPlan?`Paso ${it.stepNum} bloqueado — requiere plan superior: ${esc(l.title)}`:`Paso ${it.stepNum} bloqueado — completa el paso anterior: ${esc(l.title)}`):`Abrir paso ${it.stepNum}: ${esc(l.title)}`;
-      return `<div class="${cls}" style="left:${it.xPct}%;top:${it.y}px">
+      return `<div class="${cls}" data-mod="${it.modIdx%4}" style="left:${it.xPct}%;top:${it.y}px">
         <button type="button" class="v3-road-orb" data-act="rmOpenLesson" data-id="${esc(l.id)}"${lockedAttr} aria-label="${lockedLabel}">${orb}</button>
         <button type="button" class="v3-road-lbl ${sideCls}" data-act="rmOpenLesson" data-id="${esc(l.id)}"${lockedAttr}>Paso ${it.stepNum} · ${esc(l.title)}</button>
       </div>`;
