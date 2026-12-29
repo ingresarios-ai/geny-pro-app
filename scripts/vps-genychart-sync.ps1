@@ -10,7 +10,7 @@
 #>
 
 param(
-  [string]$Endpoint = "https://genyproapp.ingresarios.ai/api/genychart/ingest",
+  [string]$Endpoint = "https://genylab.ingresarios.ai/api/genychart/ingest",
   [string]$IngestSecret = $env:GENYCHART_INGEST_SECRET,
   [string]$DataDir = "C:\Users\Administrator\Documents\NinjaTrader 8\GenyChart_Data",
   [int]$RecentDays = 2

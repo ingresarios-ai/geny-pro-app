@@ -4586,7 +4586,7 @@ export function GenyChartClient({ firstName, isAdmin }: GenyChartClientProps) {
           </li>
           <li>
             Haz clic en <b>+ New OAuth client</b> (en Redirect URI pon{' '}
-            <code>https://genyproapp.ingresarios.ai/genychart</code>, scope <code>read</code> —
+            <code>https://genylab.ingresarios.ai/genychart</code>, scope <code>read</code> —
             solo es un campo requerido por tastytrade) y guarda tu <b>Client Secret</b> y{' '}
             <b>Client ID</b>.
           </li>

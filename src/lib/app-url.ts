@@ -1,4 +1,4 @@
-export const DEFAULT_PRODUCTION_URL = 'https://genyproapp.ingresarios.ai';
+export const DEFAULT_PRODUCTION_URL = 'https://genylab.ingresarios.ai';
 
 export function isLocalhostOrigin(url: string): boolean {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
