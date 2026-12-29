@@ -104,14 +104,11 @@ export default async function MiCuentaPage() {
     .toUpperCase();
   const detectedCountryIso2 = findCountryByIso2(rawGeoCountry)?.iso2 || null;
 
-  const adminV3BootScript =
-    role === 'admin'
-      ? `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyAdminUiPick:'+id);if(p==='classic'||p==='guided')return;document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`
-      : null;
+  const v3BootScript = `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyUiSessionPick:'+id);if(p==='classic'||p==='guided'){document.documentElement.dataset.ui=p;delete document.documentElement.dataset.v3Theme;return;}document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`;
 
   return (
     <>
-      {adminV3BootScript ? <script dangerouslySetInnerHTML={{ __html: adminV3BootScript }} /> : null}
+      <script dangerouslySetInnerHTML={{ __html: v3BootScript }} />
       <AccountClient
         userId={user.id}
         email={profile?.email || user.email || ''}

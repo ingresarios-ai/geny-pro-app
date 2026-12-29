@@ -177,14 +177,11 @@ const V3_THEME_KEY='genyV3Theme:'+(BOOT.userId||'anon');
 let S=BOOT.initialState&&BOOT.initialState.v?BOOT.initialState:null;
 if(!S){try{S=JSON.parse(localStorage.getItem(LS_KEY))}catch(e){}}
 if(!S||!S.v)S=seed();
-const canUseV3=()=>BOOT.role==='admin'||BOOT.role==='mentor';
-const isAdminRole=()=>BOOT.role==='admin';
-const ADMIN_PICK_KEY='genyAdminUiPick:'+(BOOT.userId||'anon');
-const adminSessionPick=(()=>{if(!isAdminRole())return null;try{const v=sessionStorage.getItem(ADMIN_PICK_KEY);return (v==='classic'||v==='guided'||v==='v3')?v:null}catch(e){return null}})();
-const lsUi=(()=>{try{const v=localStorage.getItem(UI_KEY);return (v==='classic'||v==='guided'||v==='v3')?v:null}catch(e){return null}})();
-let uiMode=isAdminRole()?(adminSessionPick||'v3'):(lsUi||S.uiMode||'guided');
-if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='guided';
-if(uiMode==='v3'&&!canUseV3())uiMode='guided';
+const canUseV3=()=>true;
+const SESSION_PICK_KEY='genyUiSessionPick:'+(BOOT.userId||'anon');
+const sessionPick=(()=>{try{const v=sessionStorage.getItem(SESSION_PICK_KEY);return (v==='classic'||v==='guided'||v==='v3')?v:null}catch(e){return null}})();
+let uiMode=sessionPick||'v3';
+if(uiMode!=='classic'&&uiMode!=='guided'&&uiMode!=='v3')uiMode='v3';
 try{localStorage.setItem(UI_KEY,uiMode);localStorage.setItem('genyUiLastMode',uiMode);}catch(e){}
 if(S.uiMode!==uiMode)S.uiMode=uiMode;
 let previewForceSave=false;
@@ -193,6 +190,7 @@ if(canUseV3()){
     const qs=new URLSearchParams(location.search);
     if(qs.get('preview')==='v3'){
       uiMode='v3';
+      try{sessionStorage.removeItem(SESSION_PICK_KEY);}catch(_){}
       localStorage.setItem(UI_KEY,'v3');
       localStorage.setItem('genyUiLastMode','v3');
       S.uiMode='v3';
@@ -787,10 +785,10 @@ function syncUiModeAttr(){
   document.querySelectorAll('#modeSwitch [data-ui]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ui===uiMode?'true':'false'));
 }
 function setUiMode(m){
-  const next=m==='classic'?'classic':(m==='v3'&&canUseV3())?'v3':'guided';
+  const next=m==='classic'?'classic':m==='guided'?'guided':'v3';
   if(next===uiMode)return;
   uiMode=next;
-  try{localStorage.setItem(UI_KEY,uiMode);localStorage.setItem('genyUiLastMode',uiMode);if(isAdminRole())sessionStorage.setItem(ADMIN_PICK_KEY,uiMode);}catch(e){}
+  try{localStorage.setItem(UI_KEY,uiMode);localStorage.setItem('genyUiLastMode',uiMode);sessionStorage.setItem(SESSION_PICK_KEY,uiMode);}catch(e){}
   S.uiMode=uiMode;
   if(uiMode==='classic'&&$('#genyDrawer')?.open)closeGenyDrawer?.(true);
   closeV3Drawer();

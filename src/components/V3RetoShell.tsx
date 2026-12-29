@@ -82,33 +82,30 @@ export function V3RetoShell({
 }: V3RetoShellProps) {
   const isAdmin = role === 'admin';
   const isStaff = isAdmin || role === 'mentor';
-  const adminPickKey = `genyAdminUiPick:${userId}`;
-  const [isV3, setIsV3] = useState<boolean>(isAdmin ? true : isStaff && initialUiMode === 'v3');
+  const sessionPickKey = `genyUiSessionPick:${userId}`;
+  const [isV3, setIsV3] = useState<boolean>(
+    initialUiMode !== 'classic' && initialUiMode !== 'guided'
+  );
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    let localMode: string | null = null;
-    let adminPick: string | null = null;
+    let sessionPick: string | null = null;
     let storedTheme: 'light' | 'dark' = 'light';
     try {
-      localMode = localStorage.getItem(`genyUiMode:${userId}`);
-      if (isAdmin) adminPick = sessionStorage.getItem(adminPickKey);
-      const t = localStorage.getItem(`genyV3Theme:${userId}`);
+      sessionPick = sessionStorage.getItem(sessionPickKey);
+      const t = localStorage.getItem(`genyV3Theme:${userId}`) || localStorage.getItem('genyV3LastTheme');
       if (t === 'dark' || t === 'light') storedTheme = t;
     } catch {
       // ignore storage errors
     }
 
-    const effectiveMode = isAdmin
-      ? adminPick === 'classic' || adminPick === 'guided' || adminPick === 'v3'
-        ? adminPick
-        : 'v3'
-      : localMode === 'classic' || localMode === 'guided' || localMode === 'v3'
-        ? localMode
-        : initialUiMode || 'guided';
+    const effectiveMode: 'classic' | 'guided' | 'v3' =
+      sessionPick === 'classic' || sessionPick === 'guided' || sessionPick === 'v3'
+        ? sessionPick
+        : 'v3';
 
-    if (isStaff && effectiveMode === 'v3') {
+    if (effectiveMode === 'v3') {
       setIsV3(true);
       setTheme(storedTheme);
       document.documentElement.dataset.ui = 'v3';
@@ -123,16 +120,15 @@ export function V3RetoShell({
     } else {
       setIsV3(false);
       delete document.documentElement.dataset.v3Theme;
-      if (effectiveMode === 'classic' || effectiveMode === 'guided') {
-        document.documentElement.dataset.ui = effectiveMode;
-        try {
-          localStorage.setItem('genyUiLastMode', effectiveMode);
-        } catch {
-          // ignore storage errors
-        }
+      document.documentElement.dataset.ui = effectiveMode;
+      try {
+        localStorage.setItem(`genyUiMode:${userId}`, effectiveMode);
+        localStorage.setItem('genyUiLastMode', effectiveMode);
+      } catch {
+        // ignore storage errors
       }
     }
-  }, [userId, isAdmin, isStaff, adminPickKey, initialUiMode]);
+  }, [userId, sessionPickKey]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -159,7 +155,7 @@ export function V3RetoShell({
     try {
       localStorage.setItem(`genyUiMode:${userId}`, mode);
       localStorage.setItem('genyUiLastMode', mode);
-      if (isAdmin) sessionStorage.setItem(adminPickKey, mode);
+      sessionStorage.setItem(sessionPickKey, mode);
     } catch {
       // ignore
     }
@@ -172,7 +168,8 @@ export function V3RetoShell({
     try {
       localStorage.removeItem('genyUiLastMode');
       localStorage.removeItem('genyV3LastTheme');
-      sessionStorage.removeItem(adminPickKey);
+      sessionStorage.removeItem(sessionPickKey);
+      sessionStorage.removeItem(`genyAdminUiPick:${userId}`);
     } catch {
       // ignore
     }
@@ -237,8 +234,12 @@ export function V3RetoShell({
         </div>
 
         <div className="v3-side-scroll">
-          {SIDEBAR_GROUPS.map((grp) => (
-            <div className="v3-side-group" key={grp.label}>
+          {SIDEBAR_GROUPS.map((grp, gIdx) => (
+            <div
+              className="v3-side-group"
+              data-cat={gIdx === 0 ? 'ruta' : gIdx === 1 ? 'trading' : 'finanzas'}
+              key={grp.label}
+            >
               <div className="v3-side-lbl">{grp.label}</div>
               <nav className="v3-side-nav" aria-label={grp.label}>
                 {grp.items.map((item) => {

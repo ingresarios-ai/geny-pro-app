@@ -157,19 +157,30 @@ export function AccountClient(props: AccountClientProps) {
   const [v3Theme, setV3Theme] = useState<'light' | 'dark'>('light');
 
   useEffect(() => {
-    if (!isStaff && document.documentElement.dataset.ui === 'v3') {
-      document.documentElement.dataset.ui = 'guided';
+    let sessionPick: string | null = null;
+    let storedTheme: 'light' | 'dark' = 'light';
+    try {
+      sessionPick = sessionStorage.getItem(`genyUiSessionPick:${userId}`);
+      const t =
+        localStorage.getItem(`genyV3Theme:${userId}`) ||
+        localStorage.getItem('genyV3LastTheme');
+      if (t === 'dark' || t === 'light') storedTheme = t;
+    } catch {
+      // ignore storage errors
+    }
+
+    if (sessionPick === 'classic' || sessionPick === 'guided') {
+      document.documentElement.dataset.ui = sessionPick;
       delete document.documentElement.dataset.v3Theme;
       setIsV3(false);
       return;
     }
-    const ui = document.documentElement.dataset.ui;
-    const t = document.documentElement.dataset.v3Theme;
-    if (ui === 'v3') {
-      setIsV3(true);
-      setV3Theme(t === 'dark' ? 'dark' : 'light');
-    }
-  }, [isStaff]);
+
+    document.documentElement.dataset.ui = 'v3';
+    document.documentElement.dataset.v3Theme = storedTheme;
+    setIsV3(true);
+    setV3Theme(storedTheme);
+  }, [userId]);
 
   useEffect(() => {
     // Fallback client-side location detection (timezone → browser locale) when server geo header is unavailable (e.g. localhost)

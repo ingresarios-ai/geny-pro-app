@@ -16,7 +16,7 @@ export function SignOutButton({ className = 'btn sm ghost' }: { className?: stri
       localStorage.removeItem('genyV3LastTheme');
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
         const key = sessionStorage.key(i);
-        if (key && key.startsWith('genyAdminUiPick:')) {
+        if (key && (key.startsWith('genyUiSessionPick:') || key.startsWith('genyAdminUiPick:'))) {
           sessionStorage.removeItem(key);
         }
       }

@@ -74,7 +74,7 @@ function LoginFormInner() {
       try {
         for (let i = sessionStorage.length - 1; i >= 0; i--) {
           const key = sessionStorage.key(i);
-          if (key && key.startsWith('genyAdminUiPick:')) {
+          if (key && (key.startsWith('genyUiSessionPick:') || key.startsWith('genyAdminUiPick:'))) {
             sessionStorage.removeItem(key);
           }
         }
@@ -201,7 +201,7 @@ function LoginFormInner() {
       try {
         for (let i = sessionStorage.length - 1; i >= 0; i--) {
           const key = sessionStorage.key(i);
-          if (key && key.startsWith('genyAdminUiPick:')) {
+          if (key && (key.startsWith('genyUiSessionPick:') || key.startsWith('genyAdminUiPick:'))) {
             sessionStorage.removeItem(key);
           }
         }

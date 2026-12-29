@@ -1,1 +1,1 @@
-export const GENY_ENGINE_SRC = '/geny-engine.js?v=20261228b';
+export const GENY_ENGINE_SRC = '/geny-engine.js?v=20261229a';

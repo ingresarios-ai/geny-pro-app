@@ -72,6 +72,7 @@ export function GenyProApp({
       try {
         localStorage.removeItem('genyUiLastMode');
         localStorage.removeItem('genyV3LastTheme');
+        sessionStorage.removeItem(`genyUiSessionPick:${userId}`);
         sessionStorage.removeItem(`genyAdminUiPick:${userId}`);
       } catch {
         // ignore storage errors
@@ -169,16 +170,12 @@ export function GenyProApp({
               id="modeSwitch"
               role="group"
               aria-label="Versión de la interfaz"
-              title={
-                isStaff
-                  ? 'Cambia en cualquier momento entre la versión Original, Nueva y V3'
-                  : 'Cambia en cualquier momento entre la versión Original y Nueva'
-              }
+              title="Cambia en cualquier momento entre la versión Original, Nueva y V3"
             >
               <button type="button" data-ui="classic" aria-pressed="false">
                 Original
               </button>
-              <button type="button" data-ui="guided" aria-pressed="true">
+              <button type="button" data-ui="guided" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <rect x="3" y="3" width="7" height="7" rx="1.5" />
                   <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -187,11 +184,9 @@ export function GenyProApp({
                 </svg>
                 Nueva
               </button>
-              {isStaff ? (
-                <button type="button" data-ui="v3" aria-pressed="false">
-                  V3
-                </button>
-              ) : null}
+              <button type="button" data-ui="v3" aria-pressed="true">
+                V3
+              </button>
             </div>
 
             <button type="button" className="ibtn" id="bell" aria-label="Avisos" aria-expanded="false">

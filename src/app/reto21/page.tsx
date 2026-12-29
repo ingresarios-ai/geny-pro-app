@@ -25,7 +25,7 @@ export default async function Reto21Page() {
     redirect('/login?next=/reto21');
   }
 
-  const [{ data: profile }, { data: membership }, { data: portalLinks }, { data: plans }, { data: appState }] =
+  const [{ data: profile }, { data: membership }, { data: portalLinks }, { data: plans }] =
     await Promise.all([
       supabase
         .from('profiles')
@@ -43,16 +43,9 @@ export default async function Reto21Page() {
         .select('*')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
-      supabase.from('user_app_state').select('ui_mode:state->>uiMode').eq('user_id', user.id).maybeSingle(),
     ]);
 
-  const rawUiMode = (appState as { ui_mode?: unknown } | null)?.ui_mode;
-  const initialUiMode: 'classic' | 'guided' | 'v3' | undefined =
-    profile?.role === 'admin'
-      ? 'v3'
-      : rawUiMode === 'classic' || rawUiMode === 'guided' || rawUiMode === 'v3'
-        ? rawUiMode
-        : undefined;
+  const initialUiMode: 'classic' | 'guided' | 'v3' = 'v3';
 
   const access = evaluateMembershipAccess(profile, membership);
   if (!access.allowed) {
@@ -79,14 +72,11 @@ export default async function Reto21Page() {
     Boolean(access.expiresAt) &&
     access.daysUntilExpiry != null;
 
-  const adminV3BootScript =
-    profile?.role === 'admin'
-      ? `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyAdminUiPick:'+id);if(p==='classic'||p==='guided')return;document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`
-      : null;
+  const v3BootScript = `(function(){try{var id=${JSON.stringify(user.id)};var p=sessionStorage.getItem('genyUiSessionPick:'+id);if(p==='classic'||p==='guided'){document.documentElement.dataset.ui=p;delete document.documentElement.dataset.v3Theme;return;}document.documentElement.dataset.ui='v3';var t=localStorage.getItem('genyV3Theme:'+id)||localStorage.getItem('genyV3LastTheme');document.documentElement.dataset.v3Theme=(t==='dark'?'dark':'light');localStorage.setItem('genyUiMode:'+id,'v3');localStorage.setItem('genyUiLastMode','v3');localStorage.setItem('genyV3LastTheme',t==='dark'?'dark':'light');}catch(_){}})();`;
 
   return (
     <>
-      {adminV3BootScript ? <script dangerouslySetInnerHTML={{ __html: adminV3BootScript }} /> : null}
+      <script dangerouslySetInnerHTML={{ __html: v3BootScript }} />
       <V3RetoShell
       userId={user.id}
       firstName={firstName}
