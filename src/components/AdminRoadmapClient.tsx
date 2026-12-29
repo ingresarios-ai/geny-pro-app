@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { NativeDialog } from '@/components/NativeDialog';
 import {
   Award,
   BookOpen,
@@ -128,7 +129,18 @@ export function AdminRoadmapClient({
   const [saving, setSaving] = useState(false);
   const [simulating, setSimulating] = useState(false);
   const [msg, setMsg] = useState<string>('');
+  const [modalError, setModalError] = useState<string>('');
   const [search, setSearch] = useState('');
+
+  const closeModModal = useCallback(() => {
+    setModDraft(null);
+    setModalError('');
+  }, []);
+
+  const closeLessonModal = useCallback(() => {
+    setLessonDraft(null);
+    setModalError('');
+  }, []);
 
   async function handleSimulateStudent() {
     if (simulating) return;
@@ -175,6 +187,7 @@ export function AdminRoadmapClient({
     if (!modDraft) return;
     setSaving(true);
     setMsg('');
+    setModalError('');
     try {
       const res = await fetch('/api/admin/roadmap', {
         method: modDraft.id ? 'PATCH' : 'POST',
@@ -183,16 +196,19 @@ export function AdminRoadmapClient({
       });
       const json = (await res.json().catch(() => ({}))) as { module?: RoadmapModuleRow; error?: string };
       if (!res.ok || !json.module) {
-        setMsg(json.error || 'Error guardando módulo.');
+        setModalError(json.error || 'Error guardando módulo.');
         return;
       }
-      if (modDraft.id) {
-        setModules((prev) => prev.map((m) => (m.id === json.module!.id ? json.module! : m)));
-      } else {
-        setModules((prev) => [...prev, json.module!]);
-      }
-      setModDraft(null);
+      setModules((prev) => {
+        const next = modDraft.id
+          ? prev.map((m) => (m.id === json.module!.id ? json.module! : m))
+          : [...prev, json.module!];
+        return [...next].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      });
+      closeModModal();
       setMsg('Módulo guardado correctamente.');
+    } catch {
+      setModalError('Error de conexión al guardar el módulo.');
     } finally {
       setSaving(false);
     }
@@ -200,11 +216,19 @@ export function AdminRoadmapClient({
 
   async function deleteModule(id: string, title: string) {
     if (!window.confirm(`¿Eliminar "${title}" y todas sus misiones?`)) return;
-    const res = await fetch(`/api/admin/roadmap?entity=module&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (res.ok) {
+    setMsg('');
+    try {
+      const res = await fetch(`/api/admin/roadmap?entity=module&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setMsg(json.error || 'No se pudo eliminar el módulo.');
+        return;
+      }
       setModules((prev) => prev.filter((m) => m.id !== id));
       setLessons((prev) => prev.filter((l) => l.module_id !== id));
       setMsg('Módulo eliminado.');
+    } catch {
+      setMsg('Error de conexión al eliminar el módulo.');
     }
   }
 
@@ -213,6 +237,7 @@ export function AdminRoadmapClient({
     if (!lessonDraft) return;
     setSaving(true);
     setMsg('');
+    setModalError('');
     try {
       const simConfig =
         lessonDraft.simulator_type === 'tool_mission'
@@ -251,16 +276,19 @@ export function AdminRoadmapClient({
       });
       const json = (await res.json().catch(() => ({}))) as { lesson?: RoadmapLessonRow; error?: string };
       if (!res.ok || !json.lesson) {
-        setMsg(json.error || 'Error guardando lección.');
+        setModalError(json.error || 'Error guardando lección.');
         return;
       }
-      if (lessonDraft.id) {
-        setLessons((prev) => prev.map((l) => (l.id === json.lesson!.id ? json.lesson! : l)));
-      } else {
-        setLessons((prev) => [...prev, json.lesson!]);
-      }
-      setLessonDraft(null);
+      setLessons((prev) => {
+        const next = lessonDraft.id
+          ? prev.map((l) => (l.id === json.lesson!.id ? json.lesson! : l))
+          : [...prev, json.lesson!];
+        return [...next].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      });
+      closeLessonModal();
       setMsg('Misión guardada correctamente.');
+    } catch {
+      setModalError('Error de conexión al guardar la misión.');
     } finally {
       setSaving(false);
     }
@@ -268,10 +296,18 @@ export function AdminRoadmapClient({
 
   async function deleteLesson(id: string, title: string) {
     if (!window.confirm(`¿Eliminar la misión "${title}"?`)) return;
-    const res = await fetch(`/api/admin/roadmap?entity=lesson&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (res.ok) {
+    setMsg('');
+    try {
+      const res = await fetch(`/api/admin/roadmap?entity=lesson&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setMsg(json.error || 'No se pudo eliminar la misión.');
+        return;
+      }
       setLessons((prev) => prev.filter((l) => l.id !== id));
       setMsg('Misión eliminada.');
+    } catch {
+      setMsg('Error de conexión al eliminar la misión.');
     }
   }
 
@@ -349,189 +385,21 @@ export function AdminRoadmapClient({
               <button
                 type="button"
                 className="btn sm"
-                onClick={() =>
+                onClick={() => {
+                  setModalError('');
+                  setLessonDraft(null);
                   setModDraft({
                     title: '',
                     description: '',
                     sort_order: modules.length + 1,
                     allowed_plan_slugs: [],
                     is_published: true,
-                  })
-                }
+                  });
+                }}
               >
                 <Plus size={15} /> Nuevo módulo
               </button>
             </div>
-          ) : null}
-
-          {modDraft ? (
-            <form className="panel" onSubmit={saveModule} style={{ display: 'grid', gap: 12 }}>
-              <div className="ph" style={{ marginBottom: 0 }}>
-                <h2>{modDraft.id ? 'Editar módulo' : 'Crear nuevo módulo'}</h2>
-                <button type="button" className="btn sm ghost" onClick={() => setModDraft(null)}>Cancelar</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
-                <label className="f">
-                  Título
-                  <input required value={modDraft.title} onChange={(e) => setModDraft({ ...modDraft, title: e.target.value })} />
-                </label>
-                <label className="f">
-                  Orden
-                  <input type="number" min={1} value={modDraft.sort_order} onChange={(e) => setModDraft({ ...modDraft, sort_order: Number(e.target.value) })} />
-                </label>
-              </div>
-              <label className="f">
-                Descripción
-                <input value={modDraft.description} onChange={(e) => setModDraft({ ...modDraft, description: e.target.value })} />
-              </label>
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
-                  Planes con acceso (si no marcas ninguno, todos los planes pueden verlo)
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {plans.map((p) => {
-                    const checked = modDraft.allowed_plan_slugs.includes(p.slug);
-                    return (
-                      <label key={p.slug} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setModDraft({
-                              ...modDraft,
-                              allowed_plan_slugs: checked
-                                ? modDraft.allowed_plan_slugs.filter((s) => s !== p.slug)
-                                : [...modDraft.allowed_plan_slugs, p.slug],
-                            })
-                          }
-                        />
-                        {p.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="inline" style={{ justifyContent: 'flex-end' }}>
-                <button type="submit" className="btn sm" disabled={saving}>
-                  <Save size={14} /> {saving ? 'Guardando...' : 'Guardar módulo'}
-                </button>
-              </div>
-            </form>
-          ) : null}
-
-          {lessonDraft ? (
-            <form className="panel" onSubmit={saveLesson} style={{ display: 'grid', gap: 12, borderColor: 'rgba(140,255,46,0.45)' }}>
-              <div className="ph" style={{ marginBottom: 0 }}>
-                <h2>{lessonDraft.id ? 'Editar misión' : 'Nueva misión (Video + Simulador)'}</h2>
-                <button type="button" className="btn sm ghost" onClick={() => setLessonDraft(null)}>Cancelar</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12 }}>
-                <label className="f">
-                  Título de la lección
-                  <input required value={lessonDraft.title} onChange={(e) => setLessonDraft({ ...lessonDraft, title: e.target.value })} />
-                </label>
-                <label className="f">
-                  Duración (min)
-                  <input type="number" min={1} max={180} value={lessonDraft.duration_minutes} onChange={(e) => setLessonDraft({ ...lessonDraft, duration_minutes: Number(e.target.value) })} />
-                </label>
-                <label className="f">
-                  Orden
-                  <input type="number" min={1} value={lessonDraft.sort_order} onChange={(e) => setLessonDraft({ ...lessonDraft, sort_order: Number(e.target.value) })} />
-                </label>
-              </div>
-              <label className="f">
-                Resumen breve
-                <input value={lessonDraft.summary} onChange={(e) => setLessonDraft({ ...lessonDraft, summary: e.target.value })} />
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
-                <label className="f">
-                  URL del video (GHL, Vimeo, YouTube, Loom o MP4)
-                  <input
-                    value={lessonDraft.video_url}
-                    onChange={(e) => setLessonDraft({ ...lessonDraft, video_url: e.target.value })}
-                    placeholder="https://..."
-                  />
-                </label>
-                <label className="f">
-                  Proveedor
-                  <select value={lessonDraft.video_provider} onChange={(e) => setLessonDraft({ ...lessonDraft, video_provider: e.target.value })}>
-                    <option value="ghl">GoHighLevel (GHL)</option>
-                    <option value="vimeo">Vimeo</option>
-                    <option value="youtube">YouTube</option>
-                    <option value="loom">Loom</option>
-                    <option value="mp4">MP4 directo</option>
-                  </select>
-                </label>
-              </div>
-              <label className="f">
-                Tipo de simulador de práctica
-                <select
-                  value={lessonDraft.simulator_type}
-                  onChange={(e) =>
-                    setLessonDraft({
-                      ...lessonDraft,
-                      simulator_type: e.target.value as 'quiz' | 'scenario' | 'tool_mission',
-                    })
-                  }
-                >
-                  <option value="quiz">Quiz rápido</option>
-                  <option value="scenario">Escenario de decisión</option>
-                  <option value="tool_mission">Misión en herramienta de Geny Lab</option>
-                </select>
-              </label>
-
-              {lessonDraft.simulator_type === 'tool_mission' ? (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <label className="f">
-                    Herramienta destino
-                    <select value={lessonDraft.tool} onChange={(e) => setLessonDraft({ ...lessonDraft, tool: e.target.value })}>
-                      <option value="dinero">Mi Dinero</option>
-                      <option value="mentalidad">Mentalidad</option>
-                      <option value="radar">Radar de Mercado</option>
-                      <option value="opciones">Simulador de Opciones</option>
-                      <option value="trading">Bitácora de Operaciones</option>
-                      <option value="replay">Market Replay</option>
-                      <option value="reto21">Reto 1K - 10K</option>
-                    </select>
-                  </label>
-                  <label className="f">
-                    Instrucción para el alumno
-                    <input value={lessonDraft.instruction} onChange={(e) => setLessonDraft({ ...lessonDraft, instruction: e.target.value })} />
-                  </label>
-                  <label className="f">
-                    Texto del botón de validación
-                    <input value={lessonDraft.checkLabel} onChange={(e) => setLessonDraft({ ...lessonDraft, checkLabel: e.target.value })} />
-                  </label>
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <label className="f">
-                    Pregunta o escenario
-                    <textarea value={lessonDraft.question} onChange={(e) => setLessonDraft({ ...lessonDraft, question: e.target.value })} rows={2} />
-                  </label>
-                  <label className="f">
-                    Opciones (una por línea)
-                    <textarea value={lessonDraft.optionsText} onChange={(e) => setLessonDraft({ ...lessonDraft, optionsText: e.target.value })} rows={3} />
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
-                    <label className="f">
-                      Índice correcto (0 = primera)
-                      <input type="number" min={0} value={lessonDraft.correctIndex} onChange={(e) => setLessonDraft({ ...lessonDraft, correctIndex: Number(e.target.value) })} />
-                    </label>
-                    <label className="f">
-                      Explicación al responder
-                      <input value={lessonDraft.explanation} onChange={(e) => setLessonDraft({ ...lessonDraft, explanation: e.target.value })} />
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              <div className="inline" style={{ justifyContent: 'flex-end' }}>
-                <button type="submit" className="btn sm" disabled={saving}>
-                  <Save size={14} /> {saving ? 'Guardando...' : 'Guardar misión'}
-                </button>
-              </div>
-            </form>
           ) : null}
 
           {modules.map((mod) => {
@@ -547,6 +415,9 @@ export function AdminRoadmapClient({
                           ? `Planes: ${mod.allowed_plan_slugs.join(', ')}`
                           : 'Todos los planes'}
                       </span>
+                      {mod.is_published === false ? (
+                        <span className="badge past_due">Oculto</span>
+                      ) : null}
                     </h2>
                     <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{mod.description}</p>
                   </div>
@@ -555,23 +426,29 @@ export function AdminRoadmapClient({
                       <button
                         type="button"
                         className="btn sm ghost"
-                        onClick={() =>
+                        onClick={() => {
+                          setModalError('');
+                          setLessonDraft(null);
                           setModDraft({
                             id: mod.id,
-                            title: mod.title,
-                            description: mod.description,
-                            sort_order: mod.sort_order,
-                            allowed_plan_slugs: mod.allowed_plan_slugs || [],
-                            is_published: mod.is_published,
-                          })
-                        }
+                            title: mod.title || '',
+                            description: mod.description || '',
+                            sort_order: Number(mod.sort_order) || 1,
+                            allowed_plan_slugs: Array.isArray(mod.allowed_plan_slugs) ? mod.allowed_plan_slugs : [],
+                            is_published: mod.is_published !== false,
+                          });
+                        }}
                       >
                         Editar módulo
                       </button>
                       <button
                         type="button"
                         className="btn sm"
-                        onClick={() => setLessonDraft(newLessonDraft(mod.id, modLessons.length + 1))}
+                        onClick={() => {
+                          setModalError('');
+                          setModDraft(null);
+                          setLessonDraft(newLessonDraft(mod.id, modLessons.length + 1));
+                        }}
                       >
                         <Plus size={14} /> Misión
                       </button>
@@ -603,13 +480,24 @@ export function AdminRoadmapClient({
                       >
                         <div>
                           <strong>{l.sort_order}. {l.title}</strong>
+                          {l.is_published === false ? (
+                            <span className="badge past_due" style={{ marginLeft: 8 }}>Oculta</span>
+                          ) : null}
                           <div className="muted" style={{ fontSize: 12 }}>
                             {l.duration_minutes} min · Video: {l.video_url ? `${l.video_provider.toUpperCase()} cargado` : 'Pendiente URL'} · Práctica: {l.simulator_type === 'tool_mission' ? 'Herramienta guiada' : l.simulator_type === 'scenario' ? 'Escenario' : 'Quiz'}
                           </div>
                         </div>
                         {isAdmin ? (
                           <div className="inline">
-                            <button type="button" className="btn sm ghost" onClick={() => setLessonDraft(buildDraftFromLesson(l))}>
+                            <button
+                              type="button"
+                              className="btn sm ghost"
+                              onClick={() => {
+                                setModalError('');
+                                setModDraft(null);
+                                setLessonDraft(buildDraftFromLesson(l));
+                              }}
+                            >
                               Editar
                             </button>
                             <button type="button" className="btn sm ghost" onClick={() => deleteLesson(l.id, l.title)}>
@@ -691,6 +579,214 @@ export function AdminRoadmapClient({
           </div>
         </div>
       )}
+
+      <NativeDialog
+        open={Boolean(modDraft)}
+        onClose={closeModModal}
+        title={modDraft?.id ? 'Editar módulo' : 'Crear nuevo módulo'}
+      >
+        {modDraft ? (
+          <form onSubmit={saveModule} style={{ display: 'grid', gap: 12 }}>
+            {modalError ? (
+              <p className="r21alert" style={{ margin: 0 }}>
+                {modalError}
+              </p>
+            ) : null}
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+              <label className="f">
+                Título
+                <input required value={modDraft.title} onChange={(e) => setModDraft({ ...modDraft, title: e.target.value })} />
+              </label>
+              <label className="f">
+                Orden
+                <input type="number" min={1} value={modDraft.sort_order} onChange={(e) => setModDraft({ ...modDraft, sort_order: Number(e.target.value) })} />
+              </label>
+            </div>
+            <label className="f">
+              Descripción
+              <input value={modDraft.description} onChange={(e) => setModDraft({ ...modDraft, description: e.target.value })} />
+            </label>
+            <div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 6 }}>
+                Planes con acceso (si no marcas ninguno, todos los planes pueden verlo)
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {plans.map((p) => {
+                  const checked = modDraft.allowed_plan_slugs.includes(p.slug);
+                  return (
+                    <label key={p.slug} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setModDraft({
+                            ...modDraft,
+                            allowed_plan_slugs: checked
+                              ? modDraft.allowed_plan_slugs.filter((s) => s !== p.slug)
+                              : [...modDraft.allowed_plan_slugs, p.slug],
+                          })
+                        }
+                      />
+                      {p.name}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={modDraft.is_published}
+                onChange={(e) => setModDraft({ ...modDraft, is_published: e.target.checked })}
+              />
+              Módulo publicado (visible para alumnos)
+            </label>
+            <div className="inline" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn sm ghost" onClick={closeModModal}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn sm" disabled={saving}>
+                <Save size={14} /> {saving ? 'Guardando...' : 'Guardar módulo'}
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </NativeDialog>
+
+      <NativeDialog
+        open={Boolean(lessonDraft)}
+        onClose={closeLessonModal}
+        title={lessonDraft?.id ? 'Editar misión' : 'Nueva misión (Video + Simulador)'}
+        wide
+      >
+        {lessonDraft ? (
+          <form onSubmit={saveLesson} style={{ display: 'grid', gap: 12 }}>
+            {modalError ? (
+              <p className="r21alert" style={{ margin: 0 }}>
+                {modalError}
+              </p>
+            ) : null}
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12 }}>
+              <label className="f">
+                Título de la lección
+                <input required value={lessonDraft.title} onChange={(e) => setLessonDraft({ ...lessonDraft, title: e.target.value })} />
+              </label>
+              <label className="f">
+                Duración (min)
+                <input type="number" min={1} max={180} value={lessonDraft.duration_minutes} onChange={(e) => setLessonDraft({ ...lessonDraft, duration_minutes: Number(e.target.value) })} />
+              </label>
+              <label className="f">
+                Orden
+                <input type="number" min={1} value={lessonDraft.sort_order} onChange={(e) => setLessonDraft({ ...lessonDraft, sort_order: Number(e.target.value) })} />
+              </label>
+            </div>
+            <label className="f">
+              Resumen breve
+              <input value={lessonDraft.summary} onChange={(e) => setLessonDraft({ ...lessonDraft, summary: e.target.value })} />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+              <label className="f">
+                URL del video (GHL, Vimeo, YouTube, Loom o MP4)
+                <input
+                  value={lessonDraft.video_url}
+                  onChange={(e) => setLessonDraft({ ...lessonDraft, video_url: e.target.value })}
+                  placeholder="https://..."
+                />
+              </label>
+              <label className="f">
+                Proveedor
+                <select value={lessonDraft.video_provider} onChange={(e) => setLessonDraft({ ...lessonDraft, video_provider: e.target.value })}>
+                  <option value="ghl">GoHighLevel (GHL)</option>
+                  <option value="vimeo">Vimeo</option>
+                  <option value="youtube">YouTube</option>
+                  <option value="loom">Loom</option>
+                  <option value="mp4">MP4 directo</option>
+                </select>
+              </label>
+            </div>
+            <label className="f">
+              Tipo de simulador de práctica
+              <select
+                value={lessonDraft.simulator_type}
+                onChange={(e) =>
+                  setLessonDraft({
+                    ...lessonDraft,
+                    simulator_type: e.target.value as 'quiz' | 'scenario' | 'tool_mission',
+                  })
+                }
+              >
+                <option value="quiz">Quiz rápido</option>
+                <option value="scenario">Escenario de decisión</option>
+                <option value="tool_mission">Misión en herramienta de Geny Lab</option>
+              </select>
+            </label>
+
+            {lessonDraft.simulator_type === 'tool_mission' ? (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <label className="f">
+                  Herramienta destino
+                  <select value={lessonDraft.tool} onChange={(e) => setLessonDraft({ ...lessonDraft, tool: e.target.value })}>
+                    <option value="dinero">Mi Dinero</option>
+                    <option value="mentalidad">Mentalidad</option>
+                    <option value="radar">Radar de Mercado</option>
+                    <option value="opciones">Simulador de Opciones</option>
+                    <option value="trading">Bitácora de Operaciones</option>
+                    <option value="replay">Market Replay</option>
+                    <option value="reto21">Reto 1K - 10K</option>
+                  </select>
+                </label>
+                <label className="f">
+                  Instrucción para el alumno
+                  <input value={lessonDraft.instruction} onChange={(e) => setLessonDraft({ ...lessonDraft, instruction: e.target.value })} />
+                </label>
+                <label className="f">
+                  Texto del botón de validación
+                  <input value={lessonDraft.checkLabel} onChange={(e) => setLessonDraft({ ...lessonDraft, checkLabel: e.target.value })} />
+                </label>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <label className="f">
+                  Pregunta o escenario
+                  <textarea value={lessonDraft.question} onChange={(e) => setLessonDraft({ ...lessonDraft, question: e.target.value })} rows={2} />
+                </label>
+                <label className="f">
+                  Opciones (una por línea)
+                  <textarea value={lessonDraft.optionsText} onChange={(e) => setLessonDraft({ ...lessonDraft, optionsText: e.target.value })} rows={3} />
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
+                  <label className="f">
+                    Índice correcto (0 = primera)
+                    <input type="number" min={0} value={lessonDraft.correctIndex} onChange={(e) => setLessonDraft({ ...lessonDraft, correctIndex: Number(e.target.value) })} />
+                  </label>
+                  <label className="f">
+                    Explicación al responder
+                    <input value={lessonDraft.explanation} onChange={(e) => setLessonDraft({ ...lessonDraft, explanation: e.target.value })} />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={lessonDraft.is_published}
+                onChange={(e) => setLessonDraft({ ...lessonDraft, is_published: e.target.checked })}
+              />
+              Misión publicada (visible para alumnos)
+            </label>
+
+            <div className="inline" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn sm ghost" onClick={closeLessonModal}>
+                Cancelar
+              </button>
+              <button type="submit" className="btn sm" disabled={saving}>
+                <Save size={14} /> {saving ? 'Guardando...' : 'Guardar misión'}
+              </button>
+            </div>
+          </form>
+        ) : null}
+      </NativeDialog>
     </div>
   );
 }
